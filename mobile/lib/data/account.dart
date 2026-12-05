@@ -29,6 +29,14 @@ class AccountError implements Exception {
   String toString() => message;
 }
 
+/// Firebase wants a recent sign-in before deleting the account: the app asks for it again
+/// (Google's window, or the password) and then retries.
+class ReauthNeeded extends AccountError {
+  const ReauthNeeded({required this.google}) : super('Per sicurezza conferma di nuovo chi sei.');
+
+  final bool google; // signed in with Google (else e-mail and password)
+}
+
 /// Firebase behind an interface, so the tests can do without it.
 abstract class AccountBackend {
   Stream<AccountUser?> userChanges();
@@ -41,12 +49,12 @@ abstract class AccountBackend {
   Future<AccountUser?> reload(); // the e-mail may have been confirmed meanwhile
   Future<void> signOut();
 
-  /// Whether the rules let this account in (reading its own document).
+  /// Whether the rules let this account in (reading its own document): every account with a
+  /// confirmed e-mail.
   Future<bool> isAdmitted(String uid);
 
-  /// The admitted e-mails; null when this account is not the administrator.
-  Future<List<String>?> allowList();
-  Future<void> saveAllowList(List<String> emails);
+  /// A fresh sign-in, asked by Firebase before deleting the account ([password] for e-mail accounts).
+  Future<void> reauthenticate({String? password});
 
   /// The account copy of the votes of [uid].
   PersonalRemote personalRemote(String uid);
@@ -62,10 +70,11 @@ abstract class AccountBackend {
   Future<void> removePhone(String uid, String phone);
 
   /// Deletes the account's data in Firestore (votes, phones) and the account itself.
+  /// Throws [ReauthNeeded] when Firebase wants a recent sign-in first.
   Future<void> deleteAccount();
 }
 
-/// The account part of the app: who is signed in and whether it is admitted.
+/// The account part of the app: who is signed in and whether Firebase lets it in.
 /// Without a backend (Firebase not started, or in the tests) the account is not available
 /// and CNV works as before.
 class AccountStore extends ChangeNotifier {
@@ -79,10 +88,7 @@ class AccountStore extends ChangeNotifier {
   bool get available => _backend != null;
   AccountUser? user;
   Admission admission = Admission.none;
-  List<String>? allowed; // set only for the administrator
   bool busy = false;
-
-  bool get isAdmin => allowed != null;
 
   /// Run before signing out, while still signed in (e.g. to unregister this phone).
   final beforeSignOut = <Future<void> Function()>[];
@@ -95,7 +101,6 @@ class AccountStore extends ChangeNotifier {
     user = u;
     if (u == null) {
       admission = Admission.none;
-      allowed = null;
       notifyListeners();
     } else if (changed) {
       checkAdmission();
@@ -104,13 +109,12 @@ class AccountStore extends ChangeNotifier {
     }
   }
 
-  /// Ask the rules whether this account is in, and whether it manages the list.
+  /// Ask the rules whether this account is in (it is, once the e-mail is confirmed).
   Future<void> checkAdmission() async {
     final u = user, backend = _backend;
     if (u == null || backend == null) return;
     if (!u.verified) {
       admission = Admission.none; // first the e-mail must be confirmed
-      allowed = null;
       notifyListeners();
       return;
     }
@@ -119,7 +123,6 @@ class AccountStore extends ChangeNotifier {
     try {
       final ok = await backend.isAdmitted(u.uid);
       admission = ok ? Admission.admitted : Admission.notAdmitted;
-      allowed = ok ? await backend.allowList() : null;
     } catch (err) {
       debugPrint('Ammissione non controllata: $err');
       admission = Admission.error;
@@ -156,7 +159,10 @@ class AccountStore extends ChangeNotifier {
   /// "Elimina l'account": its data in Firebase and the account; the votes on the phone stay.
   Future<void> deleteAccount() => _run((b) => b.deleteAccount());
 
-  /// "Ho confermato": reads the account again; if the e-mail is now confirmed, checks the list.
+  /// Signs in again before deleting the account, when Firebase asks for it.
+  Future<void> reauthenticate({String? password}) => _run((b) => b.reauthenticate(password: password));
+
+  /// "Ho confermato": reads the account again; if the e-mail is now confirmed, checks it.
   Future<bool> reloadVerified() async {
     var verified = false;
     await _run((b) async {
@@ -165,15 +171,6 @@ class AccountStore extends ChangeNotifier {
       verified = u?.verified ?? false;
     });
     return verified;
-  }
-
-  /// The administrator adds or removes e-mails (lower case, no repeats, sorted).
-  Future<void> setAllowList(List<String> emails) async {
-    final clean = {for (final e in emails) if (e.trim().isNotEmpty) e.trim().toLowerCase()}.toList()..sort();
-    await _run((b) async {
-      await b.saveAllowList(clean);
-      allowed = clean;
-    });
   }
 
   @override

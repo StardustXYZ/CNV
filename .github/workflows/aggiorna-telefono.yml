@@ -148,6 +148,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: bash .github/scripts/salva-database.sh
 
+      # Gli account eliminati senza poter cancellare i loro dati (o tolti dalla console di
+      # Firebase): qui si cancellano voti e telefoni rimasti. Dopo il salvataggio, così un
+      # errore della pulizia non blocca i dati; il log mostra solo il numero, mai chi.
+      - name: Pulisci i dati degli account eliminati
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: python -m app.push pulizia
+
       # In un repository pubblico GitHub mette in pausa gli orari programmati dopo 60 giorni
       # senza attività. Riattivare il workflow a ogni giro azzera il conto: non serve
       # nessun commit e, se non riesce, l'aggiornamento di oggi è comunque fatto.

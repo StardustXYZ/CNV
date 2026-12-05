@@ -1,0 +1,10 @@
+/* Shared style of the public pages (privacy.html, elimina-account.html), not of the Flutter app. */
+body { margin: 0; background: #121212; color: #e0e0e0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 28px 18px 48px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.1rem; margin: 26px 0 6px; }
+p, li { color: #d0d0d0; }
+.data { color: #9a9a9a; font-size: .9rem; margin: 0 0 18px; }
+a { color: #e0566b; }
+.box { background: #1e1e1e; border: 1px solid #333; border-radius: 12px; padding: 14px 16px; margin: 14px 0; }
+.da-compilare { background: #5a1010; color: #fff; padding: 0 4px; border-radius: 4px; }

@@ -72,11 +72,78 @@ Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
     ),
   );
   if (ok != true || !context.mounted) return;
-  if (await _attempt(context, account.deleteAccount) && context.mounted) say(context, 'Account eliminato.');
+  var deleted = false;
+  Future<void> delete() async {
+    try {
+      await account.deleteAccount();
+    } on ReauthNeeded catch (need) {
+      // Firebase wants a recent sign-in: Google's window, or the password, then again
+      String? password;
+      if (!need.google) {
+        if (!context.mounted) return;
+        password = await _askPassword(context, account.user?.email ?? '');
+        if (password == null) return; // closed: nothing deleted
+      }
+      await account.reauthenticate(password: password);
+      await account.deleteAccount();
+    }
+    deleted = true;
+  }
+
+  if (await _attempt(context, delete) && deleted && context.mounted) say(context, 'Account eliminato.');
 }
 
-/// The "Account" box of the Voti page: sign in, the confirmation of the e-mail, whether the
-/// account is admitted, and for the administrator the list of admitted e-mails.
+/// The password again, before deleting an e-mail account (null if the window is closed).
+Future<String?> _askPassword(BuildContext context, String email) =>
+    showDialog<String>(context: context, builder: (_) => _PasswordDialog(email: email));
+
+class _PasswordDialog extends StatefulWidget {
+  const _PasswordDialog({required this.email});
+
+  final String email;
+
+  @override
+  State<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends State<_PasswordDialog> {
+  final _field = TextEditingController();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Conferma chi sei'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Per sicurezza scrivi di nuovo la password di ${widget.email}.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _field,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Password'),
+            onSubmitted: (v) => Navigator.of(context).pop(v),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annulla')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(_field.text), child: const Text('Conferma')),
+      ],
+    );
+  }
+}
+
+/// The "Account" box of the Voti page: sign in, the confirmation of the e-mail, and how the
+/// votes stand with the account.
 class AccountSection extends StatelessWidget {
   const AccountSection({super.key});
 
@@ -95,7 +162,7 @@ class AccountSection extends StatelessWidget {
       text("L'accesso non è disponibile $onThisDevice. CNV funziona lo stesso.");
     } else if (user == null) {
       text('${kIsWeb ? "Con l'account i tuoi voti si salvano anche online e sono gli stessi dell’app sul telefono." : "Con l'account i tuoi voti si salvano anche online e li ritrovi su un altro telefono, e puoi ricevere le notifiche dei film nuovi in sala."} '
-          'CNV funziona anche senza. L’account è solo su invito: se non sei nella lista, chiedi di aggiungerti.');
+          'CNV funziona anche senza.');
       children.addAll([
         FilledButton.icon(
           onPressed: account.busy ? null : () => _attempt(context, account.signInWithGoogle),
@@ -149,27 +216,19 @@ class AccountSection extends StatelessWidget {
               child: Row(children: [
                 SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
                 SizedBox(width: 8),
-                Text('Controllo se sei nella lista…', style: TextStyle(fontSize: 13, color: CnvColors.textMuted)),
+                Text('Controllo l’account…', style: TextStyle(fontSize: 13, color: CnvColors.textMuted)),
               ]),
             ));
           case Admission.admitted:
             children.add(const SyncStatus());
             children.add(const NotificationsBox());
           case Admission.notAdmitted:
-            text('Non sei ancora nella lista degli ammessi: chiedi a chi ti ha dato CNV di aggiungere ${user.email}, '
-                'poi tocca “Riprova”.', color: CnvColors.yellow);
+            text('Firebase non accetta ancora questo account: esci, rientra e tocca “Riprova”.', color: CnvColors.yellow);
           case Admission.error:
-            text('Non riesco a controllare se sei nella lista. Controlla la connessione e riprova.', color: CnvColors.yellow);
+            text('Non riesco a controllare l’account. Controlla la connessione e riprova.', color: CnvColors.yellow);
         }
         if (account.admission == Admission.notAdmitted || account.admission == Admission.error) {
           children.add(OutlinedButton(onPressed: account.busy ? null : account.checkAdmission, child: const Text('Riprova')));
-        }
-        if (account.isAdmin) {
-          children.add(FilledButton.tonalIcon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AllowListPage(account: account))),
-            icon: const Icon(Icons.group_add),
-            label: Text('Gestisci gli ammessi (${account.allowed!.length})'),
-          ));
         }
       }
       children.addAll([
@@ -350,114 +409,6 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
   }
 }
 
-/// The administrator's page: the e-mails admitted to CNV.
-class AllowListPage extends StatefulWidget {
-  const AllowListPage({super.key, required this.account});
-
-  final AccountStore account;
-
-  @override
-  State<AllowListPage> createState() => _AllowListPageState();
-}
-
-class _AllowListPageState extends State<AllowListPage> {
-  final _email = TextEditingController();
-
-  @override
-  void dispose() {
-    _email.dispose();
-    super.dispose();
-  }
-
-  Future<void> _add() async {
-    final email = _email.text.trim().toLowerCase();
-    if (!looksLikeEmail(email)) {
-      say(context, 'Scrivi un indirizzo email valido.');
-      return;
-    }
-    final list = widget.account.allowed ?? const [];
-    if (list.contains(email)) {
-      say(context, '$email è già nella lista.');
-      return;
-    }
-    if (await _attempt(context, () => widget.account.setAllowList([...list, email]))) _email.clear();
-  }
-
-  Future<void> _remove(String email) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Togliere dalla lista?'),
-        content: Text('$email non potrà più usare il suo account in CNV. I suoi voti restano salvati.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Annulla')),
-          FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: const Text('Togli')),
-        ],
-      ),
-    );
-    if (ok == true && mounted) {
-      await _attempt(context, () => widget.account.setAllowList([...?widget.account.allowed]..remove(email)));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.account,
-      builder: (context, _) {
-        final list = widget.account.allowed ?? const <String>[];
-        return Title(
-          title: 'Ammessi · CNV',
-          color: CnvColors.background,
-          child: Scaffold(
-            appBar: AppBar(title: const Text('Ammessi')),
-            body: ListView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.all(16).copyWith(bottom: BottomPadding.of(context, minimum: 16)),
-              children: [
-                const Text('Chi è in questa lista può usare il suo account in CNV, con Google o con email e password '
-                    '(l’email va confermata). Ognuno vede solo i suoi voti; tu non vedi i loro.',
-                    style: TextStyle(fontSize: 13, color: CnvColors.textMuted, height: 1.35)),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _add(),
-                        decoration: const InputDecoration(labelText: 'Email da aggiungere', border: OutlineInputBorder(), isDense: true),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(onPressed: widget.account.busy ? null : _add, child: const Text('Aggiungi')),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (list.isEmpty)
-                  const Text('Nessuno per ora, a parte te.', style: TextStyle(color: CnvColors.textMuted)),
-                for (final email in list)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.person_outline),
-                    title: Text(email),
-                    trailing: IconButton(
-                      tooltip: 'Togli $email',
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: widget.account.busy ? null : () => _remove(email),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// Where the votes stand with the account: being linked, saved, waiting, or a problem.
 class SyncStatus extends StatelessWidget {
   const SyncStatus({super.key});
@@ -469,7 +420,7 @@ class SyncStatus extends StatelessWidget {
       SyncState.off || SyncState.connecting => ('Collego i tuoi voti all’account…', CnvColors.textMuted),
       SyncState.connected when personal.pending =>
         ('Voti salvati $onDevice: arrivano all’account appena c’è connessione.', CnvColors.yellow),
-      SyncState.connected => ('✓ Sei nella lista e i tuoi voti sono salvati anche nell’account.', CnvColors.green),
+      SyncState.connected => ('✓ I tuoi voti sono salvati anche nell’account.', CnvColors.green),
       SyncState.error => (personal.syncError ?? 'I voti non arrivano all’account.', CnvColors.yellow),
     };
     return Padding(

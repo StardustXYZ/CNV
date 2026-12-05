@@ -219,13 +219,10 @@ def last_days_notification(payload: dict, votes: dict, wanted: bool) -> tuple[st
     return title, body
 
 
-def is_admitted(uid: str, email: str | None, verified: bool, allow: dict) -> bool:
-    """The same check as the Firestore rules (firebase/firestore.rules)."""
-    if not allow:
-        return False
-    if uid == allow.get("admin"):
-        return True
-    return bool(verified and email and email.lower() in allow.get("email", []))
+def is_admitted(verified: bool) -> bool:
+    """The same check as the Firestore rules (firebase/firestore.rules): anyone can make an
+    account, and it counts once its e-mail is verified (Google accounts always are)."""
+    return bool(verified)
 
 
 class FirebaseClient:
@@ -241,14 +238,29 @@ class FirebaseClient:
 
         self._db = firestore.client(self._app)
 
-    def allow_list(self) -> dict:
-        snap = self._db.document("config/ammessi").get()
-        return (snap.to_dict() or {}) if snap.exists else {}
-
     def accounts(self):
         """(uid, document) of every account with data."""
         for snap in self._db.collection("utenti").stream():
             yield snap.id, snap.to_dict() or {}
+
+    def account_ids(self) -> list[str]:
+        """Every utenti/{uid}, also the ones left with only their phones (no document)."""
+        return [ref.id for ref in self._db.collection("utenti").list_documents()]
+
+    def user_exists(self, uid: str) -> bool:
+        from firebase_admin import auth
+
+        try:
+            auth.get_user(uid, app=self._app)
+        except auth.UserNotFoundError:
+            return False
+        return True
+
+    def delete_account_data(self, uid: str) -> None:
+        """The phones first, then the document: nothing of the account is left."""
+        for ref in self._db.collection(f"utenti/{uid}/telefoni").list_documents():
+            ref.delete()
+        self._db.document(f"utenti/{uid}").delete()
 
     def email_of(self, uid: str) -> tuple[str | None, bool]:
         from firebase_admin import auth
@@ -300,10 +312,9 @@ class FirebaseClient:
 
 
 def send_fcm(payload: dict, client) -> dict:
-    """Send the news to every admitted account, as each one asked; forget the phones that
-    are gone. Returns the counts, without names or e-mails (the log is public)."""
+    """Send the news to every account with a verified e-mail, as each one asked; forget the
+    phones that are gone. Returns the counts, without names or e-mails (the log is public)."""
     counts = {"accounts": 0, "phones": 0, "sent": 0, "removed": 0, "errors": 0}
-    allow = client.allow_list()
     for uid, doc in client.accounts():
         votes = doc.get("votes") or {}
         messages = [
@@ -316,8 +327,8 @@ def send_fcm(payload: dict, client) -> dict:
         ]
         if not messages:
             continue
-        email, verified = client.email_of(uid)
-        if not is_admitted(uid, email, verified, allow):
+        _, verified = client.email_of(uid)
+        if not is_admitted(verified):
             continue
         devices = [(d, t) for d, t in client.devices(uid) if t]
         if not devices:
@@ -342,6 +353,18 @@ def send_fcm(payload: dict, client) -> dict:
     return counts
 
 
+def cleanup_deleted(client) -> int:
+    """Deletes the data (votes, phones) of the accounts that no longer exist: the ones deleted
+    from the app when Firestore could not be reached, or from the Firebase console. Returns
+    how many, without names (the log is public)."""
+    removed = 0
+    for uid in client.account_ids():
+        if not client.user_exists(uid):
+            client.delete_account_data(uid)
+            removed += 1
+    return removed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Notifiche di CNV sul telefono")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -351,7 +374,21 @@ def main() -> int:
     snd = commands.add_parser("send", help="invia il messaggio all'app Android")
     snd.add_argument("file", type=Path)
     commands.add_parser("verifica", help="confronta gli ultimi giorni indovinati con gli spettacoli veri")
+    commands.add_parser("pulizia", help="cancella i dati degli account che non esistono più")
     args = parser.parse_args()
+
+    if args.command == "pulizia":
+        service_account = os.getenv("FIREBASE_SERVICE_ACCOUNT", "")
+        if not service_account:
+            print("Pulizia degli account non fatta: manca il segreto FIREBASE_SERVICE_ACCOUNT")
+            return 0
+        try:
+            removed = cleanup_deleted(FirebaseClient(service_account))
+        except Exception as err:
+            print(f"::error::Pulizia degli account eliminati non riuscita (riprovo al prossimo giro): {err}")
+            return 1
+        print(f"Account eliminati di cui ho cancellato i dati rimasti: {removed}")
+        return 0
 
     if args.command == "prepare":
         init_db()

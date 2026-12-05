@@ -15,11 +15,9 @@ before(async () => {
 });
 after(() => env.cleanup());
 
-// Admitted: the administrator "capo" and the e-mail of "amico"; "estraneo" is not
-const ALLOW_LIST = { admin: "capo", email: ["amico@example.com"] };
+// Anyone with a verified e-mail is in: there is no list of invited people any more
 beforeEach(async () => {
     await env.clearFirestore();
-    await seed("config/ammessi", ALLOW_LIST);
 });
 
 /** A signed-in account: its e-mail is "<uid>@example.com", verified unless said otherwise. */
@@ -58,7 +56,7 @@ test("l'app scrive voto per voto, con l'ora del server", async () => {
     if (JSON.stringify(saved.votes) !== '{"40":"S"}') throw new Error(`voti sbagliati: ${JSON.stringify(saved.votes)}`);
 });
 
-test("nessuno vede o cambia i voti di un altro, neanche l'amministratore", async () => {
+test("nessuno vede o cambia i voti di un altro", async () => {
     await seed("utenti/amico", VOTES);
     await seed("utenti/capo", VOTES);
     await assertFails(getDoc(doc(as("capo"), "utenti/amico")));
@@ -67,32 +65,24 @@ test("nessuno vede o cambia i voti di un altro, neanche l'amministratore", async
     await assertFails(deleteDoc(doc(as("amico"), "utenti/capo")));
 });
 
-test("chi non è nella lista non entra, anche con l'accesso fatto", async () => {
-    await assertFails(getDoc(doc(as("estraneo"), "utenti/estraneo")));
-    await assertFails(setDoc(doc(as("estraneo"), "utenti/estraneo"), VOTES));
+test("chiunque con l'email verificata entra, ma solo nei suoi dati", async () => {
+    const db = as("sconosciuto", "sconosciuto@altrove.it");
+    await assertSucceeds(setDoc(doc(db, "utenti/sconosciuto"), VOTES));
+    await assertSucceeds(getDoc(doc(db, "utenti/sconosciuto")));
     await assertFails(getDoc(doc(anonymous(), "utenti/amico")));
+    await assertFails(setDoc(doc(anonymous(), "utenti/amico"), VOTES));
 });
 
-test("un'email non verificata non basta; maiuscole e minuscole non contano", async () => {
+test("un'email non verificata non basta", async () => {
     await assertFails(getDoc(doc(as("amico", "amico@example.com", false), "utenti/amico")));
-    await assertSucceeds(getDoc(doc(as("amico", "Amico@Example.com"), "utenti/amico")));
+    await assertFails(setDoc(doc(as("amico", "amico@example.com", false), "utenti/amico"), VOTES));
 });
 
-test("senza la lista degli ammessi non entra nessuno", async () => {
-    await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), "config/ammessi")));
-    await assertFails(getDoc(doc(as("capo"), "utenti/capo")));
-    await assertFails(setDoc(doc(as("capo"), "config/ammessi"), ALLOW_LIST)); // nobody makes it from the app
-});
-
-test("solo l'amministratore legge e cambia la lista, ma non chi è l'amministratore", async () => {
-    await assertSucceeds(getDoc(doc(as("capo"), "config/ammessi")));
-    await assertSucceeds(updateDoc(doc(as("capo"), "config/ammessi"), { email: ["amico@example.com", "nuovo@example.com"] }));
-    await assertFails(updateDoc(doc(as("capo"), "config/ammessi"), { admin: "amico" }));
-    await assertFails(updateDoc(doc(as("capo"), "config/ammessi"), { altro: 1 }));
-    await assertFails(updateDoc(doc(as("capo"), "config/ammessi"), { email: "tutti" }));
-    await assertFails(deleteDoc(doc(as("capo"), "config/ammessi")));
-    await assertFails(getDoc(doc(as("amico"), "config/ammessi")));
-    await assertFails(updateDoc(doc(as("amico"), "config/ammessi"), { email: ["amico@example.com", "x@example.com"] }));
+test("la vecchia lista degli ammessi è chiusa a tutti", async () => {
+    await seed("config/ammessi", { admin: "capo", email: ["amico@example.com"] });
+    await assertFails(getDoc(doc(as("capo"), "config/ammessi")));
+    await assertFails(updateDoc(doc(as("capo"), "config/ammessi"), { email: [] }));
+    await assertFails(setDoc(doc(as("amico"), "config/qualcosa"), { a: 1 }));
 });
 
 test("i voti devono avere la forma della copia", async () => {
@@ -116,11 +106,11 @@ test("ognuno registra i suoi telefoni e sceglie le notifiche", async () => {
     await assertFails(setDoc(doc(db, "utenti/amico/telefoni/a b"), { token: "x" }));
 });
 
-test("nessuno vede i telefoni di un altro; chi è fuori dalla lista non ne registra", async () => {
+test("nessuno vede i telefoni di un altro; senza email verificata non se ne registrano", async () => {
     await seed("utenti/amico/telefoni/installazione-123", { token: "fcm-token" });
     await assertFails(getDoc(doc(as("capo"), "utenti/amico/telefoni/installazione-123")));
     await assertFails(setDoc(doc(as("capo"), "utenti/amico/telefoni/installazione-999"), { token: "mio" }));
-    await assertFails(setDoc(doc(as("estraneo"), "utenti/estraneo/telefoni/installazione-123"), { token: "x" }));
+    await assertFails(setDoc(doc(as("nuovo", "nuovo@example.com", false), "utenti/nuovo/telefoni/installazione-123"), { token: "x" }));
 });
 
 test("le altre raccolte sono chiuse a tutti", async () => {

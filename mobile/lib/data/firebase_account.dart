@@ -6,8 +6,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'account.dart';
 import 'personal.dart';
 
-/// The account on Firebase: login with Google or e-mail and password, and the admission
-/// as the Firestore rules decide it (firebase/firestore.rules).
+/// The account on Firebase: login with Google or e-mail and password, open to everyone with a
+/// confirmed e-mail, as the Firestore rules decide it (firebase/firestore.rules).
 class FirebaseAccountBackend implements AccountBackend {
   FirebaseAccountBackend() {
     _auth.setLanguageCode('it'); // confirmation and password e-mails in Italian
@@ -109,29 +109,6 @@ class FirebaseAccountBackend implements AccountBackend {
   }
 
   @override
-  Future<List<String>?> allowList() async {
-    try {
-      final snap = await _db.doc('config/ammessi').get(const GetOptions(source: Source.server));
-      final emails = snap.data()?['email'];
-      return [for (final e in (emails is List ? emails : const [])) if (e is String) e];
-    } on FirebaseException catch (err) {
-      if (err.code == 'permission-denied') return null; // not the administrator
-      rethrow;
-    }
-  }
-
-  @override
-  Future<void> saveAllowList(List<String> emails) async {
-    try {
-      await _db.doc('config/ammessi').update({'email': emails});
-    } on FirebaseException catch (err) {
-      throw AccountError(err.code == 'permission-denied'
-          ? 'Solo l’amministratore può cambiare la lista.'
-          : 'Lista non salvata (${err.code}). Controlla la connessione e riprova.');
-    }
-  }
-
-  @override
   PersonalRemote personalRemote(String uid) => FirebasePersonalRemote(_db.doc('utenti/$uid'));
 
   @override
@@ -159,11 +136,42 @@ class FirebaseAccountBackend implements AccountBackend {
   Future<void> removePhone(String uid, String phone) => _db.doc('utenti/$uid/telefoni/$phone').delete();
 
   @override
+  Future<void> reauthenticate({String? password}) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      if (password != null) {
+        await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email ?? '', password: password));
+      } else if (kIsWeb) {
+        await user.reauthenticateWithPopup(GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'}));
+      } else {
+        final google = GoogleSignIn.instance;
+        if (!_googleReady) {
+          await google.initialize();
+          _googleReady = true;
+        }
+        final idToken = (await google.authenticate()).authentication.idToken;
+        if (idToken == null) throw const AccountError('Google non ha dato il permesso di accesso. Riprova.');
+        await user.reauthenticateWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+      }
+    } on GoogleSignInException catch (err) {
+      if (err.code == GoogleSignInExceptionCode.canceled) throw const AccountError('Conferma annullata: l’account non è stato eliminato.');
+      throw AccountError('Accesso con Google non riuscito (${err.code.name}). Riprova.');
+    } on FirebaseAuthException catch (err) {
+      if (err.code == 'popup-closed-by-user' || err.code == 'cancelled-popup-request') {
+        throw const AccountError('Conferma annullata: l’account non è stato eliminato.');
+      }
+      throw AccountError(_authMessage(err));
+    }
+  }
+
+  @override
   Future<void> deleteAccount() async {
     final user = _auth.currentUser;
     if (user == null) return;
     try {
-      // The data first, while the rules still let this account in (not in the list: nothing to delete)
+      // The data first, while the rules still let this account in. What cannot be deleted here
+      // (an e-mail never confirmed has no data anyway) is removed by the nightly cleanup on GitHub
       final phones = await _db.collection('utenti/${user.uid}/telefoni').get();
       for (final phone in phones.docs) {
         await phone.reference.delete();
@@ -178,8 +186,7 @@ class FirebaseAccountBackend implements AccountBackend {
       await user.delete();
     } on FirebaseAuthException catch (err) {
       if (err.code == 'requires-recent-login') {
-        throw const AccountError('I dati sono cancellati; per eliminare anche l’account, per sicurezza esci, '
-            'rientra e tocca subito di nuovo “Elimina l’account”.');
+        throw ReauthNeeded(google: user.providerData.any((p) => p.providerId == 'google.com'));
       }
       throw AccountError(_authMessage(err));
     }

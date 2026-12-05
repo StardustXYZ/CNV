@@ -9,6 +9,9 @@ import '../widgets/bottom_padding.dart';
 class PrivacyPage extends StatelessWidget {
   const PrivacyPage({super.key});
 
+  static const privacyPage = 'stardustxyz.github.io/CNV/privacy.html';
+  static const deletePage = 'stardustxyz.github.io/CNV/elimina-account.html';
+
   static const _sections = [
     (
       'Senza account',
@@ -23,9 +26,9 @@ class PrivacyPage extends StatelessWidget {
     ),
     (
       'Chi vede i tuoi dati',
-      'Nell’app nessun altro: ogni account legge e scrive solo i suoi dati. Chi gestisce CNV vede '
-          'nell’app solo la lista delle email ammesse, non i voti. Ha però accesso alla console di '
-          'Firebase, dove i dati si potrebbero vedere: non li guarda, non li condivide e non li usa per altro.'
+      'Nell’app nessun altro: ogni account legge e scrive solo i suoi dati. Chi gestisce CNV ha però '
+          'accesso alla console di Firebase, dove i dati si potrebbero vedere: non li guarda, non li '
+          'condivide e non li usa per altro.'
     ),
     (
       'Notifiche',
@@ -43,11 +46,13 @@ class PrivacyPage extends StatelessWidget {
     (
       'Cancellare i dati',
       'Nella pagina Voti, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i '
-          'telefoni registrati e l’account stesso. '
+          'telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub '
+          'lo cancella entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina '
+          '$deletePage. '
           '${kIsWeb ? 'I voti nel browser restano finché non cancelli i dati del sito; senza account basta '
               'cancellarli.' : 'I voti sul telefono restano, finché non disinstalli l’app. Senza account basta '
               'disinstallare l’app.'} '
-          'Per qualsiasi domanda scrivi a chi ti ha dato CNV.'
+          'Questa informativa è anche sul web: $privacyPage.'
     ),
   ];
 

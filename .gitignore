@@ -41,6 +41,7 @@ apk/
 # Firebase: strumenti installati da npm e configurazione Android (resta sul PC)
 firebase/node_modules/
 mobile/android/app/google-services.json
+mobile/ios/Runner/GoogleService-Info.plist
 firebase/*-debug.log
 # Firma delle versioni da pubblicare: chiave e password restano sul PC
 mobile/android/key.properties

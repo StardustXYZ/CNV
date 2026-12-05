@@ -307,7 +307,7 @@ class PersonalStore extends ChangeNotifier {
       _watching = remote.watch().listen(_onRemote, onError: (Object err) {
         debugPrint('Voti dell’account non ricevuti: $err');
         sync = SyncState.error;
-        syncError = 'L’account non risponde: forse non sei più nella lista.';
+        syncError = 'L’account non risponde: esci, rientra e riprova.';
         notifyListeners();
       });
     } catch (err) {

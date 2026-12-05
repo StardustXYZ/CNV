@@ -1,48 +1,22 @@
 rules_version = '2';
 
 // CNV: every account has its own document, utenti/{its user code}, and reads and writes
-// only that one, if it is admitted: the administrator (config/ammessi.admin, a user code
-// written once in the Firebase console) and the e-mails in config/ammessi.email, which the
-// administrator manages from the app. Without config/ammessi nobody gets in.
-// E-mail accounts count only once the address is verified (Google ones always are).
-// GitHub uses the service account, which does not go through these rules.
-// Every collection is listed by name: what is not listed here is closed to everyone.
+// only that one. Anyone can make an account: e-mail accounts count only once the address is
+// verified (Google ones always are). Nobody sees anyone else's data.
+// GitHub uses the service account, which does not go through these rules (it sends the
+// notifications and, every night, deletes the data of accounts that no longer exist).
+// Every collection is listed by name: what is not listed here is closed to everyone
+// (config/ammessi, the old list of invited e-mails, included).
 service cloud.firestore {
   match /databases/{database}/documents {
-    function allowList() {
-      return get(/databases/$(database)/documents/config/ammessi).data;
-    }
-
-    function hasAllowList() {
-      return exists(/databases/$(database)/documents/config/ammessi);
-    }
-
-    function isAdmin() {
-      return request.auth != null && hasAllowList() && allowList().admin == request.auth.uid;
-    }
-
-    function isAllowed() {
-      return request.auth != null && hasAllowList()
-        && (allowList().admin == request.auth.uid
-            || (request.auth.token.email_verified == true
-                && request.auth.token.email.lower() in allowList().get('email', [])));
-    }
-
     function isUser(uid) {
-      return request.auth != null && request.auth.uid == uid && isAllowed();
-    }
-
-    // Who is admitted: only the administrator reads and changes it (not who the administrator is)
-    match /config/ammessi {
-      allow read: if isAdmin();
-      allow update: if isAdmin() && request.resource.data.admin == resource.data.admin
-        && validAllowList(request.resource.data);
-      allow create, delete: if false;
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
     }
 
     // The account's own data: votes, films seen, what already went to Letterboxd, and which
     // notifications it wants ("notify": all, v or off; "lastDays": the last days of its V
-    // films, true or false). Nobody else sees it, not even the administrator
+    // films, true or false). Nobody else sees it
     match /utenti/{uid} {
       allow read, delete: if isUser(uid);
       allow create, update: if isUser(uid) && validPersonal(request.resource.data);
@@ -53,10 +27,6 @@ service cloud.firestore {
     match /utenti/{uid}/telefoni/{phone} {
       allow read, delete: if isUser(uid);
       allow create, update: if isUser(uid) && validPhone(phone, request.resource.data);
-    }
-
-    function validAllowList(d) {
-      return d.keys().hasOnly(['admin', 'email']) && d.email is list && d.email.size() <= 100;
     }
 
     // The same shape as the copy of the votes: maps by film code, plus when it was saved.

@@ -168,10 +168,8 @@ void main() {
     expect(backend.lastDaysOn['capo'], isTrue); // the choice stays in the account
   });
 
-  test('not admitted: nothing to choose', () async {
-    final backend = FakeBackend()
-      ..accounts['estraneo@example.com'] = 'password'
-      ..verifiedEmails.add('estraneo@example.com');
+  test('e-mail not verified yet: nothing to choose', () async {
+    final backend = FakeBackend()..accounts['estraneo@example.com'] = 'password';
     final account = AccountStore(backend);
     final store = NotificationStore(account, backend, FakePush(), phoneId: () async => 'telefono-prova');
     await account.signInWithEmail('estraneo@example.com', 'password');

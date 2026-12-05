@@ -111,33 +111,24 @@ def test_notification_text_stays_short():
 
 
 def test_admission_is_the_same_as_the_rules():
-    allow = {"admin": "capo", "email": ["amico@example.com"]}
-    assert push.is_admitted("capo", None, False, allow)
-    assert push.is_admitted("x", "Amico@Example.com", True, allow)
-    assert not push.is_admitted("x", "amico@example.com", False, allow)  # e-mail not confirmed
-    assert not push.is_admitted("y", "estraneo@example.com", True, allow)
-    assert not push.is_admitted("capo", None, False, {})  # no list: nobody
+    assert push.is_admitted(True)  # anyone with a verified e-mail
+    assert not push.is_admitted(False)  # e-mail not confirmed
 
 
 class FakeFirebase:
     def __init__(self):
-        self.allow = {"admin": "capo", "email": ["amico@example.com", "zitto@example.com"]}
         self.docs = {
             "capo": {"votes": {"2": "V"}, "notify": "all"},
             "amico": {"votes": {}, "notify": "v"},  # only V: nothing tonight
             "zitto": {"votes": {"1": "V"}},  # never turned them on
-            "fuori": {"votes": {"1": "V"}, "notify": "all"},  # removed from the list
             "nuovo": {"votes": {"3": "V"}, "notify": "all"},
         }
         self.users = {"capo": ("capo@gmail.com", True), "amico": ("amico@example.com", True),
-                      "zitto": ("zitto@example.com", True), "fuori": ("fuori@example.com", True),
+                      "zitto": ("zitto@example.com", True),
                       "nuovo": ("Amico@example.com", False)}
-        self.phones = {"capo": [("a1", "tok-vivo"), ("a2", "tok-morto"), ("a3", "")], "fuori": [("f1", "tok-f")],
+        self.phones = {"capo": [("a1", "tok-vivo"), ("a2", "tok-morto"), ("a3", "")],
                        "nuovo": [("n1", "tok-n")]}
         self.sent, self.removed, self.tags = [], [], []
-
-    def allow_list(self):
-        return self.allow
 
     def accounts(self):
         return iter(self.docs.items())
@@ -151,6 +142,17 @@ class FakeFirebase:
     def remove_device(self, uid, device):
         self.removed.append((uid, device))
 
+    def account_ids(self):
+        return sorted(set(self.docs) | set(self.phones))
+
+    def user_exists(self, uid):
+        return uid in self.users
+
+    def delete_account_data(self, uid):
+        self.docs.pop(uid, None)
+        self.phones.pop(uid, None)
+        self.wiped = [*getattr(self, "wiped", []), uid]
+
     def send(self, tokens, title, body, tag="cnv-novita"):
         self.sent.append((tokens, title, body))
         self.tags.append(tag)
@@ -163,6 +165,23 @@ def test_send_fcm_to_admitted_accounts_that_asked():
     assert fake.sent == [(["tok-vivo", "tok-morto"], "🎬 In sala: Hope", "Hope · e anche: Clayface, Dune")]
     assert fake.removed == [("capo", "a2")]  # the app was removed from that phone
     assert counts == {"accounts": 1, "phones": 2, "sent": 1, "removed": 1, "errors": 0}
+
+
+def test_cleanup_deletes_only_the_data_of_accounts_that_are_gone():
+    fake = FakeFirebase()
+    fake.docs["sparito"] = {"votes": {"1": "V"}}  # deleted from the console: the data stayed
+    fake.phones["senza-documento"] = [("s1", "tok-s")]  # only a phone left behind
+    assert push.cleanup_deleted(fake) == 2
+    assert fake.wiped == ["senza-documento", "sparito"]
+    assert set(fake.docs) == {"capo", "amico", "zitto", "nuovo"}
+    assert push.cleanup_deleted(fake) == 0  # nothing left to do
+
+
+def test_cleanup_command_without_firebase_secret(monkeypatch, capsys):
+    monkeypatch.delenv("FIREBASE_SERVICE_ACCOUNT", raising=False)
+    monkeypatch.setattr(sys, "argv", ["app.push", "pulizia"])
+    assert push.main() == 0
+    assert "manca il segreto FIREBASE_SERVICE_ACCOUNT" in capsys.readouterr().out
 
 
 def test_prepare_command_lists_the_last_days_and_the_check_command_runs(tmp_path, monkeypatch, capsys):
