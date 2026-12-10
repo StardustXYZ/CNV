@@ -3,13 +3,12 @@ import 'package:flutter/services.dart';
 
 import 'data/changelog.dart';
 import 'data/repository.dart';
-import 'pages/cinema_page.dart';
 import 'pages/in_sala_page.dart';
 import 'pages/in_uscita_page.dart';
 import 'pages/page_placeholder.dart';
+import 'pages/profilo_page.dart';
 import 'pages/update_widgets.dart';
 import 'pages/visti_page.dart';
-import 'pages/voti_page.dart';
 import 'pages/watchlist_page.dart';
 import 'theme.dart';
 
@@ -50,9 +49,9 @@ const cnvPages = [
     'I film che hai visto al cinema, con le statistiche.',
   ),
   CnvPage(
-    'Voti',
-    Icons.how_to_vote_outlined,
-    Icons.how_to_vote,
+    'Profilo',
+    Icons.person_outline,
+    Icons.person,
     'I tuoi voti, la loro copia, l’account e le notifiche.',
   ),
 ];
@@ -120,7 +119,6 @@ class _HomeShellState extends State<HomeShell> {
           title: '${cnvPages[_current].label} · CNV',
           color: CnvColors.background,
           child: Scaffold(
-            drawer: CinemaDrawer(store: _store), // ☰: the cinemas, as the menu of the web version
             appBar: CnvHeader(store: _store),
             body: Column(
               children: [
@@ -136,7 +134,7 @@ class _HomeShellState extends State<HomeShell> {
                             if (ready) InUscitaPage(store: _store, scroll: _scrollers[1]) else PagePlaceholder(page: cnvPages[1]),
                             if (ready) WatchlistPage(store: _store, scroll: _scrollers[2]) else PagePlaceholder(page: cnvPages[2]),
                             if (ready) VistiPage(store: _store, scroll: _scrollers[3]) else PagePlaceholder(page: cnvPages[3]),
-                            VotiPage(store: _store, scroll: _scrollers[4]),
+                            ProfiloPage(store: _store, scroll: _scrollers[4]),
                           ],
                         ),
                 ),
@@ -179,11 +177,9 @@ class CnvHeader extends StatelessWidget implements PreferredSizeWidget {
           child: SizedBox(
             height: _barHeight,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.only(left: 16, right: 4),
               child: Row(
                 children: [
-                  const DrawerButton(),
-                  const SizedBox(width: 4),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

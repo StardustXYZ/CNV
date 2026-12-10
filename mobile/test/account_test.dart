@@ -195,8 +195,8 @@ void main() {
     });
   });
 
-  group('the Account box of the Voti page', () {
-    Future<FakeBackend> openVoti(WidgetTester tester, {AccountStore? account}) async {
+  group('the Account box of the Profilo page', () {
+    Future<FakeBackend> openProfilo(WidgetTester tester, {AccountStore? account}) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.6;
       addTearDown(tester.view.reset);
@@ -206,25 +206,28 @@ void main() {
         personal: MemoryPersonal(),
         account: account ?? AccountStore(backend),
       ));
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Voti')));
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
       await tester.pumpAndSettle();
       return backend;
     }
 
     testWidgets('without Firebase it says so', (tester) async {
-      await openVoti(tester, account: AccountStore(null));
+      await openProfilo(tester, account: AccountStore(null));
       expect(find.textContaining("L'accesso non è disponibile"), findsOneWidget);
     });
 
     testWidgets('Google: admitted, signs out', (tester) async {
-      await openVoti(tester);
+      await openProfilo(tester);
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
-      expect(find.text('Capo · capo@gmail.com'), findsOneWidget);
+      expect(find.text('Capo'), findsOneWidget);
+      expect(find.text('capo@gmail.com'), findsOneWidget);
       expect(find.textContaining('salvati anche nell’account'), findsOneWidget);
       expect(find.text('Codice utente: capo'), findsOneWidget);
       expect(find.textContaining('ammessi'), findsNothing);
 
+      await tester.ensureVisible(find.text('Esci dall’account'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Esci dall’account'));
       await tester.pumpAndSettle();
       expect(find.textContaining('I voti restano su questo telefono'), findsOneWidget);
@@ -234,7 +237,7 @@ void main() {
     });
 
     testWidgets('a new e-mail account: the form checks it, then the confirmation', (tester) async {
-      final backend = await openVoti(tester);
+      final backend = await openProfilo(tester);
       await tester.tap(find.text('Accedi con email e password'));
       await tester.pumpAndSettle();
       expect(find.byType(EmailLoginPage), findsOneWidget);
@@ -254,7 +257,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'password');
       await tester.tap(find.text('Crea l’account'));
       await tester.pumpAndSettle();
-      expect(find.byType(EmailLoginPage), findsNothing); // back to Voti
+      expect(find.byType(EmailLoginPage), findsNothing); // back to Profilo
       expect(find.textContaining('Ti ho mandato un’email di conferma a nuovo@example.com'), findsOneWidget);
 
       await tester.tap(find.text('Ho confermato'));
@@ -268,11 +271,12 @@ void main() {
     });
 
     testWidgets('deleting the account: confirmed, data gone, the votes on the phone stay', (tester) async {
-      final backend = await openVoti(tester);
+      final backend = await openProfilo(tester);
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
       backend.cloud.docs['capo'] = {'votes': {'1': 'V'}};
       await tester.ensureVisible(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Non si può annullare'), findsOneWidget);
@@ -280,6 +284,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.deleted, isEmpty);
 
+      await tester.ensureVisible(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina'));
@@ -291,11 +297,12 @@ void main() {
     });
 
     testWidgets('deleting asks to sign in again when Firebase wants it: Google', (tester) async {
-      final backend = await openVoti(tester);
+      final backend = await openProfilo(tester);
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
       backend.needsRecentLogin = true;
       await tester.ensureVisible(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina'));
@@ -306,7 +313,7 @@ void main() {
     });
 
     testWidgets('deleting an e-mail account asks for the password again; closing it deletes nothing', (tester) async {
-      final backend = await openVoti(tester);
+      final backend = await openProfilo(tester);
       await tester.tap(find.text('Accedi con email e password'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Email'), 'amico@example.com');
@@ -316,6 +323,7 @@ void main() {
       backend.needsRecentLogin = true;
 
       await tester.ensureVisible(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina'));
@@ -326,6 +334,8 @@ void main() {
       expect(backend.deleted, isEmpty);
       expect(find.text('Account eliminato.'), findsNothing);
 
+      await tester.ensureVisible(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina'));
@@ -339,7 +349,7 @@ void main() {
     });
 
     testWidgets('wrong password and the forgotten one', (tester) async {
-      final backend = await openVoti(tester);
+      final backend = await openProfilo(tester);
       await tester.tap(find.text('Accedi con email e password'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Password dimenticata?'));

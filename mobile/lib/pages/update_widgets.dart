@@ -66,7 +66,7 @@ class UpdateBanner extends StatelessWidget {
   }
 }
 
-/// At the bottom of the Voti page: the version, the check for a new one, and the privacy note.
+/// At the bottom of the Profilo page: the version, the check for a new one, and the privacy note.
 class AppInfoBox extends StatelessWidget {
   const AppInfoBox({super.key});
 

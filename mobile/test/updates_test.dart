@@ -69,7 +69,7 @@ void main() {
     expect(store.showNotice, isTrue);
     await store.dismiss();
     expect(store.showNotice, isFalse);
-    expect(store.available, isNotNull); // still offered in the Voti page
+    expect(store.available, isNotNull); // still offered in the Profilo page
 
     store = storeWith2('0.11.0', [release('app-v0.12.0')], dismissed); // the app opened again
     await store.check();
@@ -90,7 +90,7 @@ void main() {
     expect(store.problem, contains('versioni nuove'));
   });
 
-  testWidgets('the notice at the top, the Voti page box and the privacy page', (tester) async {
+  testWidgets('the notice at the top, the Profilo page box and the privacy page', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('È uscita la versione 0.12.0 di CNV'), findsNothing);
 
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Voti')));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Privacy: quali dati usa CNV'));
     await tester.pumpAndSettle();

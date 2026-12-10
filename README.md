@@ -25,11 +25,11 @@ Con l'**account** (Google, oppure email e password) i voti si salvano anche onli
 
 1. Apri la pagina [Releases](https://github.com/StardustXYZ/CNV/releases) dal telefono e scarica il file `CNV-….apk` dell'ultima versione.
 2. Apri il file scaricato. La prima volta Android chiede di permettere l'installazione di app dal browser (o dall'app File): permettila, poi tocca **Installa**.
-3. Apri CNV. Per l'account e le notifiche: pagina **Voti** → **Accedi**.
+3. Apri CNV. Per l'account e le notifiche: pagina **Profilo** → **Accedi**.
 
 Quando esce una versione nuova, l'app lo dice in alto: **Scarica**, poi apri il file e tocca **Aggiorna**. I voti restano.
 
-Cosa salva CNV e dove è spiegato nell'app: pagina **Voti** → **Privacy**. Da lì si può anche eliminare l'account.
+Cosa salva CNV e dove è spiegato nell'app: pagina **Profilo** → **Privacy**. Da lì si può anche eliminare l'account.
 
 ### Nel browser
 

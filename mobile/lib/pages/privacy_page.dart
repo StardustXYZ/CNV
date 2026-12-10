@@ -45,7 +45,7 @@ class PrivacyPage extends StatelessWidget {
     ),
     (
       'Cancellare i dati',
-      'Nella pagina Voti, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i '
+      'Nella pagina Profilo, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i '
           'telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub '
           'lo cancella entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina '
           '$deletePage. '

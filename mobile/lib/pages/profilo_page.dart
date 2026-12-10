@@ -13,10 +13,10 @@ import 'account_page.dart';
 import 'update_widgets.dart';
 import '../data/device_words.dart';
 
-/// "Voti": how many films have each vote, and the copy of the votes (save and restore,
-/// also the one made by the web version). Login and notifications come later.
-class VotiPage extends StatelessWidget {
-  const VotiPage({super.key, required this.store, this.scroll});
+/// "Profilo": who is signed in, how many films have each vote, the notifications, the copy of
+/// the votes (save and restore, also the one made by the web version), the app and the account.
+class ProfiloPage extends StatelessWidget {
+  const ProfiloPage({super.key, required this.store, this.scroll});
 
   final DataStore store;
   final ScrollController? scroll; // to go back to the top (tap on the open tab)
@@ -31,7 +31,7 @@ class VotiPage extends StatelessWidget {
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: [
-          const AccountSection(),
+          const AccountHeader(),
           const SectionTitle('I tuoi voti'),
           const SizedBox(height: 4),
           Text(personal.linked ? 'Li vedi solo tu: sono $onThisDevice e nel tuo account.' : 'Li vedi solo tu e restano $onThisDevice.',
@@ -45,6 +45,7 @@ class VotiPage extends StatelessWidget {
               ],
             ],
           ),
+          const NotificationsBox(),
           const SizedBox(height: 22),
           const SectionTitle('Copia dei voti'),
           const SizedBox(height: 4),
@@ -68,6 +69,7 @@ class VotiPage extends StatelessWidget {
             label: const Text('Ripristina da una copia'),
           ),
           const AppInfoBox(),
+          const AccountActions(),
         ],
       ),
     );

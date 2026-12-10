@@ -192,13 +192,13 @@ void main() {
       notifications: NotificationStore(account, backend, push, phoneId: () async => 'telefono-prova'),
       foreground: push.messages.stream,
     ));
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Voti')));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
-    expect(find.text('Notifiche'), findsNothing); // not signed in
+    expect(find.text('NOTIFICHE'), findsNothing); // not signed in
 
     await tester.tap(find.text('Accedi con Google'));
     await tester.pumpAndSettle();
-    expect(find.text('Notifiche'), findsOneWidget);
+    expect(find.text('NOTIFICHE'), findsOneWidget);
     await tester.tap(find.text('Solo i miei V'));
     await tester.pumpAndSettle();
     expect(backend.notify['capo'], 'v');

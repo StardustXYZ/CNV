@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/in_sala_page.dart';
-import 'package:cnv/pages/voti_page.dart';
+import 'package:cnv/pages/profilo_page.dart';
 import 'package:cnv/widgets/spring_sheet.dart';
 import 'package:cnv/widgets/vote_buttons.dart';
 
@@ -107,11 +107,11 @@ void main() {
     expect(titles(tester), ['Clayface']);
   });
 
-  testWidgets('the Voti page counts the votes and offers the copy', (tester) async {
+  testWidgets('the Profilo page counts the votes and offers the copy', (tester) async {
     await openApp(tester, votes: {1: 'V', 2: 'V', 5: 'S'});
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Voti')));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
-    final page = find.byType(VotiPage);
+    final page = find.byType(ProfiloPage);
     expect(find.descendant(of: page, matching: find.text('2')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('0')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('1')), findsOneWidget);

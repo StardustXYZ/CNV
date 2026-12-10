@@ -137,11 +137,12 @@ class _InSalaPageState extends State<InSalaPage> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _FilterMenu(
-                  value: _cinema,
-                  all: 'Tutti i cinema',
-                  options: {for (final c in data.cinemas) c.slug: c.name},
-                  onChanged: (v) => setState(() => _cinema = v),
+                child: _FilterButton(
+                  label: data.cinemasBySlug[_cinema]?.name ?? 'Tutti i cinema',
+                  onTap: () async {
+                    final slug = await chooseCinema(context, widget.store, current: _cinema);
+                    if (slug != null && mounted) setState(() => _cinema = slug.isEmpty ? null : slug);
+                  },
                 ),
               ),
             ],
@@ -228,6 +229,40 @@ class _FilterMenu extends StatelessWidget {
           DropdownMenuItem<String?>(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
       ],
       onChanged: onChanged,
+    );
+  }
+}
+
+/// Looks like a [_FilterMenu], but opens something else.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: InputDecorator(
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: CnvColors.surface,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const Icon(Icons.arrow_drop_down, color: CnvColors.textMuted),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

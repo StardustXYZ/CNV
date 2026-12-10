@@ -142,19 +142,16 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   }
 }
 
-/// The "Account" box of the Voti page: sign in, the confirmation of the e-mail, and how the
-/// votes stand with the account.
-class AccountSection extends StatelessWidget {
-  const AccountSection({super.key});
+/// The top of the Profilo page: sign in, or who is signed in with the confirmation of the e-mail
+/// and how the votes stand with the account.
+class AccountHeader extends StatelessWidget {
+  const AccountHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
     final user = account.user;
-    final children = <Widget>[
-      const SectionTitle('Account'),
-      const SizedBox(height: 4),
-    ];
+    final children = <Widget>[];
     void text(String s, {Color color = CnvColors.textMuted}) =>
         children.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(s, style: TextStyle(fontSize: 13, color: color, height: 1.35))));
 
@@ -179,9 +176,27 @@ class AccountSection extends StatelessWidget {
         ),
       ]);
     } else {
-      children.add(Text(user.name != null && user.name!.isNotEmpty ? '${user.name} · ${user.email}' : user.email,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)));
-      children.add(const SizedBox(height: 6));
+      final name = user.name ?? '';
+      children.add(Row(
+        children: [
+          const CircleAvatar(
+            radius: 24,
+            backgroundColor: CnvColors.surface2,
+            child: Icon(Icons.person_outline, color: CnvColors.accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (name.isNotEmpty) Text(name, style: CnvText.number),
+                Text(user.email, style: CnvText.body),
+              ],
+            ),
+          ),
+        ],
+      ));
+      children.add(const SizedBox(height: 12));
       if (!user.verified) {
         text('Ti ho mandato un’email di conferma a ${user.email}. Apri il link che contiene (guarda anche nello spam), '
             'poi torna qui e tocca “Ho confermato”.', color: CnvColors.yellow);
@@ -221,7 +236,6 @@ class AccountSection extends StatelessWidget {
             ));
           case Admission.admitted:
             children.add(const SyncStatus());
-            children.add(const NotificationsBox());
           case Admission.notAdmitted:
             text('Firebase non accetta ancora questo account: esci, rientra e tocca “Riprova”.', color: CnvColors.yellow);
           case Admission.error:
@@ -231,37 +245,6 @@ class AccountSection extends StatelessWidget {
           children.add(OutlinedButton(onPressed: account.busy ? null : account.checkAdmission, child: const Text('Riprova')));
         }
       }
-      children.addAll([
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: Text('Codice utente: ${user.uid}',
-                  overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: CnvColors.textMuted)),
-            ),
-            IconButton(
-              tooltip: 'Copia il codice utente',
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.copy, size: 16),
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: user.uid));
-                if (context.mounted) say(context, 'Codice utente copiato.');
-              },
-            ),
-          ],
-        ),
-        TextButton.icon(
-          onPressed: account.busy ? null : () => _signOut(context, account),
-          icon: const Icon(Icons.logout, size: 18),
-          label: const Text('Esci dall’account'),
-        ),
-        TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: CnvColors.red),
-          onPressed: account.busy ? null : () => _deleteAccount(context, account),
-          icon: const Icon(Icons.delete_forever, size: 18),
-          label: const Text('Elimina l’account'),
-        ),
-      ]);
     }
 
     return Container(
@@ -273,6 +256,55 @@ class AccountSection extends StatelessWidget {
         border: Border.all(color: CnvColors.border),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+  }
+}
+
+/// The bottom of the Profilo page: the user code, sign out and delete the account.
+class AccountActions extends StatelessWidget {
+  const AccountActions({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.of(context);
+    final user = account.user;
+    if (!account.available || user == null) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle('Account'),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Codice utente: ${user.uid}',
+                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: CnvColors.textMuted)),
+              ),
+              IconButton(
+                tooltip: 'Copia il codice utente',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.copy, size: 16),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: user.uid));
+                  if (context.mounted) say(context, 'Codice utente copiato.');
+                },
+              ),
+            ],
+          ),
+          TextButton.icon(
+            onPressed: account.busy ? null : () => _signOut(context, account),
+            icon: const Icon(Icons.logout, size: 18),
+            label: const Text('Esci dall’account'),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: CnvColors.red),
+            onPressed: account.busy ? null : () => _deleteAccount(context, account),
+            icon: const Icon(Icons.delete_forever, size: 18),
+            label: const Text('Elimina l’account'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -447,15 +479,16 @@ class NotificationsBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = NotificationScope.of(context);
-    if (store == null) return const SizedBox();
+    final account = AccountScope.of(context);
+    final signedIn = (account.user?.verified ?? false) && account.admission == Admission.admitted;
+    if (store == null || !signedIn) return const SizedBox();
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      padding: const EdgeInsets.only(top: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Notifiche', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
-          const Text('Ogni mattina, quando arrivano film nuovi in sala. Con “Solo i miei V” solo quelli che hai segnato V.',
+          const SectionTitle('Notifiche'),
+          const Text('Quando arrivano film nuovi in sala. Con “Solo i miei V” solo quelli che hai segnato V.',
               style: TextStyle(fontSize: 12, color: CnvColors.textMuted, height: 1.35)),
           const SizedBox(height: 8),
           SegmentedButton<String>(

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
+import 'package:cnv/widgets/spring_sheet.dart';
 
 import 'programme_test.dart' show sample;
 import 'widget_test.dart' show storeWith;
@@ -15,31 +16,28 @@ Future<void> openApp(WidgetTester tester, {DateTime? now}) async {
   await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false), now: now)));
 }
 
-Finder inMenu(String text) => find.descendant(of: find.byType(Drawer), matching: find.text(text));
+Finder inMenu(Finder finder) => find.descendant(of: find.byType(SheetContainer), matching: finder);
 
 Future<void> openMenu(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Apri il menu di navigazione'));
+  await tester.tap(find.text('Tutti i cinema'));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('the menu lists the cinemas with the films they still show today', (tester) async {
+  testWidgets('the choice of the cinema lists them with the films they still show today', (tester) async {
     await openApp(tester);
     await openMenu(tester);
 
-    expect(inMenu('Andromeda River'), findsOneWidget);
-    expect(inMenu('Cinema Garden'), findsOneWidget);
+    expect(inMenu(find.text('Andromeda River')), findsOneWidget);
+    expect(inMenu(find.text('Cinema Garden')), findsOneWidget);
     // Clayface still today at both (21:00 and 20:30)
-    expect(find.descendant(of: find.byType(Drawer), matching: find.text('1')), findsNWidgets(2));
-    // Each cinema's site, one touch away
-    expect(find.byTooltip('Sito di Andromeda River'), findsOneWidget);
-    expect(find.byTooltip('Sito di Cinema Garden'), findsOneWidget);
+    expect(inMenu(find.text('1')), findsNWidgets(2));
   });
 
   testWidgets('cinema page: the films coming here, with the date at this cinema', (tester) async {
     await openApp(tester);
     await openMenu(tester);
-    await tester.tap(inMenu('Cinema Garden'));
+    await tester.tap(find.byTooltip('Pagina di Cinema Garden'));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('Dune'), 200, scrollable: find.byType(Scrollable).last);
@@ -52,7 +50,7 @@ void main() {
   testWidgets('cinema page: days in the calendar and the films of the chosen day', (tester) async {
     await openApp(tester);
     await openMenu(tester);
-    await tester.tap(inMenu('Andromeda River'));
+    await tester.tap(find.byTooltip('Pagina di Andromeda River'));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(AppBar, 'Andromeda River'), findsOneWidget);
@@ -73,7 +71,7 @@ void main() {
   testWidgets('when today is over, the next day with a notice', (tester) async {
     await openApp(tester, now: DateTime(2026, 11, 14, 23));
     await openMenu(tester);
-    await tester.tap(inMenu('Andromeda River'));
+    await tester.tap(find.byTooltip('Pagina di Andromeda River'));
     await tester.pumpAndSettle();
 
     expect(find.text('Oggi'), findsNothing);
