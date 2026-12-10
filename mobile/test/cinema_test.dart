@@ -43,7 +43,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('Dune'), 200, scrollable: find.byType(Scrollable).last);
-    expect(find.text('In arrivo qui'), findsOneWidget);
+    expect(find.text('IN ARRIVO QUI'), findsOneWidget);
     expect(find.text('Dal 18 dicembre'), findsOneWidget); // Avengers: the Garden's date, not Andromeda's
     expect(find.text('Data da definire'), findsOneWidget); // Dune
     expect(tester.getTopLeft(find.text('Avengers')).dy, lessThan(tester.getTopLeft(find.text('Dune')).dy));

@@ -197,7 +197,7 @@ class _CinemaPageState extends State<CinemaPage> {
                   ],
                   if (coming.isNotEmpty) ...[
                     const SizedBox(height: 14),
-                    const Text('In arrivo qui', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    const SectionTitle('In arrivo qui'),
                     const Text('I film che questo cinema proietterà o annuncia.',
                         style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
                     const SizedBox(height: 8),
@@ -238,7 +238,7 @@ class CinemaDrawer extends StatelessWidget {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text('Cinema', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              child: SectionTitle('Cinema'),
             ),
             if (data == null)
               const ListTile(title: Text('Nessun dato', style: TextStyle(color: CnvColors.textMuted))),

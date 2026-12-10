@@ -74,7 +74,7 @@ class AppInfoBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = UpdateScope.of(context);
     final children = <Widget>[
-      const Text('App', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+      const SectionTitle('App'),
       const SizedBox(height: 4),
     ];
     if (store != null) {

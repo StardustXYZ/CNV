@@ -110,7 +110,7 @@ void main() {
 
     await tester.tap(find.text('Clayface'));
     await tester.pumpAndSettle();
-    expect(find.text('Spettacoli'), findsOneWidget);
+    expect(find.text('SPETTACOLI'), findsOneWidget);
     expect(find.text('In sala dal 5 novembre'), findsOneWidget);
     expect(find.text('2026 · Horror · 1h 40m'), findsNothing); // no year in the sample
     expect(find.text('Horror · 1h 40m'), findsOneWidget);

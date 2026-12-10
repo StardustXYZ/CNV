@@ -37,7 +37,7 @@ void main() {
 
     final chips = find.byType(ActionChip);
     await tester.scrollUntilVisible(chips.last, 200, scrollable: find.byType(Scrollable).last);
-    expect(find.text('Sui siti dei cinema'), findsOneWidget);
+    expect(find.text('SUI SITI DEI CINEMA'), findsOneWidget);
     final names = [for (final c in tester.widgetList<ActionChip>(chips)) (c.label as Text).data];
     expect(names, ['Andromeda River', 'Cinema Garden']); // presale on 16/12, then announced for 18/12
 
@@ -46,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dune'));
     await tester.pumpAndSettle();
-    expect(find.text('Sui siti dei cinema'), findsNothing);
+    expect(find.text('SUI SITI DEI CINEMA'), findsNothing);
   });
 
   test('a film that left without ever being shown says so', () {

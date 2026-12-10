@@ -81,7 +81,7 @@ class FilmPage extends StatelessWidget {
                       child: Text(_noShows(current, data, today), textAlign: TextAlign.center, style: const TextStyle(color: CnvColors.textMuted)),
                     )
                   else ...[
-                    const Text('Spettacoli', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    const SectionTitle('Spettacoli'),
                     const Text("Tocca un orario per aprire la pagina d'acquisto sul sito del cinema.",
                         style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
                     const SizedBox(height: 8),
@@ -132,7 +132,7 @@ class FilmPage extends StatelessWidget {
                     ),
                   if (_sitePages(data, current, releases) case final pages when pages.isNotEmpty) ...[
                     const SizedBox(height: 18),
-                    const Text('Sui siti dei cinema', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    const SectionTitle('Sui siti dei cinema'),
                     const Text('La scheda del film sul sito di ogni cinema che lo proietta o lo annuncia.',
                         style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
                     const SizedBox(height: 8),

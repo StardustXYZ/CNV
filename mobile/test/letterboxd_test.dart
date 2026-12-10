@@ -127,7 +127,7 @@ void main() {
     testWidgets('Watchlist: the file, the films without TMDB, and the ones already exported', (tester) async {
       final personal = await open(tester, 'Watchlist');
       final page = find.byType(WatchlistPage);
-      expect(find.descendant(of: page, matching: find.text('Da esportare (1)')), findsOneWidget);
+      expect(find.descendant(of: page, matching: find.text('DA ESPORTARE (1)')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('Old, "the" film (2026)')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.textContaining('1 film senza abbinamento TMDB')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('Già esportati (1)')), findsOneWidget);
@@ -150,13 +150,13 @@ void main() {
       await tester.tap(find.text('Esporta di nuovo').first);
       await tester.pumpAndSettle();
       expect(personal.exported.containsKey(1), isFalse);
-      expect(find.text('Da esportare (1)'), findsOneWidget);
+      expect(find.text('DA ESPORTARE (1)'), findsOneWidget);
     });
 
     testWidgets('Visti: statistics, the diary file, and the cinema corrected', (tester) async {
       final personal = await open(tester, 'Visti');
       final page = find.byType(VistiPage);
-      expect(find.descendant(of: page, matching: find.text('Da mettere nel diario (1)')), findsOneWidget);
+      expect(find.descendant(of: page, matching: find.text('DA METTERE NEL DIARIO (1)')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.byType(SeenStatsView)), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('cinema più frequentato')), findsOneWidget);
 
@@ -166,7 +166,10 @@ void main() {
 
       await tester.scrollUntilVisible(find.text('8 novembre'), 300,
           scrollable: find.descendant(of: page, matching: find.byType(Scrollable)).first);
-      await tester.tap(find.descendant(of: page, matching: find.text('Cinema Garden')).last);
+      final cinema = find.descendant(of: page, matching: find.text('Cinema Garden')).last;
+      await tester.ensureVisible(cinema);
+      await tester.pumpAndSettle();
+      await tester.tap(cinema);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Andromeda River').last);
       await tester.pumpAndSettle();

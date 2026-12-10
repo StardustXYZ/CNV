@@ -32,7 +32,7 @@ class VotiPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: [
           const AccountSection(),
-          const Text('I tuoi voti', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SectionTitle('I tuoi voti'),
           const SizedBox(height: 4),
           Text(personal.linked ? 'Li vedi solo tu: sono $onThisDevice e nel tuo account.' : 'Li vedi solo tu e restano $onThisDevice.',
               style: TextStyle(fontSize: 13, color: CnvColors.textMuted)),
@@ -46,7 +46,7 @@ class VotiPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 22),
-          const Text('Copia dei voti', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SectionTitle('Copia dei voti'),
           const SizedBox(height: 4),
           const Text(
               kIsWeb
@@ -137,7 +137,7 @@ class _CountBox extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text('$count', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          Text('$count', style: CnvText.number),
           Text('$label · $title',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: CnvColors.textMuted)),
         ],

@@ -152,7 +152,7 @@ class AccountSection extends StatelessWidget {
     final account = AccountScope.of(context);
     final user = account.user;
     final children = <Widget>[
-      const Text('Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+      const SectionTitle('Account'),
       const SizedBox(height: 4),
     ];
     void text(String s, {Color color = CnvColors.textMuted}) =>

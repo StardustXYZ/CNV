@@ -121,17 +121,7 @@ class _HomeShellState extends State<HomeShell> {
           color: CnvColors.background,
           child: Scaffold(
             drawer: CinemaDrawer(store: _store), // ☰: the cinemas, as the menu of the web version
-            appBar: AppBar(
-              title: const CnvTitle(),
-              actions: [
-                IconButton(
-                  tooltip: 'Aggiorna i dati',
-                  onPressed: _store.refreshing ? null : _store.refresh,
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-              bottom: DataStatusBar(store: _store),
-            ),
+            appBar: CnvHeader(store: _store),
             body: Column(
               children: [
                 const UpdateBanner(),
@@ -167,30 +157,74 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-/// "🎬 CNV Chi Ni Vidimu", as in the web version.
+/// The header of the app: the name, when the data was made and the refresh button.
+class CnvHeader extends StatelessWidget implements PreferredSizeWidget {
+  const CnvHeader({super.key, required this.store});
+
+  final DataStore store;
+
+  static const _barHeight = 68.0;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(_barHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion(
+      value: SystemUiOverlayStyle.light,
+      child: Material(
+        color: CnvColors.background,
+        child: SafeArea(
+          bottom: false,
+          child: SizedBox(
+            height: _barHeight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  const DrawerButton(),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [const CnvTitle(), const SizedBox(height: 3), DataStatus(store: store)],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Aggiorna i dati',
+                    onPressed: store.refreshing ? null : store.refresh,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "CNV Chi ni vidimu?"
 class CnvTitle extends StatelessWidget {
   const CnvTitle({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
-      mainAxisSize: MainAxisSize.min,
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text('🎬 ', style: TextStyle(fontSize: 20)),
-        Text(
-          'CNV',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: CnvColors.accent),
-        ),
-        SizedBox(width: 8),
-        // On a narrow phone, with the menu and refresh buttons, it shortens instead of overflowing
+        Text('CNV', style: CnvText.brand),
+        const SizedBox(width: 10),
+        // On a narrow phone it shortens instead of overflowing
         Flexible(
           child: Text(
-            'Chi Ni Vidimu',
+            'Chi ni vidimu?',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: CnvColors.textMuted),
+            style: CnvText.secondary.copyWith(fontStyle: FontStyle.italic, height: 1),
           ),
         ),
       ],
@@ -198,14 +232,11 @@ class CnvTitle extends StatelessWidget {
   }
 }
 
-/// Under the title: when the data was made, and whether it is the saved copy or old.
-class DataStatusBar extends StatelessWidget implements PreferredSizeWidget {
-  const DataStatusBar({super.key, required this.store});
+/// Under the name: when the data was made, and whether it is the saved copy or old.
+class DataStatus extends StatelessWidget {
+  const DataStatus({super.key, required this.store});
 
   final DataStore store;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(26);
 
   static String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -227,24 +258,16 @@ class DataStatusBar extends StatelessWidget implements PreferredSizeWidget {
         color = CnvColors.yellow;
       }
     }
-    return SizedBox(
-      height: preferredSize.height,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(fontSize: 12, color: color),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (store.refreshing && data != null)
-              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5)),
-          ],
+    return Row(
+      children: [
+        Flexible(
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: CnvText.small.copyWith(color: color)),
         ),
-      ),
+        if (store.refreshing && data != null) ...[
+          const SizedBox(width: 8),
+          const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5)),
+        ],
+      ],
     );
   }
 }

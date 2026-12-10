@@ -60,7 +60,7 @@ class VistiPage extends StatelessWidget {
           else ...[
             SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today)),
             const SizedBox(height: 18),
-            const Text('Elenco', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SectionTitle('Elenco'),
             const SizedBox(height: 8),
             for (final f in films) _SeenRow(film: f, store: store, today: today),
           ],
@@ -198,7 +198,7 @@ class SeenStatsView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Statistiche', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const SectionTitle('Statistiche'),
         const SizedBox(height: 8),
         for (var i = 0; i < tiles.length; i += 2)
           Padding(

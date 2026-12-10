@@ -47,7 +47,7 @@ class PageHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          Text(title, style: CnvText.section),
           const SizedBox(height: 4),
           Text(subtitle, style: const TextStyle(fontSize: 13, color: CnvColors.textMuted, height: 1.35)),
         ],
@@ -88,7 +88,7 @@ class ExportBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('$title ($count)', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          SectionTitle('$title ($count)'),
           const SizedBox(height: 6),
           for (var i = 0; i < steps.length; i++)
             Padding(

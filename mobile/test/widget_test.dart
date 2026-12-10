@@ -43,7 +43,7 @@ void main() {
     await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false))));
 
     expect(find.text('CNV'), findsOneWidget);
-    expect(find.text('Chi Ni Vidimu'), findsOneWidget);
+    expect(find.text('Chi ni vidimu?'), findsOneWidget);
     final menu = find.byType(NavigationBar);
     for (final page in cnvPages) {
       expect(find.descendant(of: menu, matching: find.text(page.label)), findsOneWidget);
