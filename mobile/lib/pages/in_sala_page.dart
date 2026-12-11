@@ -9,6 +9,7 @@ import '../data/programme.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/vote_buttons.dart';
 import 'cinema_page.dart';
@@ -132,7 +133,7 @@ class _InSalaPageState extends State<InSalaPage> {
               if (!_filtersOpen && days.length > 1)
                 Padding(
                   padding: const EdgeInsets.only(bottom: _gap),
-                  child: _DayRow(
+                  child: DayRow(
                     days: days,
                     today: all.day,
                     selected: day,
@@ -213,7 +214,7 @@ class _InSalaPageState extends State<InSalaPage> {
             const Text('Voto', style: CnvText.secondary),
             const SizedBox(height: 4),
             chips<String?>(
-              const [(null, 'Tutti'), ('', 'Da votare'), ('V', 'V'), ('?', '?')],
+              const [(null, 'Tutti'), ('', 'Da votare'), ('V', 'Voglio vederlo'), ('?', 'Indeciso')],
               _vote,
               (v) => _vote = v,
             ),
@@ -260,7 +261,6 @@ class _InSalaPageState extends State<InSalaPage> {
   }
 }
 
-const _side = 20.0; // the page's side margins
 const _gap = 16.0; // between one part of the page and the next
 
 /// A part of the page, with its margins.
@@ -272,7 +272,7 @@ class _Block extends StatelessWidget {
   final double gap;
 
   @override
-  Widget build(BuildContext context) => Padding(padding: EdgeInsets.fromLTRB(_side, top, _side, gap), child: child);
+  Widget build(BuildContext context) => Padding(padding: EdgeInsets.fromLTRB(CnvSizes.pageMargin, top, CnvSizes.pageMargin, gap), child: child);
 }
 
 /// "OGGI IN SALA", and under it the date with how many films and cinemas.
@@ -310,75 +310,6 @@ class _PageHeading extends StatelessWidget {
           style: CnvText.body.copyWith(color: CnvColors.textMuted),
         ),
       ],
-    );
-  }
-}
-
-/// The next days with shows, to choose from. Five fit on the screen, the others scroll.
-class _DayRow extends StatelessWidget {
-  const _DayRow({required this.days, required this.today, required this.selected, required this.onSelected});
-
-  final List<String> days;
-  final String today;
-  final String selected;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    const space = 6.0;
-    return LayoutBuilder(
-      builder: (context, box) {
-        // A bit of the sixth shows that there are more
-        final fit = days.length > 5 ? 5.3 : 5.0;
-        final width = (box.maxWidth - 2 * _side - 4 * space) / fit;
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: _side),
-          child: Row(
-            children: [
-              for (final d in days) ...[
-                if (d != days.first) const SizedBox(width: space),
-                _day(d, width),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _day(String d, double width) {
-    final on = d == selected;
-    final color = on ? CnvColors.background : CnvColors.text;
-    return Semantics(
-      button: true,
-      selected: on,
-      label: d == today ? 'Oggi' : '${capitalize(longWeekday(d))} ${longDate(d, today)}',
-      excludeSemantics: true,
-      onTap: () => onSelected(d),
-      child: Material(
-        color: on ? CnvColors.text : CnvColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => onSelected(d),
-          child: SizedBox(
-            width: width,
-            height: 56,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  d == today ? 'Oggi' : capitalize(shortWeekday(d)),
-                  style: CnvText.small.copyWith(fontWeight: FontWeight.w600, color: color),
-                ),
-                const SizedBox(height: 2),
-                Text('${parseDay(d).day}', style: CnvText.dayNumber.copyWith(color: color)),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -735,7 +666,7 @@ class FilmCard extends StatelessWidget {
                       if (film.since != null)
                         Text('In sala dal ${longDate(film.since!, programme.day)}', style: CnvText.secondary),
                       const SizedBox(height: 12),
-                      VoteButtons(film: film, data: store.data!, today: programme.day, square: true),
+                      VoteButtons(film: film, data: store.data!, today: programme.day, look: VoteLook.squares),
                     ],
                   ),
                 ),
@@ -759,7 +690,7 @@ class FilmCard extends StatelessWidget {
                 ),
               for (final (i, c) in cinemas.indexed) ...[
                 if (i > 0) const SizedBox(height: 10),
-                _CinemaName(cinema: store.data!.cinemasBySlug[c.key], slug: c.key, store: store),
+                CinemaName(cinema: store.data!.cinemasBySlug[c.key], slug: c.key, store: store),
                 TimePills(bySala: c.value),
               ],
             ],
@@ -772,40 +703,6 @@ class FilmCard extends StatelessWidget {
                 ),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "Cinema Unical · Rende", that opens the cinema's page.
-class _CinemaName extends StatelessWidget {
-  const _CinemaName({required this.cinema, required this.slug, required this.store});
-
-  final Cinema? cinema;
-  final String slug;
-  final DataStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    final city = cinema?.city;
-    return InkWell(
-      onTap: () => openCinema(context, slug, store),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 10),
-        child: Text.rich(
-          TextSpan(children: [
-            TextSpan(
-              text: cinema?.nameOnly ?? slug,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                decoration: TextDecoration.underline,
-                decorationColor: CnvColors.textMuted,
-              ),
-            ),
-            if (city != null) TextSpan(text: ' · $city', style: const TextStyle(color: CnvColors.textMuted)),
-          ]),
-          style: CnvText.body,
         ),
       ),
     );

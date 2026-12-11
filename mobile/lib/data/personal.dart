@@ -5,9 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'storage.dart';
 import 'storage.dart' as storage_lib show oldWebVotes;
 
-/// V: voglio vederlo, ?: indeciso, S: visto (shown as ✓). The same codes as the web version.
+/// V: voglio vederlo, ?: indeciso, S: visto. The same codes as the web version.
 const votes = ['V', '?', 'S'];
-const voteLabels = {'V': 'V', '?': '?', 'S': '✓'};
 const voteTitles = {'V': 'Voglio vederlo', '?': 'Indeciso', 'S': 'Visto'};
 const _priority = {'S': 3, 'V': 2, '?': 1}; // two merged copies keep the most interested vote
 const _sections = ['votes', 'seen', 'exported', 'diary'];

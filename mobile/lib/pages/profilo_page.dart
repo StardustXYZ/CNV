@@ -9,6 +9,7 @@ import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
 import '../widgets/letterboxd_widgets.dart';
+import '../widgets/vote_buttons.dart';
 import 'account_page.dart';
 import 'update_widgets.dart';
 import '../data/device_words.dart';
@@ -41,7 +42,7 @@ class ProfiloPage extends StatelessWidget {
             children: [
               for (final v in votes) ...[
                 if (v != votes.first) const SizedBox(width: 8),
-                Expanded(child: _CountBox(label: voteLabels[v]!, title: voteTitles[v]!, count: counts[v]!)),
+                Expanded(child: _CountBox(icon: voteIcons[v]!, title: voteTitles[v]!, count: counts[v]!)),
               ],
             ],
           ),
@@ -122,9 +123,9 @@ class ProfiloPage extends StatelessWidget {
 }
 
 class _CountBox extends StatelessWidget {
-  const _CountBox({required this.label, required this.title, required this.count});
+  const _CountBox({required this.icon, required this.title, required this.count});
 
-  final String label;
+  final IconData icon;
   final String title;
   final int count;
 
@@ -139,8 +140,10 @@ class _CountBox extends StatelessWidget {
       ),
       child: Column(
         children: [
+          Icon(icon, size: 20, color: CnvColors.textMuted),
+          const SizedBox(height: 4),
           Text('$count', style: CnvText.number),
-          Text('$label · $title',
+          Text(title,
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: CnvColors.textMuted)),
         ],
       ),

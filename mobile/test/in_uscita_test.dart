@@ -32,14 +32,24 @@ void main() {
 
   testWidgets("the film page links the film's page on each cinema site, the soonest first", (tester) async {
     await openInUscita(tester);
+    tester.view.physicalSize = const Size(1080, 4200); // tall: the whole page is built
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Avengers'));
     await tester.pumpAndSettle();
 
-    final chips = find.byType(ActionChip);
-    await tester.scrollUntilVisible(chips.last, 200, scrollable: find.byType(Scrollable).last);
+    final chips = find.descendant(of: find.byKey(const ValueKey('sites')), matching: find.bySubtype<FilledButton>());
     expect(find.text('SUI SITI DEI CINEMA'), findsOneWidget);
-    final names = [for (final c in tester.widgetList<ActionChip>(chips)) (c.label as Text).data];
+    final names = [
+      for (final t in tester.widgetList<Text>(find.descendant(of: chips, matching: find.byType(Text)))) t.data,
+    ];
     expect(names, ['Andromeda River', 'Cinema Garden']); // presale on 16/12, then announced for 18/12
+
+    // A day far away: with its month
+    expect(find.text('Mer'), findsOneWidget);
+    expect(find.text('16/12'), findsOneWidget);
+    expect(find.textContaining('In arrivo anche al Cinema Garden (dal 18 dicembre)', findRichText: true), findsOneWidget);
 
     // Dune has no page on any site: no section
     await tester.tap(find.byType(BackButton));
@@ -94,6 +104,6 @@ void main() {
 
     await tester.tap(find.byTooltip('Avengers'));
     await tester.pumpAndSettle();
-    expect(find.text('In uscita dal 16 dicembre'), findsOneWidget); // the film page
+    expect(find.text('IN USCITA DAL 16 DICEMBRE'), findsOneWidget); // the film page
   });
 }

@@ -17,6 +17,7 @@ abstract final class CnvColors {
 
 /// Corners and heights shared by every page.
 abstract final class CnvSizes {
+  static const pageMargin = 20.0; // left and right
   static const buttonHeight = 52.0;
   static const touchTarget = 44.0;
   static const buttonRadius = 12.0;
@@ -35,6 +36,7 @@ abstract final class CnvText {
   );
   static final pageTitle = _display.copyWith(fontSize: 44);
   static final brand = _display.copyWith(fontSize: 28, letterSpacing: 0.5, color: CnvColors.accent);
+  static final filmTitle = _display.copyWith(fontSize: 32);
   static final number = _display.copyWith(fontSize: 24, fontFeatures: const [FontFeature.tabularFigures()]);
   static final dayNumber = _display.copyWith(fontSize: 20);
   static final section = _display.copyWith(fontSize: 22);

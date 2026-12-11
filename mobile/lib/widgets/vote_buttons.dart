@@ -7,16 +7,22 @@ import '../data/personal.dart';
 import '../theme.dart';
 import 'spring_sheet.dart';
 
+/// The symbol of each vote, and the one of the vote given.
+const voteIcons = {'V': Icons.bookmark_outline, '?': Icons.question_mark, 'S': Icons.visibility_outlined};
+const _activeIcons = {'V': Icons.bookmark, '?': Icons.question_mark, 'S': Icons.visibility};
 const _activeColors = {'V': CnvColors.green, '?': CnvColors.yellow, 'S': CnvColors.accent};
 
-/// V / ? / ✓ of a film. Touching the current one removes it; marking ✓ asks where it was seen.
+/// How the votes look: buttons as wide as the card, small squares, or wide and tall.
+enum VoteLook { wide, squares, tall }
+
+/// The three votes of a film. Touching the current one removes it; marking "visto" asks where it was seen.
 class VoteButtons extends StatelessWidget {
-  const VoteButtons({super.key, required this.film, required this.data, required this.today, this.square = false});
+  const VoteButtons({super.key, required this.film, required this.data, required this.today, this.look = VoteLook.wide});
 
   final Film film;
   final CnvData data;
-  final String today; // programme day: after midnight a ✓ is still last night's
-  final bool square; // small squares in a row, instead of three buttons as wide as the card
+  final String today; // programme day: after midnight "visto" is still last night's
+  final VoteLook look;
 
   @override
   Widget build(BuildContext context) {
@@ -30,15 +36,15 @@ class VoteButtons extends StatelessWidget {
         Row(
           children: [
             for (final v in votes) ...[
-              if (v != votes.first) SizedBox(width: square ? 8 : 6),
+              if (v != votes.first) SizedBox(width: look == VoteLook.wide ? 6 : 8),
               Flexible(
-                flex: square ? 0 : 1,
+                flex: look == VoteLook.squares ? 0 : 1,
                 child: Tooltip(
                   message: current == v ? 'Togli il voto' : voteTitles[v]!,
                   child: _VoteButton(
-                    label: voteLabels[v]!,
+                    icon: (current == v ? _activeIcons : voteIcons)[v]!,
                     active: current == v,
-                    square: square,
+                    look: look,
                     color: _activeColors[v]!,
                     onTap: () async {
                       HapticFeedback.lightImpact();
@@ -56,7 +62,7 @@ class VoteButtons extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 5),
             child: Text(
-              '✓ Visto${seen.date != null ? ' il ${longDate(seen.date!, today)}' : ''}${seen.cinema != null ? ' · ${data.cinemasBySlug[seen.cinema]?.name ?? seen.cinema}' : ''}',
+              'Visto${seen.date != null ? ' il ${longDate(seen.date!, today)}' : ''}${seen.cinema != null ? ' · ${data.cinemasBySlug[seen.cinema]?.name ?? seen.cinema}' : ''}',
               style: const TextStyle(fontSize: 12, color: CnvColors.accent),
             ),
           ),
@@ -66,34 +72,38 @@ class VoteButtons extends StatelessWidget {
 }
 
 class _VoteButton extends StatelessWidget {
-  const _VoteButton({required this.label, required this.active, required this.color, required this.onTap, this.square = false});
+  const _VoteButton({required this.icon, required this.active, required this.color, required this.onTap, required this.look});
 
-  final String label;
+  final IconData icon;
   final bool active;
   final Color color;
   final VoidCallback onTap;
-  final bool square;
+  final VoteLook look;
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(square ? 10 : 6);
+    final wide = look == VoteLook.wide;
+    final square = look == VoteLook.squares;
+    final radius = BorderRadius.circular(wide ? 6 : 10);
+    final iconColor = active ? (color == CnvColors.green ? Colors.white : Colors.black) : CnvColors.text;
     return Material(
-      color: active ? color : (square ? CnvColors.surface2 : Colors.transparent),
+      color: active ? color : (wide ? Colors.transparent : CnvColors.surface2),
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: active ? color : (square ? CnvColors.border : const Color(0xFF444444))),
+        side: BorderSide(color: active ? color : (wide ? const Color(0xFF444444) : CnvColors.border)),
       ),
       child: InkWell(
         borderRadius: radius,
         onTap: onTap,
         child: SizedBox(
           width: square ? CnvSizes.touchTarget : null,
-          height: square ? CnvSizes.touchTarget : 34,
+          height: switch (look) { VoteLook.wide => 34, VoteLook.squares => CnvSizes.touchTarget, VoteLook.tall => 52 },
           child: Center(
-            child: Text(label,
-                style: (square ? CnvText.section : const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)).copyWith(
-                  color: active ? (color == CnvColors.green ? Colors.white : Colors.black) : CnvColors.text,
-                )),
+            child: Icon(
+              icon,
+              size: switch (look) { VoteLook.wide => 18, VoteLook.squares => 22, VoteLook.tall => 26 },
+              color: iconColor,
+            ),
           ),
         ),
       ),

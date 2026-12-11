@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/format.dart';
+import '../data/models.dart';
 import '../data/programme.dart';
 import '../data/repository.dart';
 import '../theme.dart';
@@ -217,6 +218,40 @@ class _CinemaPageState extends State<CinemaPage> {
   void _openFilm(BuildContext context, int id) {
     final film = widget.store.data!.filmsById[id]!;
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilmPage(film: film, store: widget.store)));
+  }
+}
+
+/// "Cinema Unical · Rende", that opens the cinema's page.
+class CinemaName extends StatelessWidget {
+  const CinemaName({super.key, required this.cinema, required this.slug, required this.store});
+
+  final Cinema? cinema;
+  final String slug;
+  final DataStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final city = cinema?.city;
+    return InkWell(
+      onTap: () => openCinema(context, slug, store),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 10),
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(
+              text: cinema?.nameOnly ?? slug,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+                decorationColor: CnvColors.textMuted,
+              ),
+            ),
+            if (city != null) TextSpan(text: ' · $city', style: const TextStyle(color: CnvColors.textMuted)),
+          ]),
+          style: CnvText.body,
+        ),
+      ),
+    );
   }
 }
 

@@ -39,8 +39,8 @@ const cnvPages = [
   ),
   CnvPage(
     'Visti',
-    Icons.check_circle_outline,
-    Icons.check_circle,
+    Icons.visibility_outlined,
+    Icons.visibility,
   ),
   CnvPage(
     'Profilo',

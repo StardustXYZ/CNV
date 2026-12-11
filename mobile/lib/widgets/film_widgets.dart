@@ -70,9 +70,10 @@ class Poster extends StatelessWidget {
 
 /// "2026 · Commedia · 1h 54m", plus "Evento" for special screenings.
 class FilmMeta extends StatelessWidget {
-  const FilmMeta({super.key, required this.film});
+  const FilmMeta({super.key, required this.film, this.style = CnvText.secondary});
 
   final Film film;
+  final TextStyle style;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +87,7 @@ class FilmMeta extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (parts.isNotEmpty) Text(parts.join(' · '), style: const TextStyle(fontSize: 13, color: CnvColors.textMuted)),
+        if (parts.isNotEmpty) Text(parts.join(' · '), style: style),
         if (film.event)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -220,17 +221,19 @@ class NotUpdatedNotice extends StatelessWidget {
 
 /// A show time with its sala under it, in a box to touch. It opens the purchase page.
 class TimePill extends StatelessWidget {
-  const TimePill({super.key, required this.sala, required this.show});
+  const TimePill({super.key, required this.sala, required this.show, this.showEnd = false});
 
   final String sala;
   final UpcomingShow show;
+  final bool showEnd; // also when it ends, more or less
 
   @override
   Widget build(BuildContext context) {
     final place = sala.isEmpty ? 'Sala' : sala;
+    final ends = showEnd && show.end != null;
     return Semantics(
       button: true,
-      label: "Spettacolo delle ${hhmm(show.start)}, $place${show.originalLanguage ? ', in lingua originale' : ''}"
+      label: "Spettacolo delle ${hhmm(show.start)}, $place${ends ? ', finisce verso le ${hhmm(show.end!)}' : ''}${show.originalLanguage ? ', in lingua originale' : ''}"
           "${show.age != null ? ', dai ${show.age} anni' : ''}: apre la pagina d'acquisto",
       excludeSemantics: true,
       onTap: show.url.isEmpty ? null : () => openLink(context, show.url),
@@ -252,6 +255,7 @@ class TimePill extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(hhmm(show.start), style: CnvText.number.copyWith(color: CnvColors.accent)),
+                  if (ends) Text('→${hhmm(show.end!)}', style: CnvText.small),
                   Text.rich(
                     TextSpan(children: [
                       TextSpan(text: place),
@@ -273,14 +277,15 @@ class TimePill extends StatelessWidget {
 
 /// The shows of a film in one cinema as [TimePill]s, the earliest first.
 class TimePills extends StatelessWidget {
-  const TimePills({super.key, required this.bySala});
+  const TimePills({super.key, required this.bySala, this.showEnd = false});
 
   final Map<String, List<UpcomingShow>> bySala;
+  final bool showEnd;
 
   @override
   Widget build(BuildContext context) {
     final shows = [for (final e in sortedSalas(bySala)) for (final s in e.value) (e.key, s)]
       ..sort((a, b) => a.$2.start.compareTo(b.$2.start));
-    return Wrap(spacing: 8, runSpacing: 8, children: [for (final (sala, s) in shows) TimePill(sala: sala, show: s)]);
+    return Wrap(spacing: 8, runSpacing: 8, children: [for (final (sala, s) in shows) TimePill(sala: sala, show: s, showEnd: showEnd)]);
   }
 }

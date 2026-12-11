@@ -26,7 +26,7 @@ Future<MemoryPersonal> openApp(WidgetTester tester, {Map<int, String> votes = co
 Finder votesOf(String title) => find.descendant(
     of: find.ancestor(of: find.text(title.toUpperCase()), matching: find.byType(FilmCard)), matching: find.byType(VoteButtons));
 
-Finder button(String title, String label) => find.descendant(of: votesOf(title), matching: find.text(label));
+Finder button(String title, String vote) => find.descendant(of: votesOf(title), matching: find.byIcon(voteIcons[vote]!));
 
 /// The film titles listed by In sala.
 List<String> titles(WidgetTester tester) =>
@@ -60,9 +60,9 @@ void main() {
 
   testWidgets('✓ asks where it was seen, among the cinemas that show it', (tester) async {
     final personal = await openApp(tester);
-    await tester.ensureVisible(button('Hope', '✓'));
+    await tester.ensureVisible(button('Hope', 'S'));
     await tester.pumpAndSettle();
-    await tester.tap(button('Hope', '✓'));
+    await tester.tap(button('Hope', 'S'));
     await tester.pumpAndSettle();
     final sheet = find.byType(SheetContainer);
     expect(find.descendant(of: sheet, matching: find.text('Dove hai visto Hope?')), findsOneWidget);
@@ -73,30 +73,30 @@ void main() {
     expect(personal.vote(2), 'S');
     expect(personal.seen[2]!.date, '2026-11-14');
     expect(personal.seen[2]!.cinema, 'garden');
-    expect(find.text('✓ Visto il 14 novembre · Cinema Garden'), findsOneWidget);
+    expect(find.text('Visto il 14 novembre · Cinema Garden'), findsOneWidget);
   });
 
   testWidgets('"Salta" keeps the ✓ without a cinema', (tester) async {
     final personal = await openApp(tester);
-    await tester.ensureVisible(button('Clayface', '✓'));
+    await tester.ensureVisible(button('Clayface', 'S'));
     await tester.pumpAndSettle();
-    await tester.tap(button('Clayface', '✓'));
+    await tester.tap(button('Clayface', 'S'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Salta'));
     await tester.pumpAndSettle();
     expect(personal.vote(1), 'S');
     expect(personal.seen[1]!.cinema, isNull);
-    expect(find.text('✓ Visto il 14 novembre'), findsOneWidget);
+    expect(find.text('Visto il 14 novembre'), findsOneWidget);
   });
 
   testWidgets('In sala filters the films by vote', (tester) async {
     await openApp(tester, votes: {1: 'V'});
     expect(titles(tester), ['Clayface', 'Hope']);
-    await filterByVote(tester, 'V');
+    await filterByVote(tester, 'Voglio vederlo');
     expect(titles(tester), ['Clayface']);
     await filterByVote(tester, 'Da votare');
     expect(titles(tester), ['Hope']);
-    await filterByVote(tester, '?');
+    await filterByVote(tester, 'Indeciso');
     expect(titles(tester), isEmpty);
     expect(find.text('Nessun film in sala con questi filtri.'), findsOneWidget);
     await tester.tap(find.text('Togli filtri'));
@@ -108,12 +108,12 @@ void main() {
     final personal = await openApp(tester);
     await tester.tap(find.descendant(of: find.byType(FilmCard), matching: find.text('CLAYFACE')));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(VoteButtons).last, matching: find.text('V')));
+    await tester.tap(find.descendant(of: find.byType(VoteButtons).last, matching: find.byIcon(voteIcons['V']!)));
     await tester.pump();
     expect(personal.vote(1), 'V');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await filterByVote(tester, 'V');
+    await filterByVote(tester, 'Voglio vederlo');
     expect(titles(tester), ['Clayface']);
   });
 

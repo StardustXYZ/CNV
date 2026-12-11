@@ -182,14 +182,20 @@ void main() {
     await tester.tap(find.text('CLAYFACE'));
     await tester.pumpAndSettle();
     expect(find.text('SPETTACOLI'), findsOneWidget);
-    expect(find.text('In sala dal 5 novembre'), findsOneWidget);
+    expect(find.text('IN SALA DAL 5 NOVEMBRE'), findsOneWidget);
     expect(find.text('2026 · Horror · 1h 40m'), findsNothing); // no year in the sample
     expect(find.text('Horror · 1h 40m'), findsOneWidget);
-    // Garden first (its first show is earlier): today; then Andromeda: today and tomorrow
+    // Today: Garden first (its first show is earlier), then Andromeda
     expect(tester.getTopLeft(find.text('Cinema Garden')).dy, lessThan(tester.getTopLeft(find.text('Andromeda River')).dy));
-    expect(find.text('Oggi'), findsNWidgets(2));
-    expect(find.text('Domani'), findsOneWidget);
+    expect(find.text('21:00'), findsOneWidget);
+    expect(find.text('→22:50'), findsOneWidget); // 100 minutes + 10
+    expect(find.text('17:00'), findsNothing);
+    // Tomorrow: only Andromeda
+    await tester.tap(find.text('Dom'));
+    await tester.pumpAndSettle();
     expect(find.text('17:00'), findsOneWidget);
+    expect(find.text('21:00'), findsNothing);
+    expect(find.text('Cinema Garden'), findsNothing);
 
     // No plot or credits from TMDB: nothing shown
     expect(find.textContaining('Regia', findRichText: true), findsNothing);

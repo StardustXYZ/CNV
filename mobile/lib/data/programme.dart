@@ -122,6 +122,9 @@ class Programme {
     return byCinema == null ? null : NextShows(onDay, byCinema);
   }
 
+  /// The days with shows of the film still to come, in order.
+  List<String> daysOf(Film film) => [...?_upcoming[film.id]?.keys]..sort();
+
   /// Today, and the next days with shows of the films in theaters, in order.
   List<String> get days =>
       ({day, for (final f in data.films) if (f.inSala) ...?_upcoming[f.id]?.keys}.toList()..sort());

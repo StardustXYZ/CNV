@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+
+import '../data/format.dart';
+import '../data/schedule.dart';
+import '../theme.dart';
+
+/// The next days with shows, to choose from. Five fit on the screen, the others scroll.
+class DayRow extends StatelessWidget {
+  const DayRow({super.key, required this.days, required this.today, required this.selected, required this.onSelected});
+
+  final List<String> days;
+  final String today;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    const space = 6.0;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // A bit of the sixth shows that there are more
+        final fit = days.length > 5 ? 5.3 : 5.0;
+        final width = (box.maxWidth - 2 * CnvSizes.pageMargin - 4 * space) / fit;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: CnvSizes.pageMargin),
+          child: Row(
+            children: [
+              for (final d in days) ...[
+                if (d != days.first) const SizedBox(width: space),
+                _day(d, width),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _day(String d, double width) {
+    final on = d == selected;
+    final date = parseDay(d);
+    // Beyond a week the number alone does not say which month
+    final far = d.compareTo(addDays(today, 6)) > 0;
+    final color = on ? CnvColors.background : CnvColors.text;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: d == today ? 'Oggi' : '${capitalize(longWeekday(d))} ${longDate(d, today)}',
+      excludeSemantics: true,
+      onTap: () => onSelected(d),
+      child: Material(
+        color: on ? CnvColors.text : CnvColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => onSelected(d),
+          child: SizedBox(
+            width: width,
+            height: 56,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  d == today ? 'Oggi' : capitalize(shortWeekday(d)),
+                  style: CnvText.small.copyWith(fontWeight: FontWeight.w600, color: color),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown, // on a narrow phone
+                  child: Text(
+                    far ? '${date.day}/${date.month}' : '${date.day}',
+                    style: CnvText.dayNumber.copyWith(color: color),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

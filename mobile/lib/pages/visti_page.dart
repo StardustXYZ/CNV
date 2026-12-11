@@ -36,7 +36,7 @@ class VistiPage extends StatelessWidget {
         children: [
           const PageHeader(
               title: 'Visti',
-              subtitle: 'Film segnati ✓: giorno e cinema si possono correggere qui. Da qui vanno nel diario di Letterboxd.'),
+              subtitle: 'Film segnati come visti: giorno e cinema si possono correggere qui. Da qui vanno nel diario di Letterboxd.'),
           if (ready.isNotEmpty)
             ExportBox(
               title: 'Da mettere nel diario',
@@ -56,7 +56,7 @@ class VistiPage extends StatelessWidget {
             ),
           if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
           if (films.isEmpty)
-            const EmptyState('Nessun film visto per ora.\nQuando vedi un film al cinema, segnalo con ✓.')
+            const EmptyState('Nessun film visto per ora.\nQuando vedi un film al cinema, segnalo con l’occhio.')
           else ...[
             SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today)),
             const SizedBox(height: 18),
