@@ -114,7 +114,7 @@ void main() {
     });
 
     Future<MemoryPersonal> open(WidgetTester tester, String page) async {
-      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.physicalSize = const Size(1080, 4200);
       tester.view.devicePixelRatio = 2.6;
       addTearDown(tester.view.reset);
       final personal = votes();
@@ -127,8 +127,9 @@ void main() {
     testWidgets('Watchlist: the file, the films without TMDB, and the ones already exported', (tester) async {
       final personal = await open(tester, 'Watchlist');
       final page = find.byType(WatchlistPage);
-      expect(find.descendant(of: page, matching: find.text('DA ESPORTARE (1)')), findsOneWidget);
-      expect(find.descendant(of: page, matching: find.text('Old, "the" film (2026)')), findsOneWidget);
+      expect(find.descendant(of: page, matching: find.text('DA ESPORTARE')), findsOneWidget);
+      expect(find.descendant(of: page, matching: find.text('OLD, "THE" FILM')), findsOneWidget);
+      expect(find.descendant(of: page, matching: find.text('Voglio vederlo')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.textContaining('1 film senza abbinamento TMDB')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('Già esportati (1)')), findsOneWidget);
 
@@ -137,7 +138,8 @@ void main() {
       expect(shared.single.$1, 'letterboxd_watchlist_2026-11-14.csv');
       expect(shared.single.$2, contains('101,"Old, ""the"" film",2026'));
 
-      await tester.tap(find.text('Li ho importati su Letterboxd'));
+      await tester.ensureVisible(find.text('Li ho importati'));
+      await tester.tap(find.text('Li ho importati'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sì, importati'));
       await tester.pumpAndSettle();
@@ -150,7 +152,7 @@ void main() {
       await tester.tap(find.text('Esporta di nuovo').first);
       await tester.pumpAndSettle();
       expect(personal.exported.containsKey(1), isFalse);
-      expect(find.text('DA ESPORTARE (1)'), findsOneWidget);
+      expect(find.text('DA ESPORTARE'), findsOneWidget);
     });
 
     testWidgets('Visti: statistics, the diary file, and the cinema corrected', (tester) async {

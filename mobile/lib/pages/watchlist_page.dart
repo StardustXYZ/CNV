@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../data/format.dart';
 import '../data/letterboxd.dart';
+import '../data/models.dart';
 import '../data/personal.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/letterboxd_widgets.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
 import 'film_page.dart';
 
@@ -33,80 +35,76 @@ class WatchlistPage extends StatelessWidget {
       onRefresh: store.refresh,
       child: ListView(
         controller: scroll,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 24),
         children: [
-          const PageHeader(
-              title: 'Watchlist',
-              subtitle: 'Film usciti dalle sale che avevi segnato V o ?, da aggiungere alla watchlist di Letterboxd.'),
+          Semantics(
+            header: true,
+            child: Text('WATCHLIST', semanticsLabel: 'Watchlist', style: CnvText.pageTitle),
+          ),
+          const SizedBox(height: 6),
+          if (ready.isEmpty && missing.isEmpty)
+            const EmptyPage(
+              icon: Icons.bookmark_outline,
+              text: 'Nessun film da esportare per ora.',
+              detail: 'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.',
+            )
+          else ...[
+            Text(
+              'Film usciti dalle sale che volevi vedere, da aggiungere alla watchlist di Letterboxd.',
+              style: CnvText.body.copyWith(color: CnvColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (ready.isNotEmpty) ...[
-            ExportBox(
-              title: 'Da esportare',
+            ExportSteps(
               count: ready.length,
-              steps: const [
-                'Scarica il file CSV.',
-                'Importalo nella tua watchlist su Letterboxd (importazione da CSV).',
-                'Torna qui e segna i film come esportati, così non finiscono nel prossimo file.',
-              ],
+              note: 'usciti dalle sale, non ancora visti',
               downloadLabel: 'Scarica CSV per Letterboxd',
+              importNote: 'Nella tua watchlist, con l’importazione da CSV.',
               onDownload: () => shareTextFile(context, 'letterboxd_watchlist_$today.csv', watchlistCsv(ready), 'text/csv'),
               onImported: () async {
                 if (await confirmImported(context)) await personal.markExported([for (final f in ready) f.id], today);
               },
             ),
-            for (final f in ready)
-              Card(
+            const SizedBox(height: 22),
+            const SectionTitle('Da esportare', margin: EdgeInsets.zero),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
                 color: CnvColors.surface,
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      GestureDetector(onTap: () => _open(context, f.id), child: Poster(url: f.poster, width: 58)),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            InkWell(
-                              onTap: () => _open(context, f.id),
-                              child: Text(f.year != null ? '${f.title} (${f.year})' : f.title,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                            ),
-                            const SizedBox(height: 2),
-                            FilmMeta(film: f),
-                            if (f.left != null)
-                              Text('Uscito dalle sale il ${longDate(f.left!, today)}',
-                                  style: const TextStyle(fontSize: 12, color: CnvColors.textMuted)),
-                            const SizedBox(height: 8),
-                            VoteButtons(film: f, data: data, today: today),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
               ),
+              child: Column(
+                children: [
+                  for (final (i, f) in ready.indexed) ...[
+                    if (i > 0) const Divider(height: 29, thickness: 1, color: CnvColors.border),
+                    _WatchRow(film: f, vote: personal.vote(f.id)!, today: today, onTap: () => _open(context, f.id)),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
           ],
           if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
-          if (ready.isEmpty && missing.isEmpty)
-            const EmptyState('Nessun film da esportare per ora.\n'
-                'Quando un film segnato V o ? esce da tutte le sale, apparirà qui.'),
           if (done.isNotEmpty)
-            Card(
-              color: CnvColors.surface,
-              margin: const EdgeInsets.only(top: 6),
-              child: Theme(
-                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: Material(
+                color: Colors.transparent,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+                  side: const BorderSide(color: CnvColors.border),
+                ),
                 child: ExpansionTile(
-                  title: Text('Già esportati (${done.length})', style: const TextStyle(fontSize: 15)),
+                  leading: const Icon(Icons.folder_outlined, size: 20, color: CnvColors.textMuted),
+                  title: Text('Già esportati (${done.length})', style: CnvText.body),
                   children: [
                     for (final f in done)
                       ListTile(
-                        dense: true,
-                        title: Text(f.year != null ? '${f.title} (${f.year})' : f.title),
-                        subtitle: Text('esportato ${formatDay(personal.exported[f.id]!, today)}',
-                            style: const TextStyle(color: CnvColors.textMuted)),
+                        title: Text(f.year != null ? '${f.title} (${f.year})' : f.title, style: CnvText.body),
+                        subtitle: Text('esportato ${formatDay(personal.exported[f.id]!, today)}', style: CnvText.secondary),
                         trailing: TextButton(
                           onPressed: () => personal.exportAgain(f.id),
                           child: const Text('Esporta di nuovo'),
@@ -124,4 +122,64 @@ class WatchlistPage extends StatelessWidget {
 
   void _open(BuildContext context, int id) => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => FilmPage(film: store.data!.filmsById[id]!, store: store)));
+}
+
+/// A film to export: poster, title, its vote and since when it left the cinemas.
+class _WatchRow extends StatelessWidget {
+  const _WatchRow({required this.film, required this.vote, required this.today, required this.onTap});
+
+  final Film film;
+  final String vote;
+  final String today;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = vote == 'V' ? CnvColors.green : CnvColors.yellow; // as the vote buttons
+    return InkWell(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Poster(url: film.poster, width: 55),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(film.title.toUpperCase(), semanticsLabel: film.title, style: CnvText.section),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(voteIcons[vote], size: 15, color: color),
+                          const SizedBox(width: 6),
+                          Text(
+                            voteTitles[vote]!,
+                            style: CnvText.small.copyWith(fontWeight: FontWeight.w600, color: color),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (film.left != null)
+                      Text('Uscito dalle sale il ${longDate(film.left!, today)}', style: CnvText.secondary),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

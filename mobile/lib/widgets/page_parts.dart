@@ -79,12 +79,13 @@ class TitleSearchBar extends StatelessWidget {
   }
 }
 
-/// A page without films: an icon and a line of text.
+/// A page without films: an icon, a line of text and one more to explain it.
 class EmptyPage extends StatelessWidget {
-  const EmptyPage({super.key, required this.icon, required this.text});
+  const EmptyPage({super.key, required this.icon, required this.text, this.detail});
 
   final IconData icon;
   final String text;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +105,10 @@ class EmptyPage extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
+          if (detail case final d?) ...[
+            const SizedBox(height: 16),
+            Text(d, textAlign: TextAlign.center, style: CnvText.body.copyWith(color: CnvColors.textMuted)),
+          ],
         ],
       ),
     );

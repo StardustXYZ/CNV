@@ -106,6 +106,143 @@ class ExportBox extends StatelessWidget {
   }
 }
 
+/// How many films to bring to Letterboxd, and the three steps to do it.
+class ExportSteps extends StatelessWidget {
+  const ExportSteps({
+    super.key,
+    required this.count,
+    required this.note,
+    required this.downloadLabel,
+    required this.importNote,
+    required this.onDownload,
+    required this.onImported,
+  });
+
+  final int count;
+  final String note; // which films they are
+  final String downloadLabel;
+  final String importNote; // where to import the file
+  final VoidCallback onDownload;
+  final VoidCallback onImported;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: CnvColors.surface,
+        borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text('$count', style: CnvText.pageTitle.copyWith(color: CnvColors.accent)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('film da esportare', style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+                    Text(note, style: CnvText.secondary),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 33, thickness: 1, color: CnvColors.border),
+          _Step(
+            number: 1,
+            title: 'Scarica il file CSV',
+            button: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: onDownload,
+              icon: const Icon(Icons.download, size: 19),
+              label: Text(downloadLabel),
+            ),
+          ),
+          _Step(number: 2, title: 'Importalo su Letterboxd', note: importNote),
+          _Step(
+            number: 3,
+            last: true,
+            title: 'Segnali come esportati',
+            note: 'Così non finiscono nel prossimo file.',
+            button: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                foregroundColor: CnvColors.text,
+                side: const BorderSide(color: CnvColors.border),
+              ),
+              onPressed: onImported,
+              icon: const Icon(Icons.check, size: 19),
+              label: const Text('Li ho importati'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A numbered step, with a line down to the next one.
+class _Step extends StatelessWidget {
+  const _Step({required this.number, required this.title, this.note, this.button, this.last = false});
+
+  final int number;
+  final String title;
+  final String? note;
+  final Widget? button;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: CnvColors.accent, width: 2),
+                ),
+                child: Text(
+                  '$number',
+                  textScaler: TextScaler.noScaling, // it stays in its circle
+                  style: const TextStyle(fontSize: 13, height: 1, fontWeight: FontWeight.w700, color: CnvColors.accent),
+                ),
+              ),
+              if (!last)
+                Expanded(
+                  child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 4), color: CnvColors.border),
+                ),
+            ],
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: 3, bottom: last ? 0 : 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(title, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+                  if (note case final n?) Text(n, style: CnvText.secondary),
+                  if (button case final b?) Padding(padding: const EdgeInsets.only(top: 8), child: b),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Films that cannot go in the file because TMDB does not know them.
 class MissingTmdbNotice extends StatelessWidget {
   const MissingTmdbNotice({super.key, required this.films});
