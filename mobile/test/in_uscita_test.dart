@@ -36,7 +36,7 @@ void main() {
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Avengers'));
+    await tester.tap(find.text('AVENGERS'));
     await tester.pumpAndSettle();
 
     final chips = find.descendant(of: find.byKey(const ValueKey('sites')), matching: find.bySubtype<FilledButton>());
@@ -69,11 +69,13 @@ void main() {
   testWidgets('the list: dates as headers, cinemas with their own date', (tester) async {
     await openInUscita(tester);
 
-    expect(find.text('Dal 16 dicembre'), findsOneWidget);
-    expect(find.text('Data da definire'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Avengers')).dy, lessThan(tester.getTopLeft(find.text('Dune')).dy));
-    expect(find.text('dal 18 dicembre'), findsOneWidget); // the Garden starts later
-    expect(find.text('data da definire'), findsOneWidget); // Dune at the Garden
+    expect(find.text('16'), findsOneWidget);
+    expect(find.text('DIC'), findsOneWidget);
+    expect(find.text('DATA DA DEFINIRE'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('AVENGERS')).dy, lessThan(tester.getTopLeft(find.text('Dune')).dy));
+    // The Garden starts later than Andromeda
+    expect(find.text('Cinema Garden · dal 18/12', findRichText: true), findsOneWidget);
+    expect(find.text('Andromeda River', findRichText: true), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'aveng');
     await tester.pumpAndSettle();
@@ -88,21 +90,21 @@ void main() {
     await tester.tap(find.text('Calendario'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Novembre 2026'), findsOneWidget);
-    expect(find.text('LUN'), findsOneWidget);
+    expect(find.text('NOVEMBRE 2026'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     final previous = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_left));
     expect(previous.onPressed, isNull); // nothing before this month
-    expect(find.byTooltip('Avengers'), findsNothing);
-    expect(find.text('Dune'), findsOneWidget); // undated, under the calendar
+    expect(find.text('Nessun film in uscita questo mese.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Mese successivo'));
     await tester.pumpAndSettle();
-    expect(find.text('Dicembre 2026'), findsOneWidget);
-    expect(find.byTooltip('Avengers'), findsOneWidget);
+    expect(find.text('DICEMBRE 2026'), findsOneWidget);
+    expect(find.text('MERCOLEDÌ 16 DICEMBRE'), findsOneWidget); // the first day with films
+    expect(find.text('1 film'), findsOneWidget);
     final next = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_right));
     expect(next.onPressed, isNull); // no releases later
 
-    await tester.tap(find.byTooltip('Avengers'));
+    await tester.tap(find.text('AVENGERS'));
     await tester.pumpAndSettle();
     expect(find.text('IN USCITA DAL 16 DICEMBRE'), findsOneWidget); // the film page
   });

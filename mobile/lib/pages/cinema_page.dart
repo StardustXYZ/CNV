@@ -204,7 +204,7 @@ class _CinemaPageState extends State<CinemaPage> {
                         style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
                     const SizedBox(height: 8),
                     for (final c in coming)
-                      ComingCard(coming: c, today: programme.day, store: widget.store, showCinemas: false),
+                      ComingCard(coming: c, today: programme.day, store: widget.store),
                   ],
                 ],
               ),
@@ -223,11 +223,20 @@ class _CinemaPageState extends State<CinemaPage> {
 
 /// "Cinema Unical · Rende", that opens the cinema's page.
 class CinemaName extends StatelessWidget {
-  const CinemaName({super.key, required this.cinema, required this.slug, required this.store});
+  const CinemaName({
+    super.key,
+    required this.cinema,
+    required this.slug,
+    required this.store,
+    this.small = false,
+    this.note,
+  });
 
   final Cinema? cinema;
   final String slug;
   final DataStore store;
+  final bool small;
+  final String? note; // in place of the city
 
   @override
   Widget build(BuildContext context) {
@@ -235,20 +244,21 @@ class CinemaName extends StatelessWidget {
     return InkWell(
       onTap: () => openCinema(context, slug, store),
       child: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 10),
+        padding: small ? const EdgeInsets.symmetric(vertical: 5) : const EdgeInsets.only(top: 8, bottom: 10),
         child: Text.rich(
           TextSpan(children: [
             TextSpan(
               text: cinema?.nameOnly ?? slug,
               style: const TextStyle(
                 fontWeight: FontWeight.w600,
+                color: CnvColors.text,
                 decoration: TextDecoration.underline,
                 decorationColor: CnvColors.textMuted,
               ),
             ),
-            if (city != null) TextSpan(text: ' · $city', style: const TextStyle(color: CnvColors.textMuted)),
+            if (note ?? city case final t?) TextSpan(text: ' · $t', style: const TextStyle(color: CnvColors.textMuted)),
           ]),
-          style: CnvText.body,
+          style: small ? CnvText.secondary : CnvText.body,
         ),
       ),
     );

@@ -89,14 +89,22 @@ class FilmMeta extends StatelessWidget {
       children: [
         if (parts.isNotEmpty) Text(parts.join(' · '), style: style),
         if (film.event)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(border: Border.all(color: CnvColors.accent), borderRadius: BorderRadius.circular(4)),
-            child: const Text('Evento', style: TextStyle(fontSize: 11, color: CnvColors.accent)),
-          ),
+          const EventBadge(),
       ],
     );
   }
+}
+
+/// "Evento", next to the special screenings.
+class EventBadge extends StatelessWidget {
+  const EventBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(border: Border.all(color: CnvColors.accent), borderRadius: BorderRadius.circular(4)),
+        child: const Text('Evento', style: TextStyle(fontSize: 11, color: CnvColors.accent)),
+      );
 }
 
 /// A show time: the start, and under it the estimated end. Touching it opens the purchase page.

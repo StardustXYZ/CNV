@@ -11,6 +11,7 @@ import '../data/schedule.dart';
 import '../theme.dart';
 import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
 import 'cinema_page.dart';
 import 'film_page.dart';
@@ -143,7 +144,7 @@ class _InSalaPageState extends State<InSalaPage> {
             ],
           ),
           _Block(
-            child: _SearchBar(
+            child: TitleSearchBar(
               controller: _search,
               filtersOn: narrowed,
               filtersOpen: _filtersOpen,
@@ -161,7 +162,7 @@ class _InSalaPageState extends State<InSalaPage> {
             if (filtered && showing.isEmpty)
               _Block(child: _NoResults(onClear: _clearFilters))
             else if (nothing)
-              const _NothingInSala()
+              const EmptyPage(icon: Icons.local_movies_outlined, text: 'Nessun film in programmazione.')
             else if (filtered)
               _Block(
                 gap: 8,
@@ -314,80 +315,6 @@ class _PageHeading extends StatelessWidget {
   }
 }
 
-/// The search by title, with the button of the filters.
-class _SearchBar extends StatelessWidget {
-  const _SearchBar({
-    required this.controller,
-    required this.filtersOn,
-    required this.filtersOpen,
-    required this.onChanged,
-    required this.onFilters,
-  });
-
-  final TextEditingController controller;
-  final bool filtersOn; // some filter is chosen
-  final bool filtersOpen;
-  final VoidCallback onChanged;
-  final VoidCallback onFilters;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: CnvColors.surface,
-        border: Border.all(color: CnvColors.border),
-        borderRadius: BorderRadius.circular(CnvSizes.buttonRadius),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 14),
-          const Icon(Icons.search, size: 20, color: CnvColors.textMuted),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              textInputAction: TextInputAction.search,
-              onChanged: (_) => onChanged(),
-              style: CnvText.body,
-              decoration: InputDecoration(
-                hintText: 'Cerca un titolo',
-                hintStyle: CnvText.body.copyWith(color: CnvColors.textMuted),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 13),
-              ),
-            ),
-          ),
-          if (controller.text.isNotEmpty)
-            IconButton(
-              tooltip: 'Cancella',
-              icon: const Icon(Icons.close, size: 20),
-              onPressed: () {
-                controller.clear();
-                onChanged();
-              },
-            ),
-          const SizedBox(height: 44, child: VerticalDivider(width: 1, color: CnvColors.border)),
-          Semantics(
-            expanded: filtersOpen,
-            child: TextButton.icon(
-              onPressed: onFilters,
-              style: TextButton.styleFrom(
-                foregroundColor: filtersOn ? CnvColors.accent : CnvColors.text,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-              icon: const Icon(Icons.filter_list, size: 18),
-              label: const Text('Filtri'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _FilterChoice extends StatelessWidget {
   const _FilterChoice({required this.label, required this.selected, required this.onTap});
 
@@ -522,34 +449,6 @@ class _NoResults extends StatelessWidget {
             ),
             onPressed: onClear,
             child: const Text('Togli filtri'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// No film at all in theaters.
-class _NothingInSala extends StatelessWidget {
-  const _NothingInSala();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 72),
-      child: Column(
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(color: CnvColors.surface, shape: BoxShape.circle),
-            child: const Icon(Icons.local_movies_outlined, size: 30, color: CnvColors.textMuted),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Nessun film in programmazione.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontWeight: FontWeight.w600),
           ),
         ],
       ),
