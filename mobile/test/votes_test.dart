@@ -14,7 +14,7 @@ import 'widget_test.dart' show storeWith;
 
 /// Saturday 14/11/2026 at 20:00, with votes kept in memory.
 Future<MemoryPersonal> openApp(WidgetTester tester, {Map<int, String> votes = const {}}) async {
-  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.physicalSize = const Size(1080, 4200); // tall: the whole page is built
   tester.view.devicePixelRatio = 2.6;
   addTearDown(tester.view.reset);
   final personal = MemoryPersonal()..votesById = {...votes};
@@ -24,7 +24,7 @@ Future<MemoryPersonal> openApp(WidgetTester tester, {Map<int, String> votes = co
 
 /// The vote buttons of a film's card in In sala.
 Finder votesOf(String title) => find.descendant(
-    of: find.ancestor(of: find.text(title), matching: find.byType(FilmCard)), matching: find.byType(VoteButtons));
+    of: find.ancestor(of: find.text(title.toUpperCase()), matching: find.byType(FilmCard)), matching: find.byType(VoteButtons));
 
 Finder button(String title, String label) => find.descendant(of: votesOf(title), matching: find.text(label));
 
@@ -32,9 +32,21 @@ Finder button(String title, String label) => find.descendant(of: votesOf(title),
 List<String> titles(WidgetTester tester) =>
     [for (final c in tester.widgetList<FilmCard>(find.byType(FilmCard))) c.film.title];
 
+/// Chooses a vote in the filters of In sala.
+Future<void> filterByVote(WidgetTester tester, String label) async {
+  await tester.tap(find.text('Filtri'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(ChoiceChip, label));
+  await tester.pumpAndSettle();
+  await tester.tap(find.textContaining('Mostra '));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('V and ? on a card; touching it again removes the vote', (tester) async {
     final personal = await openApp(tester);
+    await tester.ensureVisible(button('Hope', 'V'));
+    await tester.pumpAndSettle();
     await tester.tap(button('Hope', 'V'));
     await tester.pump();
     expect(personal.vote(2), 'V');
@@ -48,6 +60,8 @@ void main() {
 
   testWidgets('✓ asks where it was seen, among the cinemas that show it', (tester) async {
     final personal = await openApp(tester);
+    await tester.ensureVisible(button('Hope', '✓'));
+    await tester.pumpAndSettle();
     await tester.tap(button('Hope', '✓'));
     await tester.pumpAndSettle();
     final sheet = find.byType(SheetContainer);
@@ -77,33 +91,29 @@ void main() {
 
   testWidgets('In sala filters the films by vote', (tester) async {
     await openApp(tester, votes: {1: 'V'});
-    expect(titles(tester), ['Hope', 'Clayface']);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'V'));
-    await tester.pump();
+    expect(titles(tester), ['Clayface', 'Hope']);
+    await filterByVote(tester, 'V');
     expect(titles(tester), ['Clayface']);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Da votare'));
-    await tester.pump();
+    await filterByVote(tester, 'Da votare');
     expect(titles(tester), ['Hope']);
-    await tester.tap(find.widgetWithText(ChoiceChip, '?'));
-    await tester.pump();
+    await filterByVote(tester, '?');
     expect(titles(tester), isEmpty);
     expect(find.text('Nessun film in sala con questi filtri.'), findsOneWidget);
     await tester.tap(find.text('Togli filtri'));
     await tester.pump();
-    expect(titles(tester), ['Hope', 'Clayface']);
+    expect(titles(tester), ['Clayface', 'Hope']);
   });
 
   testWidgets('a vote given on the film page shows up on the card too', (tester) async {
     final personal = await openApp(tester);
-    await tester.tap(find.descendant(of: find.byType(FilmCard), matching: find.text('Clayface')));
+    await tester.tap(find.descendant(of: find.byType(FilmCard), matching: find.text('CLAYFACE')));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(VoteButtons).last, matching: find.text('V')));
     await tester.pump();
     expect(personal.vote(1), 'V');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'V'));
-    await tester.pump();
+    await filterByVote(tester, 'V');
     expect(titles(tester), ['Clayface']);
   });
 

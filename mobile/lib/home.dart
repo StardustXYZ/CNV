@@ -5,7 +5,6 @@ import 'data/changelog.dart';
 import 'data/repository.dart';
 import 'pages/in_sala_page.dart';
 import 'pages/in_uscita_page.dart';
-import 'pages/page_placeholder.dart';
 import 'pages/profilo_page.dart';
 import 'pages/update_widgets.dart';
 import 'pages/visti_page.dart';
@@ -14,12 +13,11 @@ import 'theme.dart';
 
 /// One page of the app, as listed in the bottom menu.
 class CnvPage {
-  const CnvPage(this.label, this.icon, this.selectedIcon, this.description);
+  const CnvPage(this.label, this.icon, this.selectedIcon);
 
   final String label;
   final IconData icon;
   final IconData selectedIcon;
-  final String description;
 }
 
 /// The pages, in the same order as the menu of the web version.
@@ -28,31 +26,26 @@ const cnvPages = [
     'In sala',
     Icons.local_movies_outlined,
     Icons.local_movies,
-    'I film in programmazione nei cinema di Cosenza e Rende, con gli orari di oggi.',
   ),
   CnvPage(
     'In uscita',
     Icons.event_outlined,
     Icons.event,
-    'I film annunciati dai cinema, in elenco e nel calendario del mese.',
   ),
   CnvPage(
     'Watchlist',
     Icons.bookmark_outline,
     Icons.bookmark,
-    'I film segnati V o ? usciti dalle sale, da portare su Letterboxd.',
   ),
   CnvPage(
     'Visti',
     Icons.check_circle_outline,
     Icons.check_circle,
-    'I film che hai visto al cinema, con le statistiche.',
   ),
   CnvPage(
     'Profilo',
     Icons.person_outline,
     Icons.person,
-    'I tuoi voti, la loro copia, l’account e le notifiche.',
   ),
 ];
 
@@ -115,6 +108,7 @@ class _HomeShellState extends State<HomeShell> {
       listenable: _store,
       builder: (context, _) {
         final ready = _store.data != null;
+        const loading = LoadingMessage();
         return Title(
           title: '${cnvPages[_current].label} · CNV',
           color: CnvColors.background,
@@ -130,29 +124,94 @@ class _HomeShellState extends State<HomeShell> {
                           controller: _pager,
                           onPageChanged: (index) => setState(() => _current = index),
                           children: [
-                            if (ready) InSalaPage(store: _store, scroll: _scrollers[0]) else PagePlaceholder(page: cnvPages[0]),
-                            if (ready) InUscitaPage(store: _store, scroll: _scrollers[1]) else PagePlaceholder(page: cnvPages[1]),
-                            if (ready) WatchlistPage(store: _store, scroll: _scrollers[2]) else PagePlaceholder(page: cnvPages[2]),
-                            if (ready) VistiPage(store: _store, scroll: _scrollers[3]) else PagePlaceholder(page: cnvPages[3]),
+                            if (ready) InSalaPage(store: _store, scroll: _scrollers[0], onOpenComing: () => _goTo(1)) else loading,
+                            if (ready) InUscitaPage(store: _store, scroll: _scrollers[1]) else loading,
+                            if (ready) WatchlistPage(store: _store, scroll: _scrollers[2]) else loading,
+                            if (ready) VistiPage(store: _store, scroll: _scrollers[3]) else loading,
                             ProfiloPage(store: _store, scroll: _scrollers[4]),
                           ],
                         ),
                 ),
               ],
             ),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: _current,
-              onDestinationSelected: _onTab,
-              destinations: [
-                for (final page in cnvPages)
-                  NavigationDestination(icon: Icon(page.icon), selectedIcon: Icon(page.selectedIcon), label: page.label),
-              ],
+            bottomNavigationBar: _BottomMenu(
+              current: _current,
+              onTap: _onTab,
             ),
           ),
         );
       },
     );
   }
+}
+
+/// The bottom menu, with a line on top of the open page.
+class _BottomMenu extends StatelessWidget {
+  const _BottomMenu({required this.current, required this.onTap});
+
+  final int current;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = cnvPages.length;
+    return Stack(
+      children: [
+        NavigationBar(
+          selectedIndex: current,
+          onDestinationSelected: onTap,
+          destinations: [
+            for (final page in cnvPages)
+              NavigationDestination(icon: Icon(page.icon), selectedIcon: Icon(page.selectedIcon), label: page.label),
+          ],
+        ),
+        const Positioned(top: 0, left: 0, right: 0, child: Divider(height: 1, thickness: 1, color: CnvColors.border)),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 3,
+          child: IgnorePointer(
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(-1 + 2 * current / (count - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / count,
+                child: const FractionallySizedBox(
+                  widthFactor: 0.48,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: CnvColors.accent,
+                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
+                    ),
+                    child: SizedBox.expand(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The first download: no data yet.
+class LoadingMessage extends StatelessWidget {
+  const LoadingMessage({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.refresh, size: 36, color: CnvColors.textMuted),
+            SizedBox(height: 16),
+            Text('Scarico i dati…'),
+          ],
+        ),
+      );
 }
 
 /// The header of the app: the name, when the data was made and the refresh button.
@@ -177,7 +236,7 @@ class CnvHeader extends StatelessWidget implements PreferredSizeWidget {
           child: SizedBox(
             height: _barHeight,
             child: Padding(
-              padding: const EdgeInsets.only(left: 16, right: 4),
+              padding: const EdgeInsets.only(left: 20, right: 8),
               child: Row(
                 children: [
                   Expanded(
@@ -247,10 +306,13 @@ class DataStatus extends StatelessWidget {
       final when = data.generatedAt.toLocal();
       text = 'Dati aggiornati il ${when.day}/${when.month} alle ${_two(when.hour)}:${_two(when.minute)}';
       if (store.offline) {
-        text += ' · senza connessione';
+        text = 'Senza connessione · copia del ${when.day}/${when.month}';
         color = CnvColors.yellow;
       } else if (store.stale) {
-        text += ' · dati vecchi';
+        // Calendar days, in UTC so that a clock change does not count
+        final now = store.now;
+        final days = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(when.year, when.month, when.day)).inDays;
+        text = days == 1 ? 'Dati di ieri · ↻' : 'Dati di $days giorni fa · ↻';
         color = CnvColors.yellow;
       }
     }

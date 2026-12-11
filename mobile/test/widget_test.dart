@@ -26,7 +26,7 @@ class FakeRepository extends DataRepository {
 
 /// A phone screen (the cards are tall: on the default 800x600 the second one is not built).
 void phoneView(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.physicalSize = const Size(1080, 4200); // tall: the whole page is built
   tester.view.devicePixelRatio = 2.6;
   addTearDown(tester.view.reset);
 }
@@ -51,8 +51,8 @@ void main() {
     final made = sample().generatedAt.toLocal();
     expect(find.text('Dati aggiornati il ${made.day}/${made.month} alle ${made.hour.toString().padLeft(2, '0')}:00'),
         findsOneWidget);
-    expect(find.text('Clayface'), findsOneWidget); // "In sala" first, with its films
-    expect(find.text('Hope'), findsOneWidget);
+    expect(find.text('CLAYFACE'), findsOneWidget); // "In sala" first, with its films
+    expect(find.text('HOPE'), findsOneWidget);
   });
 
   testWidgets('the menu and a swipe change the page', (tester) async {
@@ -77,12 +77,16 @@ void main() {
 
   testWidgets('saved copy and old data are pointed out', (tester) async {
     await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: true))));
-    expect(find.textContaining('senza connessione'), findsOneWidget);
+    expect(find.text('Senza connessione · copia del 14/11'), findsOneWidget);
 
     // A new screen (key): the app never swaps its data source, the test does
     await tester.pumpWidget(CnvApp(key: UniqueKey(), store: await storeWith(LoadResult(sample(), offline: false), now: DateTime(2026, 11, 16))));
     await tester.pump();
-    expect(find.textContaining('dati vecchi'), findsOneWidget);
+    expect(find.text('Dati di 2 giorni fa · ↻'), findsOneWidget);
+
+    await tester.pumpWidget(CnvApp(key: UniqueKey(), store: await storeWith(LoadResult(sample(), offline: false), now: DateTime(2026, 11, 15, 12))));
+    await tester.pump();
+    expect(find.text('Dati di ieri · ↻'), findsOneWidget);
   });
 
   testWidgets('no data at all: the message, and "Riprova" when the network is back', (tester) async {
@@ -96,6 +100,6 @@ void main() {
     repository.result = LoadResult(sample(), offline: false);
     await tester.tap(find.text('Riprova'));
     await tester.pumpAndSettle();
-    expect(find.text('Clayface'), findsOneWidget);
+    expect(find.text('CLAYFACE'), findsOneWidget);
   });
 }

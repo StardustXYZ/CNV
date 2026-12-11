@@ -4,6 +4,7 @@ library;
 import 'schedule.dart';
 
 const _weekdays = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
+const _longWeekdays = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
 const _months = [
   'gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno',
   'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre',
@@ -23,6 +24,10 @@ String longDate(String iso, String today) {
   final text = '${d.day} ${_months[d.month - 1]}';
   return d.year == parseDay(today).year ? text : '$text ${d.year}';
 }
+
+/// e.g. "lun" and "lunedì".
+String shortWeekday(String iso) => _weekdays[parseDay(iso).weekday - 1];
+String longWeekday(String iso) => _longWeekdays[parseDay(iso).weekday - 1];
 
 /// e.g. "1h 55m", "2h", "45m".
 String formatRuntime(int minutes) {

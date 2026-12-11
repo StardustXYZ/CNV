@@ -116,6 +116,16 @@ class Programme {
     return NextShows(first, byDay[first]!);
   }
 
+  /// The film's shows still to come on [onDay], by cinema and sala (null: none).
+  NextShows? showsOn(Film film, String onDay) {
+    final byCinema = _upcoming[film.id]?[onDay];
+    return byCinema == null ? null : NextShows(onDay, byCinema);
+  }
+
+  /// Today, and the next days with shows of the films in theaters, in order.
+  List<String> get days =>
+      ({day, for (final f in data.films) if (f.inSala) ...?_upcoming[f.id]?.keys}.toList()..sort());
+
   /// The cinemas with shows or announcements of the film, the first date first.
   List<CinemaRelease> cinemaReleases(Film film) {
     final shows = _firstByCinema[film.id] ?? {};

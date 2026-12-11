@@ -217,3 +217,70 @@ class NotUpdatedNotice extends StatelessWidget {
     );
   }
 }
+
+/// A show time with its sala under it, in a box to touch. It opens the purchase page.
+class TimePill extends StatelessWidget {
+  const TimePill({super.key, required this.sala, required this.show});
+
+  final String sala;
+  final UpcomingShow show;
+
+  @override
+  Widget build(BuildContext context) {
+    final place = sala.isEmpty ? 'Sala' : sala;
+    return Semantics(
+      button: true,
+      label: "Spettacolo delle ${hhmm(show.start)}, $place${show.originalLanguage ? ', in lingua originale' : ''}"
+          "${show.age != null ? ', dai ${show.age} anni' : ''}: apre la pagina d'acquisto",
+      excludeSemantics: true,
+      onTap: show.url.isEmpty ? null : () => openLink(context, show.url),
+      child: Material(
+        color: CnvColors.surface2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: CnvColors.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: show.url.isEmpty ? null : () => openLink(context, show.url),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 76, minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(hhmm(show.start), style: CnvText.number.copyWith(color: CnvColors.accent)),
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: place),
+                      if (show.originalLanguage) const TextSpan(text: ' · V.O.', style: TextStyle(color: CnvColors.accent)),
+                      if (show.age != null)
+                        TextSpan(text: ' · ${show.age}+', style: const TextStyle(color: CnvColors.yellow)),
+                    ]),
+                    style: CnvText.small,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The shows of a film in one cinema as [TimePill]s, the earliest first.
+class TimePills extends StatelessWidget {
+  const TimePills({super.key, required this.bySala});
+
+  final Map<String, List<UpcomingShow>> bySala;
+
+  @override
+  Widget build(BuildContext context) {
+    final shows = [for (final e in sortedSalas(bySala)) for (final s in e.value) (e.key, s)]
+      ..sort((a, b) => a.$2.start.compareTo(b.$2.start));
+    return Wrap(spacing: 8, runSpacing: 8, children: [for (final (sala, s) in shows) TimePill(sala: sala, show: s)]);
+  }
+}

@@ -28,13 +28,15 @@ abstract final class CnvSizes {
 abstract final class CnvText {
   static const _display = TextStyle(
     fontFamily: 'Big Shoulders Display',
+    fontFamilyFallback: ['Inter'], // it has no ✓
     fontWeight: FontWeight.w800,
     height: 1,
     letterSpacing: 0.3,
   );
   static final pageTitle = _display.copyWith(fontSize: 44);
   static final brand = _display.copyWith(fontSize: 28, letterSpacing: 0.5, color: CnvColors.accent);
-  static final number = _display.copyWith(fontSize: 24);
+  static final number = _display.copyWith(fontSize: 24, fontFeatures: const [FontFeature.tabularFigures()]);
+  static final dayNumber = _display.copyWith(fontSize: 20);
   static final section = _display.copyWith(fontSize: 22);
   static const body = TextStyle(fontSize: 15, height: 1.5, letterSpacing: 0);
   static const secondary = TextStyle(fontSize: 13, height: 1.5, letterSpacing: 0, color: CnvColors.textMuted);
@@ -43,14 +45,15 @@ abstract final class CnvText {
 
 /// The title of a part of a page: uppercase, with a coloured bar on the left.
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key});
+  const SectionTitle(this.text, {super.key, this.margin = const EdgeInsets.only(bottom: 6)});
 
   final String text;
+  final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: margin,
       padding: const EdgeInsets.only(left: 10),
       decoration: const BoxDecoration(border: Border(left: BorderSide(color: CnvColors.accent, width: 4))),
       child: Text(text.toUpperCase(), semanticsLabel: text, style: CnvText.section),
@@ -162,13 +165,14 @@ ThemeData cnvTheme() {
       titleTextStyle: CnvText.section.copyWith(color: CnvColors.text),
     ),
     navigationBarTheme: NavigationBarThemeData(
+      height: 68,
       backgroundColor: CnvColors.surface,
-      indicatorColor: CnvColors.accent.withValues(alpha: 0.22),
+      indicatorColor: Colors.transparent, // the open page has a line on top instead (home.dart)
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
           fontSize: 12,
           color: selectedOr(states, CnvColors.textMuted),
-          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w400,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
         ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(

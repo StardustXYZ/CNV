@@ -10,7 +10,7 @@ import 'widget_test.dart' show storeWith;
 
 /// Saturday 14/11/2026 (see sample() in programme_test.dart), at 20:00 unless said otherwise.
 Future<void> openApp(WidgetTester tester, {DateTime? now}) async {
-  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.physicalSize = const Size(1080, 4200); // tall: the whole page is built
   tester.view.devicePixelRatio = 2.6;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false), now: now)));
@@ -19,7 +19,9 @@ Future<void> openApp(WidgetTester tester, {DateTime? now}) async {
 Finder inMenu(Finder finder) => find.descendant(of: find.byType(SheetContainer), matching: finder);
 
 Future<void> openMenu(WidgetTester tester) async {
-  await tester.tap(find.text('Tutti i cinema'));
+  await tester.tap(find.text('Filtri'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Cinema: Tutti i cinema'));
   await tester.pumpAndSettle();
 }
 

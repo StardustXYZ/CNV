@@ -8,8 +8,16 @@ class Cinema {
   const Cinema({required this.slug, required this.name, required this.url});
 
   final String slug;
-  final String name;
+  final String name; // "Cinema Unical (Rende)"
   final String url;
+
+  static final _cityAtEnd = RegExp(r'^(.+?)\s*\(([^()]+)\)$');
+
+  /// "Cinema Unical", without the town.
+  String get nameOnly => _cityAtEnd.firstMatch(name)?.group(1) ?? name;
+
+  /// "Rende" (null when the name does not say it).
+  String? get city => _cityAtEnd.firstMatch(name)?.group(2);
 
   factory Cinema.fromJson(Map<String, dynamic> j) =>
       Cinema(slug: j['slug'] as String, name: j['name'] as String, url: (j['url'] as String?) ?? '');
