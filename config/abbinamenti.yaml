@@ -1,5 +1,14 @@
 # Abbinamenti a TMDB scelti a mano: titolo normalizzato del film -> id TMDB.
 # Si modifica con `python -m app.abbina`; il sync notturno li applica una volta sola.
 abbinamenti:
+  bellissima ed rest: 43372
+  dune rerelease: 438631
+  hunger: 10360
+  il caso marieclaire: 1003494
   look back: 1591675
+  pesciolino e superverme: 1826483
+  se domani non torno oggi sospeso: 1583853
+  shrek 25esimo anniversario: 808
   stray kids world tour: 1795555
+  trenque lauquen 1a parte: 715742
+  trenque lauquen 2a parte: 715742
