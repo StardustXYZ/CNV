@@ -158,7 +158,7 @@ void main() {
     testWidgets('Visti: statistics, the diary file, and the cinema corrected', (tester) async {
       final personal = await open(tester, 'Visti');
       final page = find.byType(VistiPage);
-      expect(find.descendant(of: page, matching: find.text('DA METTERE NEL DIARIO (1)')), findsOneWidget);
+      expect(find.descendant(of: page, matching: find.text('film per il diario')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.byType(SeenStatsView)), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('cinema più frequentato')), findsOneWidget);
 
@@ -168,7 +168,7 @@ void main() {
 
       await tester.scrollUntilVisible(find.text('8 novembre'), 300,
           scrollable: find.descendant(of: page, matching: find.byType(Scrollable)).first);
-      final cinema = find.descendant(of: page, matching: find.text('Cinema Garden')).last;
+      final cinema = find.descendant(of: page, matching: find.text('Garden')).last;
       await tester.ensureVisible(cinema);
       await tester.pumpAndSettle();
       await tester.tap(cinema);
@@ -178,7 +178,22 @@ void main() {
       expect(personal.seen[2]!.cinema, 'andromeda');
       expect(personal.seen[2]!.date, '2026-11-08');
 
-      await tester.tap(find.text('Li ho importati su Letterboxd'));
+      // Closing the list of the cinemas changes nothing, "Non indicato" takes it away
+      await tester.tap(find.descendant(of: page, matching: find.text('Andromeda River')).last);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(personal.seen[2]!.cinema, 'andromeda');
+      await tester.tap(find.descendant(of: page, matching: find.text('Andromeda River')).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Non indicato').last);
+      await tester.pumpAndSettle();
+      expect(personal.seen[2]!.cinema, isNull);
+      expect(personal.seen[2]!.date, '2026-11-08');
+
+      await tester.ensureVisible(find.text('Li ho importati'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Li ho importati'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sì, importati'));
       await tester.pumpAndSettle();

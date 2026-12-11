@@ -71,6 +71,33 @@ class VoteButtons extends StatelessWidget {
   }
 }
 
+/// A vote in words, for the lists where it is only read.
+class VoteBadge extends StatelessWidget {
+  const VoteBadge(this.vote, {super.key});
+
+  final String vote;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _activeColors[vote]!;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(voteIcons[vote], size: 15, color: color),
+          const SizedBox(width: 6),
+          Text(
+            voteTitles[vote]!,
+            style: CnvText.small.copyWith(fontWeight: FontWeight.w600, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _VoteButton extends StatelessWidget {
   const _VoteButton({required this.icon, required this.active, required this.color, required this.onTap, required this.look});
 

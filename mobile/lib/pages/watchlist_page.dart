@@ -135,7 +135,6 @@ class _WatchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = vote == 'V' ? CnvColors.green : CnvColors.yellow; // as the vote buttons
     return InkWell(
       onTap: onTap,
       child: Row(
@@ -153,24 +152,7 @@ class _WatchRow extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(voteIcons[vote], size: 15, color: color),
-                          const SizedBox(width: 6),
-                          Text(
-                            voteTitles[vote]!,
-                            style: CnvText.small.copyWith(fontWeight: FontWeight.w600, color: color),
-                          ),
-                        ],
-                      ),
-                    ),
+                    VoteBadge(vote),
                     if (film.left != null)
                       Text('Uscito dalle sale il ${longDate(film.left!, today)}', style: CnvText.secondary),
                   ],

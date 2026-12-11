@@ -33,95 +33,26 @@ Future<bool> confirmImported(BuildContext context) async =>
     ) ==
     true;
 
-/// Page title and the line that says what the page is for.
-class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: CnvText.section),
-          const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(fontSize: 13, color: CnvColors.textMuted, height: 1.35)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The box with the steps to bring the films to Letterboxd and its two buttons.
-class ExportBox extends StatelessWidget {
-  const ExportBox({
-    super.key,
-    required this.title,
-    required this.count,
-    required this.steps,
-    required this.downloadLabel,
-    required this.onDownload,
-    required this.onImported,
-  });
-
-  final String title;
-  final int count;
-  final List<String> steps;
-  final String downloadLabel;
-  final VoidCallback onDownload;
-  final VoidCallback onImported;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: CnvColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: CnvColors.accent.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SectionTitle('$title ($count)'),
-          const SizedBox(height: 6),
-          for (var i = 0; i < steps.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text('${i + 1}. ${steps[i]}', style: const TextStyle(fontSize: 13, height: 1.35)),
-            ),
-          const SizedBox(height: 10),
-          FilledButton.icon(onPressed: onDownload, icon: const Icon(Icons.download), label: Text(downloadLabel)),
-          const SizedBox(height: 6),
-          OutlinedButton.icon(
-              onPressed: onImported, icon: const Icon(Icons.check), label: const Text('Li ho importati su Letterboxd')),
-        ],
-      ),
-    );
-  }
-}
-
 /// How many films to bring to Letterboxd, and the three steps to do it.
 class ExportSteps extends StatelessWidget {
   const ExportSteps({
     super.key,
     required this.count,
+    this.label = 'film da esportare',
     required this.note,
     required this.downloadLabel,
     required this.importNote,
+    this.doneTitle = 'Segnali come esportati',
     required this.onDownload,
     required this.onImported,
   });
 
   final int count;
+  final String label;
   final String note; // which films they are
   final String downloadLabel;
   final String importNote; // where to import the file
+  final String doneTitle; // the last step
   final VoidCallback onDownload;
   final VoidCallback onImported;
 
@@ -144,7 +75,7 @@ class ExportSteps extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('film da esportare', style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+                    Text(label, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
                     Text(note, style: CnvText.secondary),
                   ],
                 ),
@@ -166,7 +97,7 @@ class ExportSteps extends StatelessWidget {
           _Step(
             number: 3,
             last: true,
-            title: 'Segnali come esportati',
+            title: doneTitle,
             note: 'Così non finiscono nel prossimo file.',
             button: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
@@ -264,21 +195,6 @@ class MissingTmdbNotice extends StatelessWidget {
         '${films.map((f) => f.title).join(', ')}. Sistemali dalla versione di CNV sul PC.',
         style: const TextStyle(fontSize: 13, height: 1.35),
       ),
-    );
-  }
-}
-
-/// A page with nothing to show yet.
-class EmptyState extends StatelessWidget {
-  const EmptyState(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
-      child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: CnvColors.textMuted, height: 1.4)),
     );
   }
 }

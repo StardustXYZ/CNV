@@ -9,6 +9,9 @@ import '../data/schedule.dart';
 import '../theme.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/letterboxd_widgets.dart';
+import '../widgets/page_parts.dart';
+import '../widgets/spring_sheet.dart';
+import '../widgets/vote_buttons.dart';
 import 'film_page.dart';
 
 /// "Visti": films marked ✓, with day and cinema to correct, the statistics, and the file
@@ -32,37 +35,61 @@ class VistiPage extends StatelessWidget {
       onRefresh: store.refresh,
       child: ListView(
         controller: scroll,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 24),
         children: [
-          const PageHeader(
-              title: 'Visti',
-              subtitle: 'Film segnati come visti: giorno e cinema si possono correggere qui. Da qui vanno nel diario di Letterboxd.'),
-          if (ready.isNotEmpty)
-            ExportBox(
-              title: 'Da mettere nel diario',
-              count: ready.length,
-              steps: const [
-                'Scarica il file CSV.',
-                'Su Letterboxd: Impostazioni → Importa ed esporta → Importa i tuoi dati. '
-                    'Ogni film diventa una voce del diario con la sua data.',
-                'Torna qui e segnali come importati, così non finiscono nel prossimo file.',
-              ],
-              downloadLabel: 'Scarica CSV per il diario',
-              onDownload: () =>
-                  shareTextFile(context, 'letterboxd_diario_$today.csv', diaryCsv(ready, personal.seen), 'text/csv'),
-              onImported: () async {
-                if (await confirmImported(context)) await personal.markDiary([for (final f in ready) f.id], today);
-              },
-            ),
-          if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
+          Semantics(
+            header: true,
+            child: Text('VISTI', semanticsLabel: 'Visti', style: CnvText.pageTitle),
+          ),
+          const SizedBox(height: 6),
           if (films.isEmpty)
-            const EmptyState('Nessun film visto per ora.\nQuando vedi un film al cinema, segnalo con l’occhio.')
+            const EmptyPage(
+              icon: Icons.visibility_outlined,
+              text: 'Nessun film visto per ora.',
+              detail: 'Quando vedi un film al cinema, segnalo con l’occhio.',
+            )
           else ...[
+            Text(
+              'I film che hai visto, con giorno e cinema. Da qui vanno nel diario di Letterboxd.',
+              style: CnvText.body.copyWith(color: CnvColors.textMuted),
+            ),
+            const SizedBox(height: 16),
             SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today)),
-            const SizedBox(height: 18),
-            const SectionTitle('Elenco'),
-            const SizedBox(height: 8),
-            for (final f in films) _SeenRow(film: f, store: store, today: today),
+            const SizedBox(height: 16),
+            if (ready.isNotEmpty) ...[
+              ExportSteps(
+                count: ready.length,
+                label: 'film per il diario',
+                note: 'con il giorno in cui li hai visti',
+                downloadLabel: 'Scarica CSV per il diario',
+                importNote: 'Impostazioni → Importa ed esporta → Importa i tuoi dati.',
+                doneTitle: 'Segnali come importati',
+                onDownload: () =>
+                    shareTextFile(context, 'letterboxd_diario_$today.csv', diaryCsv(ready, personal.seen), 'text/csv'),
+                onImported: () async {
+                  if (await confirmImported(context)) await personal.markDiary([for (final f in ready) f.id], today);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
+            const SizedBox(height: 6),
+            const Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                SectionTitle('Elenco', margin: EdgeInsets.zero),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text('giorno e cinema si correggono qui', textAlign: TextAlign.right, style: CnvText.secondary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            for (final f in films)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _SeenCard(film: f, store: store, today: today),
+              ),
           ],
         ],
       ),
@@ -70,9 +97,13 @@ class VistiPage extends StatelessWidget {
   }
 }
 
+/// The cinema as it is called in short, e.g. "Garden" for "Cinema Garden (Rende)".
+String _shortCinema(String name) =>
+    name.replaceFirst(RegExp(r'^Cinema '), '').replaceFirst(RegExp(r'\s*\([^()]+\)$'), '');
+
 /// A seen film: poster, title, day and cinema to correct, and where it stands with Letterboxd.
-class _SeenRow extends StatelessWidget {
-  const _SeenRow({required this.film, required this.store, required this.today});
+class _SeenCard extends StatelessWidget {
+  const _SeenCard({required this.film, required this.store, required this.today});
 
   final Film film;
   final DataStore store;
@@ -94,94 +125,158 @@ class _SeenRow extends StatelessWidget {
     if (picked != null) await personal.setSeen(film.id, date: isoDate(picked));
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Future<void> _pickCinema(BuildContext context, PersonalStore personal, String? current) async {
     final data = store.data!;
-    final personal = PersonalScope.of(context);
-    final info = personal.seen[film.id];
-    final inDiary = personal.diary.containsKey(film.id);
-    // A cinema no longer followed still shows by its name in the menu
+    // A cinema no longer followed still shows in the list
     final cinemas = {for (final c in data.cinemas) c.slug: c.name};
-    if (info?.cinema case final c? when !cinemas.containsKey(c)) cinemas[c] = c;
-
-    return Card(
-      color: CnvColors.surface,
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    if (current != null) cinemas.putIfAbsent(current, () => current);
+    final choice = await showSpringBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            GestureDetector(onTap: () => _open(context), child: Poster(url: film.poster, width: 52)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InkWell(
-                    onTap: () => _open(context),
-                    child: Text(film.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                            visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
-                        onPressed: () => _pickDate(context, personal, info?.date),
-                        icon: const Icon(Icons.calendar_today, size: 16),
-                        label: Text(info?.date != null ? longDate(info!.date!, today) : 'Giorno?'),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: DropdownButton<String?>(
-                          value: info?.cinema,
-                          isExpanded: true,
-                          isDense: true,
-                          hint: const Text('Cinema?'),
-                          underline: const SizedBox(),
-                          items: [
-                            const DropdownMenuItem<String?>(value: null, child: Text('Cinema?')),
-                            for (final e in cinemas.entries)
-                              DropdownMenuItem<String?>(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
-                          ],
-                          onChanged: (v) => personal.setSeen(film.id, cinema: v, clearCinema: v == null),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          inDiary
-                              ? 'Nel diario di Letterboxd'
-                              : film.tmdbId != null
-                                  ? 'Da mettere nel diario'
-                                  : 'Senza abbinamento TMDB',
-                          style: const TextStyle(fontSize: 12, color: CnvColors.textMuted),
-                        ),
-                      ),
-                      if (inDiary)
-                        TextButton(
-                          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                          onPressed: () => personal.diaryAgain(film.id),
-                          child: const Text('Esporta di nuovo'),
-                        ),
-                    ],
-                  ),
-                ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text("Dove l'hai visto?", style: CnvText.section),
+            ),
+            for (final e in cinemas.entries)
+              ListTile(
+                leading: const Icon(Icons.theaters),
+                title: Text(e.value),
+                trailing: e.key == current ? const Icon(Icons.check, color: CnvColors.accent) : null,
+                onTap: () => Navigator.of(sheet).pop(e.key),
               ),
+            ListTile(
+              leading: const Icon(Icons.close, color: CnvColors.textMuted),
+              title: const Text('Non indicato', style: TextStyle(color: CnvColors.textMuted)),
+              onTap: () => Navigator.of(sheet).pop(''),
             ),
           ],
         ),
       ),
     );
+    if (choice == null) return; // closed without choosing
+    await personal.setSeen(film.id, cinema: choice.isEmpty ? null : choice, clearCinema: choice.isEmpty);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final personal = PersonalScope.of(context);
+    final info = personal.seen[film.id];
+    final inDiary = personal.diary.containsKey(film.id);
+    final cinema = info?.cinema;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: CnvColors.surface,
+        borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GestureDetector(onTap: () => _open(context), child: Poster(url: film.poster, width: 64)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InkWell(
+                      onTap: () => _open(context),
+                      child: Text(film.title.toUpperCase(), semanticsLabel: film.title, style: CnvText.section),
+                    ),
+                    const SizedBox(height: 6),
+                    const VoteBadge('S'),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _PillButton(
+                          icon: Icons.calendar_today_outlined,
+                          label: info?.date != null ? longDate(info!.date!, today) : 'Giorno?',
+                          onTap: () => _pickDate(context, personal, info?.date),
+                        ),
+                        _PillButton(
+                          icon: Icons.place_outlined,
+                          label: cinema != null
+                              ? _shortCinema(store.data!.cinemasBySlug[cinema]?.name ?? cinema)
+                              : 'Cinema?',
+                          onTap: () => _pickCinema(context, personal, cinema),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: inDiary
+                      ? CnvColors.textMuted
+                      : film.tmdbId != null
+                          ? CnvColors.accent
+                          : CnvColors.yellow,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  inDiary
+                      ? 'Nel diario di Letterboxd'
+                      : film.tmdbId != null
+                          ? 'Nel prossimo file per il diario'
+                          : 'Senza abbinamento TMDB',
+                  style: CnvText.secondary,
+                ),
+              ),
+              if (inDiary)
+                TextButton(onPressed: () => personal.diaryAgain(film.id), child: const Text('Esporta di nuovo')),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 
-/// "Statistiche": four numbers and bars by month, cinema and genre.
+/// A round button with an icon, for the day and the cinema.
+class _PillButton extends StatelessWidget {
+  const _PillButton({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, CnvSizes.touchTarget),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        foregroundColor: CnvColors.text,
+        side: const BorderSide(color: CnvColors.border),
+        shape: const StadiumBorder(),
+      ),
+      onPressed: onTap,
+      icon: Icon(icon, size: 16),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
+    );
+  }
+}
+
+/// The numbers of the films seen, and bars by month, cinema and genre.
 class SeenStatsView extends StatelessWidget {
   const SeenStatsView({super.key, required this.stats});
 
@@ -189,66 +284,96 @@ class SeenStatsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tiles = [
-      _Tile('${stats.total}', 'film visti', big: true),
-      _Tile('${stats.thisMonth}', 'questo mese', big: true),
-      if (stats.topCinema != null) _Tile(stats.topCinema!, 'cinema più frequentato'),
-      if (stats.topGenre != null) _Tile(stats.topGenre!, 'genere più visto'),
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle('Statistiche'),
-        const SizedBox(height: 8),
-        for (var i = 0; i < tiles.length; i += 2)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        _Panel(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _Number('${stats.total}', 'film visti')),
+                const SizedBox(width: 12),
+                Expanded(child: _Number('${stats.thisMonth}', 'questo mese')),
+                if (stats.topCinema case final c?) ...[
+                  const SizedBox(width: 12),
+                  Expanded(flex: 2, child: _Number(_shortCinema(c), 'cinema più frequentato')),
+                ],
+              ],
+            ),
+            if (stats.topGenre case final g?) ...[
+              const SizedBox(height: 16),
+              Row(
                 children: [
-                  Expanded(child: tiles[i]),
+                  const Text('Genere più visto', style: CnvText.secondary),
                   const SizedBox(width: 8),
-                  Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox()),
+                  Expanded(
+                    child: Text(
+                      g,
+                      textAlign: TextAlign.right,
+                      style: CnvText.body.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 ],
               ),
-            ),
-          ),
-        _Bars(title: 'Al mese', rows: stats.byMonth),
-        _Bars(title: 'Per cinema', rows: stats.byCinema),
-        _Bars(title: 'Per genere', rows: stats.byGenre),
+            ],
+          ],
+        ),
+        const SizedBox(height: 16),
+        _Panel(
+          children: [
+            Text('Statistiche', style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+            _Bars(title: 'Per mese', rows: stats.byMonth),
+            _Bars(title: 'Per cinema', rows: [for (final (name, n) in stats.byCinema) (_shortCinema(name), n)]),
+            _Bars(title: 'Per genere', rows: stats.byGenre),
+          ],
+        ),
       ],
     );
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile(this.value, this.caption, {this.big = false});
+class _Panel extends StatelessWidget {
+  const _Panel({required this.children});
 
-  final String value;
-  final String caption;
-  final bool big;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: CnvColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: CnvColors.border),
+        borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(value,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: big ? 24 : 15, fontWeight: FontWeight.w800, color: big ? CnvColors.accent : CnvColors.text)),
-          Text(caption, style: const TextStyle(fontSize: 12, color: CnvColors.textMuted)),
-        ],
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+  }
+}
+
+class _Number extends StatelessWidget {
+  const _Number(this.value, this.caption);
+
+  final String value;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 32,
+          // A long cinema name gets smaller instead of being cut
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.bottomLeft,
+            child: Text(value.toUpperCase(), semanticsLabel: value, style: CnvText.filmTitle),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(caption, style: CnvText.small),
+      ],
     );
   }
 }
@@ -262,38 +387,34 @@ class _Bars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final max = rows.fold(1, (m, r) => r.$2 > m ? r.$2 : m);
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: CnvColors.surface, borderRadius: BorderRadius.circular(8)),
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
+          Text(title, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
           for (final (label, n) in rows)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
                   SizedBox(
-                    width: 110,
-                    child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                    width: 100,
+                    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: CnvText.secondary),
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: n / max,
-                        minHeight: 8,
-                        backgroundColor: CnvColors.surface2,
-                        color: CnvColors.accent,
-                      ),
+                    child: LinearProgressIndicator(
+                      value: n / max,
+                      minHeight: 10,
+                      borderRadius: BorderRadius.circular(5),
+                      backgroundColor: CnvColors.surface2,
+                      color: CnvColors.accent,
                     ),
                   ),
                   SizedBox(
-                    width: 28,
-                    child: Text('$n', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12)),
+                    width: 30,
+                    child: Text('$n', textAlign: TextAlign.right, style: CnvText.secondary.copyWith(color: CnvColors.text)),
                   ),
                 ],
               ),
