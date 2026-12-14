@@ -159,6 +159,14 @@ ThemeData cnvTheme() {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(minimumSize: const Size(CnvSizes.touchTarget, CnvSizes.touchTarget)),
     ),
+    // The short messages at the bottom: light on the dark page, so they are seen
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: CnvColors.text,
+      contentTextStyle: CnvText.body.copyWith(color: CnvColors.background),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(CnvSizes.buttonRadius)),
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    ),
     cardTheme: CardThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(CnvSizes.cardRadius)),
     ),

@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../theme.dart';
 
 /// A ticket torn from the roll: rounded corners and a half-circle notch on the left and right sides.
 /// Used for the counts of the votes in Profilo, later also for the times of the shows.
@@ -130,4 +134,88 @@ class _Bulbs extends CustomPainter {
 
   @override
   bool shouldRepaint(_Bulbs old) => old.color != color;
+}
+
+/// A film reel: the round case with five holes and the hub. Still on the empty pages, turning while the
+/// data is downloaded (still if the phone asks for less motion).
+class FilmReel extends StatefulWidget {
+  const FilmReel({super.key, this.size = 72, this.spinning = false, this.color = CnvColors.textMuted});
+
+  final double size;
+  final bool spinning;
+  final Color color;
+
+  @override
+  State<FilmReel> createState() => _FilmReelState();
+}
+
+class _FilmReelState extends State<FilmReel> with SingleTickerProviderStateMixin {
+  late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _update();
+  }
+
+  @override
+  void didUpdateWidget(FilmReel old) {
+    super.didUpdateWidget(old);
+    _update();
+  }
+
+  void _update() {
+    final move = widget.spinning && !MediaQuery.of(context).disableAnimations;
+    if (move && !_turn.isAnimating) {
+      _turn.repeat();
+    } else if (!move) {
+      _turn.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: RotationTransition(
+        turns: _turn,
+        child: CustomPaint(size: Size.square(widget.size), painter: _ReelPainter(widget.color)),
+      ),
+    );
+  }
+}
+
+class _ReelPainter extends CustomPainter {
+  const _ReelPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    var reel = Path()..addOval(Rect.fromCircle(center: c, radius: r));
+    final holes = Path()..addOval(Rect.fromCircle(center: c, radius: r * 0.12)); // the hole of the hub
+    for (var i = 0; i < 5; i++) {
+      final a = -math.pi / 2 + i * 2 * math.pi / 5;
+      holes.addOval(Rect.fromCircle(center: c + Offset(math.cos(a), math.sin(a)) * r * 0.55, radius: r * 0.22));
+    }
+    reel = Path.combine(PathOperation.difference, reel, holes);
+    canvas.drawPath(reel, Paint()..color = color.withValues(alpha: 0.35));
+    // The rim and the hub ring, a little brighter
+    final line = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.06;
+    canvas.drawCircle(c, r - line.strokeWidth / 2, line);
+    canvas.drawCircle(c, r * 0.2, line);
+  }
+
+  @override
+  bool shouldRepaint(_ReelPainter old) => old.color != color;
 }

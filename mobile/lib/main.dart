@@ -7,7 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'data/account.dart';
-import 'data/changelog.dart';
 import 'data/firebase_account.dart';
 import 'data/firebase_push.dart';
 import 'data/firebase_web.dart';
@@ -21,6 +20,7 @@ import 'pages/account_page.dart';
 import 'pages/update_widgets.dart';
 import 'theme.dart';
 import 'widgets/friendly_error_view.dart';
+import 'widgets/page_parts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,13 +38,11 @@ Future<void> main() async {
   }
   final account = AccountStore(backend);
   UpdateStore? updates;
-  ChangelogStore? changelog;
   // In the browser the page is always the latest version, and notifications arrive on the phone
   if (!kIsWeb) {
     try {
       final info = await PackageInfo.fromPlatform();
       updates = UpdateStore(currentVersion: info.version, build: info.buildNumber);
-      changelog = ChangelogStore(currentVersion: info.version);
     } catch (err) {
       debugPrint('Versione non letta: $err');
     }
@@ -52,7 +50,6 @@ Future<void> main() async {
   runApp(
     CnvApp(
       updates: updates,
-      changelog: changelog,
       account: account,
       notifications: !kIsWeb && backend != null && push != null ? NotificationStore(account, backend, push) : null,
       foreground: kIsWeb ? null : push?.foreground(),
@@ -73,7 +70,6 @@ class CnvApp extends StatefulWidget {
     this.notifications,
     this.foreground,
     this.updates,
-    this.changelog,
   });
 
   final DataStore? store; // given by the tests; otherwise the app downloads the real data
@@ -82,7 +78,6 @@ class CnvApp extends StatefulWidget {
   final NotificationStore? notifications; // without it, no notifications
   final Stream<String>? foreground; // notifications arrived with the app open
   final UpdateStore? updates; // newer versions on GitHub (none in the tests)
-  final ChangelogStore? changelog; // the novelties of the version just installed (none in the tests)
 
   @override
   State<CnvApp> createState() => _CnvAppState();
@@ -93,8 +88,9 @@ class _CnvAppState extends State<CnvApp> {
   late final PersonalStore _personal = widget.personal ?? PersonalStore();
   late final AccountStore _account = widget.account ?? AccountStore(null);
   VoteSync? _sync;
-  final _messenger = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<String>? _foreground;
+  String? _notice; // the notification arrived with the app open, shown at the top
+  Timer? _noticeTimer;
   Timer? _updateCheck;
 
   @override
@@ -113,11 +109,14 @@ class _CnvAppState extends State<CnvApp> {
     if (widget.store == null) _store.start();
     // A few seconds after opening, without slowing the start
     if (widget.updates != null) _updateCheck = Timer(const Duration(seconds: 3), () => widget.updates?.check());
-    // With the app open Android does not show them: a message at the bottom instead
-    _foreground = widget.foreground?.listen(
-      (text) =>
-          _messenger.currentState?.showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 8))),
-    );
+    // With the app open Android does not show them: a box at the top instead, for 8 seconds
+    _foreground = widget.foreground?.listen(_showNotice);
+  }
+
+  void _showNotice(String? text) {
+    _noticeTimer?.cancel();
+    if (text != null) _noticeTimer = Timer(const Duration(seconds: 8), () => _showNotice(null));
+    setState(() => _notice = text);
   }
 
   /// Votes given to a duplicate that the sync merged move to the film that absorbed it.
@@ -131,6 +130,7 @@ class _CnvAppState extends State<CnvApp> {
     _store.removeListener(_applyMerges);
     _sync?.dispose();
     _foreground?.cancel();
+    _noticeTimer?.cancel();
     _updateCheck?.cancel();
     if (widget.store == null) _store.dispose();
     if (widget.personal == null) _personal.dispose();
@@ -152,7 +152,6 @@ class _CnvAppState extends State<CnvApp> {
             child: MaterialApp(
               title: 'CNV',
               debugShowCheckedModeBanner: false,
-              scaffoldMessengerKey: _messenger,
               theme: cnvTheme(),
               scrollBehavior: const CnvScrollBehavior(), // scrollbar on the vertical lists of the phone
               locale: const Locale('it'),
@@ -165,11 +164,37 @@ class _CnvAppState extends State<CnvApp> {
                 child: ColoredBox(
                   color: Colors.black,
                   child: Center(
-                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: phoneWidth), child: child),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: phoneWidth),
+                      child: Stack(
+                        children: [
+                          child!,
+                          Positioned(
+                            top: MediaQuery.paddingOf(context).top + 8,
+                            left: 16,
+                            right: 16,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 250),
+                              transitionBuilder: (box, animation) => SlideTransition(
+                                position: Tween(begin: const Offset(0, -1.2), end: Offset.zero).animate(animation),
+                                child: FadeTransition(opacity: animation, child: box),
+                              ),
+                              child: _notice == null
+                                  ? const SizedBox.shrink()
+                                  : NotificationNotice(
+                                      key: ValueKey(_notice),
+                                      text: _notice!,
+                                      onClose: () => _showNotice(null),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-              home: HomeShell(store: _store, changelog: widget.changelog),
+              home: HomeShell(store: _store),
             ),
           ),
         ),

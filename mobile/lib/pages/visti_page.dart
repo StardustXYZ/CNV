@@ -44,7 +44,6 @@ class VistiPage extends StatelessWidget {
           const SizedBox(height: 6),
           if (films.isEmpty)
             const EmptyPage(
-              icon: Icons.visibility_outlined,
               text: 'Nessun film visto per ora.',
               detail: 'Quando vedi un film al cinema, segnalo con l’occhio.',
             )

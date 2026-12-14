@@ -162,7 +162,7 @@ class _InSalaPageState extends State<InSalaPage> {
             if (filtered && showing.isEmpty)
               _Block(child: _NoResults(onClear: _clearFilters))
             else if (nothing)
-              const EmptyPage(icon: Icons.local_movies_outlined, text: 'Nessun film in programmazione.')
+              const EmptyPage(text: 'Nessun film in programmazione.')
             else if (filtered)
               _Block(
                 gap: 8,

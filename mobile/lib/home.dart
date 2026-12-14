@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'data/changelog.dart';
 import 'data/repository.dart';
 import 'pages/in_sala_page.dart';
 import 'pages/in_uscita_page.dart';
@@ -10,6 +9,7 @@ import 'pages/update_widgets.dart';
 import 'pages/visti_page.dart';
 import 'pages/watchlist_page.dart';
 import 'theme.dart';
+import 'widgets/cinema_shapes.dart';
 
 /// One page of the app, as listed in the bottom menu.
 class CnvPage {
@@ -52,10 +52,9 @@ const cnvPages = [
 /// The app's frame: title bar with the data status, the pages side by side (swipe to
 /// move) and the bottom menu.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.store, this.changelog});
+  const HomeShell({super.key, required this.store});
 
   final DataStore store;
-  final ChangelogStore? changelog;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -66,17 +65,6 @@ class _HomeShellState extends State<HomeShell> {
   late final DataStore _store = widget.store;
   int _current = 0;
   final _scrollers = List.generate(cnvPages.length, (_) => ScrollController()); // one per page, to go back to the top
-
-  @override
-  void initState() {
-    super.initState();
-    // On the first open after an update: what is new, once
-    widget.changelog?.unseen().then((changes) async {
-      if (changes.isEmpty || !mounted) return;
-      await widget.changelog!.markSeen();
-      if (mounted) await showChangelog(context, changes);
-    });
-  }
 
   @override
   void dispose() {
@@ -197,7 +185,7 @@ class _BottomMenu extends StatelessWidget {
   }
 }
 
-/// The first download: no data yet.
+/// The first download: no data yet, the reel turns.
 class LoadingMessage extends StatelessWidget {
   const LoadingMessage({super.key});
 
@@ -206,9 +194,9 @@ class LoadingMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.refresh, size: 36, color: CnvColors.textMuted),
-            SizedBox(height: 16),
-            Text('Scarico i dati…'),
+            FilmReel(spinning: true),
+            SizedBox(height: 20),
+            Text('Scarico i dati…', style: CnvText.body),
           ],
         ),
       );
@@ -345,15 +333,21 @@ class NoDataMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off, size: 48, color: CnvColors.textMuted),
-            const SizedBox(height: 12),
-            const Text(
+            const FilmReel(),
+            const SizedBox(height: 20),
+            Text('NESSUN DATO', textAlign: TextAlign.center, style: CnvText.section.copyWith(fontSize: 28)),
+            const SizedBox(height: 8),
+            Text(
               'Non riesco a scaricare i dati.\nControlla la connessione e riprova.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, height: 1.4),
+              style: CnvText.body.copyWith(color: CnvColors.textMuted),
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: retrying ? null : onRetry, child: Text(retrying ? 'Riprovo…' : 'Riprova')),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: retrying ? null : onRetry,
+              icon: const Icon(Icons.refresh),
+              label: Text(retrying ? 'Riprovo…' : 'Riprova'),
+            ),
           ],
         ),
       ),

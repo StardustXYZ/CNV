@@ -79,7 +79,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
           ),
           const SizedBox(height: 6),
           if (all.isEmpty)
-            const EmptyPage(icon: Icons.event_outlined, text: 'Nessun film in uscita al momento.')
+            const EmptyPage(text: 'Nessun film in uscita al momento.')
           else ...[
             Text('I film annunciati dai cinema', style: CnvText.body.copyWith(color: CnvColors.textMuted)),
             const SizedBox(height: 16),
@@ -100,7 +100,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
 
   List<Widget> _list(List<ComingFilm> films, String today) {
     if (films.isEmpty) {
-      return const [EmptyPage(icon: Icons.event_outlined, text: 'Nessun film in uscita con questo titolo.')];
+      return const [EmptyPage(text: 'Nessun film in uscita con questo titolo.')];
     }
     final byDate = <String, List<ComingFilm>>{}; // in order, as the films
     final undated = <ComingFilm>[];

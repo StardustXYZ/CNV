@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:cnv/data/changelog.dart';
 import 'package:cnv/data/repository.dart';
-import 'package:cnv/data/storage.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/in_sala_page.dart';
 
@@ -30,46 +28,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(offset(), 0);
     expect(tester.widget<NavigationBar>(menu).selectedIndex, 0); // still on the same page
-  });
-
-  group('the novelties after an update', () {
-    const entries = [
-      ChangelogEntry('1.2.0', ['Una cosa nuova', 'Un\'altra cosa']),
-    ];
-
-    testWidgets('shown once on the first open after an update', (tester) async {
-      final storage = MemoryStorage()..texts['novita.txt'] = '1.1.0';
-      final changelog = ChangelogStore(currentVersion: '1.2.0', storage: storage, entries: entries);
-      await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false)), changelog: changelog));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Novità'), findsOneWidget);
-      expect(find.text('Una cosa nuova'), findsOneWidget);
-      expect(find.text('Un\'altra cosa'), findsOneWidget);
-      expect(storage.texts['novita.txt'], '1.2.0'); // seen: it does not come back
-
-      await tester.tap(find.text('Ok'));
-      await tester.pumpAndSettle();
-      expect(find.text('Novità'), findsNothing);
-
-      // The next open: the version was already seen
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(CnvApp(
-        store: await storeWith(LoadResult(sample(), offline: false)),
-        changelog: ChangelogStore(currentVersion: '1.2.0', storage: storage, entries: entries),
-      ));
-      await tester.pumpAndSettle();
-      expect(find.text('Novità'), findsNothing);
-    });
-
-    testWidgets('not shown on a first install', (tester) async {
-      final storage = MemoryStorage();
-      final changelog = ChangelogStore(currentVersion: '1.2.0', storage: storage, entries: entries);
-      await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false)), changelog: changelog));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Novità'), findsNothing);
-      expect(storage.texts['novita.txt'], '1.2.0');
-    });
   });
 }

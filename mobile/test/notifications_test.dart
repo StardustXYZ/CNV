@@ -7,6 +7,7 @@ import 'package:cnv/data/account.dart';
 import 'package:cnv/data/notifications.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
+import 'package:cnv/widgets/page_parts.dart';
 
 import 'account_test.dart' show FakeBackend;
 import 'personal_test.dart' show MemoryPersonal;
@@ -210,8 +211,21 @@ void main() {
     expect(backend.lastDaysOn['capo'], isTrue);
 
     push.messages.add('🎬 In sala: Hope\nHope');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('🎬 In sala: Hope\nHope'), findsOneWidget);
+    await tester.pumpAndSettle(); // it slides in from the top
+    // At the top: the first line in bold, the rest under it; a tap closes it
+    final notice = find.byType(NotificationNotice);
+    expect(find.descendant(of: notice, matching: find.text('🎬 In sala: Hope')), findsOneWidget);
+    expect(find.descendant(of: notice, matching: find.text('Hope')), findsOneWidget);
+    await tester.tap(notice);
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+
+    // Untouched, it goes away by itself after 8 seconds
+    push.messages.add('Un\'altra');
+    await tester.pumpAndSettle();
+    expect(find.text('Un\'altra'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
   });
 }

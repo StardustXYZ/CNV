@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'cinema_shapes.dart';
 
 /// The search by title, with the button of the filters when there are some.
 class TitleSearchBar extends StatelessWidget {
@@ -79,11 +80,10 @@ class TitleSearchBar extends StatelessWidget {
   }
 }
 
-/// A page without films: an icon, a line of text and one more to explain it.
+/// A page without films: the film reel, a line of text and one more to explain it.
 class EmptyPage extends StatelessWidget {
-  const EmptyPage({super.key, required this.icon, required this.text, this.detail});
+  const EmptyPage({super.key, required this.text, this.detail});
 
-  final IconData icon;
   final String text;
   final String? detail;
 
@@ -93,13 +93,8 @@ class EmptyPage extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 72),
       child: Column(
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(color: CnvColors.surface, shape: BoxShape.circle),
-            child: Icon(icon, size: 30, color: CnvColors.textMuted),
-          ),
-          const SizedBox(height: 16),
+          const FilmReel(),
+          const SizedBox(height: 20),
           Text(
             text,
             textAlign: TextAlign.center,
@@ -314,3 +309,54 @@ Future<bool> askConfirm(
       ),
     ) ==
     true;
+
+/// A notification arrived with the app open: a box at the top with the bell, the first line in bold and the
+/// rest under it. A tap closes it.
+class NotificationNotice extends StatelessWidget {
+  const NotificationNotice({super.key, required this.text, required this.onClose});
+
+  final String text;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = text.split('\n');
+    final rest = lines.skip(1).join('\n').trim();
+    return Semantics(
+      liveRegion: true,
+      button: true,
+      hint: 'Tocca per chiudere',
+      child: Material(
+        color: CnvColors.surface2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+          side: const BorderSide(color: CnvColors.yellow),
+        ),
+        elevation: 6,
+        child: InkWell(
+          onTap: onClose,
+          borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                const Icon(Icons.notifications_outlined, color: CnvColors.yellow),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(lines.first, style: CnvText.body.copyWith(fontWeight: FontWeight.w700, color: CnvColors.text)),
+                      if (rest.isNotEmpty) Text(rest, style: CnvText.secondary),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

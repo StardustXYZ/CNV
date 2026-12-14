@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../theme.dart';
   
 /// Friendly replacement for Flutter's red error screen, installed via
 /// [ErrorWidget.builder]. Release builds show no technical details; debug
@@ -55,8 +57,6 @@ class _FriendlyErrorViewState extends State<FriendlyErrorView> {
   
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-  
     // The view can land anywhere in the tree, including where no Material or
     // Directionality ancestor exists, so it provides its own. The transparent
     // Material also prevents the yellow "missing Material" text underlines.
@@ -85,7 +85,7 @@ class _FriendlyErrorViewState extends State<FriendlyErrorView> {
                     width: c.hasBoundedWidth ? c.maxWidth : null,
                     height: c.hasBoundedHeight ? c.maxHeight : null,
                     decoration: BoxDecoration(
-                      color: cs.primaryContainer,
+                      color: CnvColors.background,
                       borderRadius: BorderRadius.circular(full ? 0 : 28),
                     ),
                     child: full
@@ -119,9 +119,6 @@ class _FullView extends StatelessWidget {
   
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    final TextTheme tt = Theme.of(context).textTheme;
-  
     final Widget header = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -131,20 +128,15 @@ class _FullView extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         Text(
-          'Qualcosa è andato storto',
+          'QUALCOSA È ANDATO STORTO',
           textAlign: TextAlign.center,
-          style: tt.titleLarge?.copyWith(
-            color: cs.onPrimaryContainer,
-            fontWeight: FontWeight.w700,
-          ),
+          style: CnvText.filmTitle.copyWith(color: CnvColors.text),
         ),
         const SizedBox(height: 8),
         Text(
           'Riavvia l’app: di solito basta.',
           textAlign: TextAlign.center,
-          style: tt.bodyMedium?.copyWith(
-            color: cs.onPrimaryContainer.withValues(alpha: 0.75),
-          ),
+          style: CnvText.body.copyWith(color: CnvColors.textMuted),
         ),
       ],
     );
@@ -239,29 +231,21 @@ class _Badge extends StatelessWidget {
   
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-  
     return Container(
       width: size,
       height: size,
-      decoration: ShapeDecoration(
-        color: cs.primary,
-        // A soft flower built with the SDK's StarBorder, so this file needs
-        // no shape package.
-        shape: const StarBorder(
-          points: 12,
-          innerRadiusRatio: 0.8,
-          pointRounding: 0.7,
-          valleyRounding: 0.3,
-        ),
+      decoration: BoxDecoration(
+        color: CnvColors.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: CnvColors.border),
       ),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
         child: Icon(
           copied ? Icons.check_rounded : Icons.priority_high_rounded,
           key: ValueKey<bool>(copied),
-          color: cs.onPrimary,
-          size: size * 0.4,
+          color: copied ? CnvColors.green : CnvColors.red,
+          size: size * 0.45,
         ),
       ),
     );
@@ -278,8 +262,6 @@ class _DebugText extends StatelessWidget {
   
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-
     return Text(
       text,
       maxLines: maxLines,
@@ -289,7 +271,7 @@ class _DebugText extends StatelessWidget {
         fontFamily: 'monospace',
         fontFamilyFallback: const ['Menlo', 'Courier'],
         fontSize: 12,
-        color: cs.onPrimaryContainer.withValues(alpha: 0.6),
+        color: CnvColors.textMuted,
       ),
     );
   }

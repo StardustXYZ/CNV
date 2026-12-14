@@ -44,7 +44,6 @@ class WatchlistPage extends StatelessWidget {
           const SizedBox(height: 6),
           if (ready.isEmpty && missing.isEmpty)
             const EmptyPage(
-              icon: Icons.bookmark_outline,
               text: 'Nessun film da esportare per ora.',
               detail: 'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.',
             )
