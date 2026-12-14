@@ -128,6 +128,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _field,
+            key: const ValueKey('password'),
             obscureText: true,
             autofocus: true,
             decoration: const InputDecoration(labelText: 'Password'),
@@ -390,22 +391,61 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
     if (ok && mounted) say(context, 'Ti ho mandato un’email per scegliere una nuova password.');
   }
 
+  Future<void> _google() async {
+    if (await _attempt(context, widget.account.signInWithGoogle) && mounted && widget.account.user != null) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.account,
       builder: (context, _) {
         final busy = widget.account.busy;
+        const gap = SizedBox(height: 16);
         return Title(
           title: 'Accedi · CNV',
           color: CnvColors.background,
           child: Scaffold(
-            appBar: AppBar(title: Text(_register ? 'Crea un account' : 'Accedi con email')),
+            appBar: AppBar(),
             body: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.all(16).copyWith(bottom: BottomPadding.of(context, minimum: 16)),
+              padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 0)
+                  .copyWith(bottom: BottomPadding.of(context, minimum: 24)),
               children: [
+                Text(_register ? 'CREA UN ACCOUNT' : 'ACCEDI',
+                    semanticsLabel: _register ? 'Crea un account' : 'Accedi', style: CnvText.pageTitle),
+                const SizedBox(height: 6),
+                Text(
+                  'Con l’account i voti si salvano anche online e li ritrovi su un altro '
+                  '${kIsWeb ? 'dispositivo' : 'telefono'}.',
+                  style: CnvText.body.copyWith(color: CnvColors.textMuted),
+                ),
+                gap,
+                FilledButton.tonalIcon(
+                  onPressed: busy ? null : _google,
+                  icon: const Icon(Icons.person_outline, size: 19),
+                  label: const Text('Accedi con Google'),
+                ),
+                gap,
+                const Row(
+                  children: [
+                    Expanded(child: Divider(height: 1)),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('oppure con email', style: CnvText.secondary),
+                    ),
+                    Expanded(child: Divider(height: 1)),
+                  ],
+                ),
+                gap,
                 SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    minimumSize: const Size(0, CnvSizes.touchTarget),
+                    textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
                   segments: const [
                     ButtonSegment(value: false, label: Text('Ho già un account')),
                     ButtonSegment(value: true, label: Text('Sono nuovo')),
@@ -416,56 +456,121 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                     _problem = null;
                   }),
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  autocorrect: false,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+                gap,
+                _LabeledField(
+                  label: 'Email',
+                  child: TextField(
+                    key: const ValueKey('email'),
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    autocorrect: false,
+                    textInputAction: TextInputAction.next,
+                    style: CnvText.body,
+                    decoration: _fieldDecoration(hint: 'nome@esempio.it'),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _password,
-                  obscureText: _hidden,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: [_register ? AutofillHints.newPassword : AutofillHints.password],
-                  onSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    helperText: _register ? 'Almeno 6 caratteri' : null,
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      tooltip: _hidden ? 'Mostra la password' : 'Nascondi la password',
-                      icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
-                      onPressed: () => setState(() => _hidden = !_hidden),
+                gap,
+                _LabeledField(
+                  label: 'Password',
+                  child: TextField(
+                    key: const ValueKey('password'),
+                    controller: _password,
+                    obscureText: _hidden,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: [_register ? AutofillHints.newPassword : AutofillHints.password],
+                    onSubmitted: (_) => _submit(),
+                    style: CnvText.body,
+                    decoration: _fieldDecoration(
+                      suffix: IconButton(
+                        tooltip: _hidden ? 'Mostra la password' : 'Nascondi la password',
+                        icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                        onPressed: () => setState(() => _hidden = !_hidden),
+                      ),
                     ),
                   ),
                 ),
-                if (_problem != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(_problem!, style: const TextStyle(color: CnvColors.red)),
+                if (_register) ...[
+                  const SizedBox(height: 6),
+                  const Text('Almeno 6 caratteri', style: CnvText.secondary),
+                ],
+                if (_problem != null) ...[
+                  gap,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.error_outline, size: 18, color: CnvColors.red),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(_problem!, style: CnvText.body.copyWith(color: CnvColors.red))),
+                    ],
                   ),
-                const SizedBox(height: 16),
+                ],
+                gap,
                 FilledButton(
                   onPressed: busy ? null : _submit,
                   child: Text(busy ? 'Un momento…' : (_register ? 'Crea l’account' : 'Accedi')),
                 ),
-                if (_register)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text('Ti arriva un’email di conferma: l’account vale solo dopo aver aperto il suo link.',
-                        style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
-                  )
-                else
-                  TextButton(onPressed: busy ? null : _reset, child: const Text('Password dimenticata?')),
+                if (_register) ...[
+                  gap,
+                  const Text(
+                    'Ti arriva un’email di conferma: l’account vale solo dopo aver aperto il suo link.',
+                    style: CnvText.secondary,
+                  ),
+                ] else ...[
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: busy ? null : _reset,
+                    style: TextButton.styleFrom(
+                      foregroundColor: CnvColors.accent,
+                      textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    child: const Text('Password dimenticata?'),
+                  ),
+                ],
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+InputDecoration _fieldDecoration({String? hint, Widget? suffix}) {
+  OutlineInputBorder border(Color c) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(CnvSizes.buttonRadius), borderSide: BorderSide(color: c));
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: CnvText.body.copyWith(color: CnvColors.textMuted),
+    filled: true,
+    fillColor: CnvColors.surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+    suffixIcon: suffix,
+    enabledBorder: border(CnvColors.border),
+    focusedBorder: border(CnvColors.accent),
+    border: border(CnvColors.border),
+  );
+}
+
+/// A field with its name written above it, as in the Accedi page.
+class _LabeledField extends StatelessWidget {
+  const _LabeledField({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Semantics(label: label, child: child),
+      ],
     );
   }
 }

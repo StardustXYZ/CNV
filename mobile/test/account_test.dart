@@ -243,18 +243,18 @@ void main() {
       expect(find.byType(EmailLoginPage), findsOneWidget);
       await tester.tap(find.text('Sono nuovo'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Email'), 'nuovo@example');
-      await tester.enterText(find.widgetWithText(TextField, 'Password'), '123');
+      await tester.enterText(find.byKey(const ValueKey('email')), 'nuovo@example');
+      await tester.enterText(find.byKey(const ValueKey('password')), '123');
       await tester.tap(find.text('Crea l’account'));
       await tester.pumpAndSettle();
       expect(find.text('Scrivi un indirizzo email valido.'), findsOneWidget);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Email'), 'nuovo@example.com');
+      await tester.enterText(find.byKey(const ValueKey('email')), 'nuovo@example.com');
       await tester.tap(find.text('Crea l’account'));
       await tester.pumpAndSettle();
       expect(find.text('La password deve avere almeno 6 caratteri.'), findsOneWidget);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Password'), 'password');
+      await tester.enterText(find.byKey(const ValueKey('password')), 'password');
       await tester.tap(find.text('Crea l’account'));
       await tester.pumpAndSettle();
       expect(find.byType(EmailLoginPage), findsNothing); // back to Profilo
@@ -316,8 +316,8 @@ void main() {
       final backend = await openProfilo(tester);
       await tester.tap(find.text('Accedi con email e password'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Email'), 'amico@example.com');
-      await tester.enterText(find.widgetWithText(TextField, 'Password'), 'segreta1');
+      await tester.enterText(find.byKey(const ValueKey('email')), 'amico@example.com');
+      await tester.enterText(find.byKey(const ValueKey('password')), 'segreta1');
       await tester.tap(find.text('Accedi'));
       await tester.pumpAndSettle();
       backend.needsRecentLogin = true;
@@ -340,7 +340,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Password'), 'segreta1');
+      await tester.enterText(find.byKey(const ValueKey('password')), 'segreta1');
       await tester.tap(find.text('Conferma'));
       await tester.pumpAndSettle();
       expect(backend.reauths, ['password']);
@@ -355,18 +355,18 @@ void main() {
       await tester.tap(find.text('Password dimenticata?'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Scrivi prima la tua email'), findsOneWidget);
-      await tester.enterText(find.widgetWithText(TextField, 'Email'), 'amico@example.com');
+      await tester.enterText(find.byKey(const ValueKey('email')), 'amico@example.com');
       await tester.tap(find.text('Password dimenticata?'));
       await tester.pumpAndSettle();
       expect(backend.sent, ['password:amico@example.com']);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Password'), 'sbagliata');
+      await tester.enterText(find.byKey(const ValueKey('password')), 'sbagliata');
       await tester.tap(find.text('Accedi'));
       await tester.pumpAndSettle();
       expect(find.text('Email o password sbagliate.'), findsOneWidget);
       expect(find.byType(EmailLoginPage), findsOneWidget);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Password'), 'segreta1');
+      await tester.enterText(find.byKey(const ValueKey('password')), 'segreta1');
       await tester.tap(find.text('Accedi'));
       await tester.pumpAndSettle();
       expect(find.text('amico@example.com'), findsOneWidget);
