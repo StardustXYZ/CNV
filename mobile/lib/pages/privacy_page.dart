@@ -62,16 +62,17 @@ class PrivacyPage extends StatelessWidget {
       title: 'Privacy · CNV',
       color: CnvColors.background,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Privacy')),
+        appBar: AppBar(),
         body: ListView(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, BottomPadding.of(context, minimum: 28)),
+          padding: EdgeInsets.fromLTRB(
+              CnvSizes.pageMargin, 8, CnvSizes.pageMargin, BottomPadding.of(context, minimum: 28)),
           children: [
-            const Text('Quali dati usa CNV', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+            Text('PRIVACY', semanticsLabel: 'Privacy', style: CnvText.pageTitle),
+            const SizedBox(height: 6),
+            Text('Quali dati usa CNV', style: CnvText.body.copyWith(color: CnvColors.textMuted)),
             for (final (title, text) in _sections) ...[
-              const SizedBox(height: 16),
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text(text, style: const TextStyle(fontSize: 14, height: 1.45, color: CnvColors.text)),
+              SectionTitle(title, margin: const EdgeInsets.only(top: 22, bottom: 8)),
+              Text(text, style: CnvText.body),
             ],
           ],
         ),

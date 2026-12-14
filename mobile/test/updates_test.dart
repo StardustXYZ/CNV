@@ -118,9 +118,9 @@ void main() {
     await tester.tap(find.text('Privacy: quali dati usa CNV'));
     await tester.pumpAndSettle();
     expect(find.byType(PrivacyPage), findsOneWidget);
-    expect(find.text('Chi vede i tuoi dati'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Cancellare i dati'), 300,
+    expect(find.text('CHI VEDE I TUOI DATI'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('CANCELLARE I DATI'), 300,
         scrollable: find.descendant(of: find.byType(PrivacyPage), matching: find.byType(Scrollable)));
-    expect(find.text('Cancellare i dati'), findsOneWidget);
+    expect(find.text('CANCELLARE I DATI'), findsOneWidget);
   });
 }
