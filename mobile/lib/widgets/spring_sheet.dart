@@ -236,11 +236,26 @@ class SheetContainer extends StatelessWidget {
       type: MaterialType.transparency,
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(20),
+          top: Radius.circular(22),
         ),
         child: ColoredBox(
           color: CnvColors.surface,
-          child: child,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The handle: the sheet can be pulled down
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 10),
+                  decoration: BoxDecoration(color: CnvColors.border, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              Flexible(child: child),
+            ],
+          ),
         ),
       ),
     );

@@ -124,19 +124,14 @@ class ProfiloPage extends StatelessWidget {
       say(context, 'Il file non è una copia dei voti.');
       return;
     }
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Ripristinare la copia?'),
-        content: Text('La copia ha $count ${count == 1 ? 'voto' : 'voti'} e sostituisce i '
-            '${personal.votesById.length} che hai ora $onThisDevice.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Annulla')),
-          FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: const Text('Ripristina')),
-        ],
-      ),
+    final ok = await askConfirm(
+      context,
+      title: 'Ripristinare la copia?',
+      text: 'La copia ha $count ${count == 1 ? 'voto' : 'voti'} e prende il posto dei '
+          '${personal.votesById.length} che hai ora $onThisDevice.',
+      confirm: 'Ripristina',
     );
-    if (ok != true) return;
+    if (!ok) return;
     try {
       final restored = await personal.importJson(text);
       final merged = store.data?.merged;

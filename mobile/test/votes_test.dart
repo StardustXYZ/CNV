@@ -65,7 +65,7 @@ void main() {
     await tester.tap(button('Hope', 'S'));
     await tester.pumpAndSettle();
     final sheet = find.byType(SheetContainer);
-    expect(find.descendant(of: sheet, matching: find.text('Dove hai visto Hope?')), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.text("DOVE L'HAI VISTO?")), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text('Cinema Garden')), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text('Andromeda River')), findsNothing); // Hope is only at the Garden
     await tester.tap(find.descendant(of: sheet, matching: find.text('Cinema Garden')));
@@ -82,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(button('Clayface', 'S'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Salta'));
+    await tester.tap(find.text('Salta, senza cinema'));
     await tester.pumpAndSettle();
     expect(personal.vote(1), 'S');
     expect(personal.seen[1]!.cinema, isNull);

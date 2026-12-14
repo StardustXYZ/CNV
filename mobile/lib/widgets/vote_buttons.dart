@@ -50,7 +50,7 @@ class VoteButtons extends StatelessWidget {
                       HapticFeedback.lightImpact();
                       final nowSeen = v == 'S' && current != 'S';
                       await personal.toggleVote(film.id, v, today: today);
-                      if (nowSeen && context.mounted) await askWhereSeen(context, film, data, personal);
+                      if (nowSeen && context.mounted) await askWhereSeen(context, film, data, personal, today: today);
                     },
                   ),
                 ),
@@ -138,29 +138,73 @@ class _VoteButton extends StatelessWidget {
   }
 }
 
-/// "Dove l'hai visto?": the cinemas that show the film (all of them if none), or "Salta".
-Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, PersonalStore personal) async {
+/// "Dove l'hai visto?": the cinemas that show the film (all of them if none), with today's
+/// times; a touch saves it with today's date, "Salta" keeps the ✓ without a cinema.
+Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, PersonalStore personal, {String? today}) async {
   final showing = {for (final s in data.shows) if (s.filmId == film.id) s.cinema};
   final cinemas = [for (final c in data.cinemas) if (showing.isEmpty || showing.contains(c.slug)) c];
+  String detail(Cinema c) {
+    final times = [for (final s in data.shows) if (s.filmId == film.id && s.cinema == c.slug && s.day == today) s.time]..sort();
+    return [if (c.city case final city?) city, if (times.isNotEmpty) 'oggi ${times.join(', ')}'].join(' · ');
+  }
+
   final choice = await showSpringBottomSheet<String>(
     context: context,
     builder: (sheet) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text("Dove hai visto ${film.title}?", style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          ),
-          for (final c in cinemas)
-            ListTile(leading: const Icon(Icons.theaters), title: Text(c.name), onTap: () => Navigator.of(sheet).pop(c.slug)),
-          ListTile(
-            leading: const Icon(Icons.close, color: CnvColors.textMuted),
-            title: const Text('Salta', style: TextStyle(color: CnvColors.textMuted)),
-            onTap: () => Navigator.of(sheet).pop(''),
-          ),
-        ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 12, CnvSizes.pageMargin, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('SEGNATO COME VISTO',
+                style: CnvText.small.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.6, color: CnvColors.green)),
+            const SizedBox(height: 6),
+            Text("DOVE L'HAI VISTO?", semanticsLabel: "Dove hai visto ${film.title}?", style: CnvText.filmTitle),
+            const SizedBox(height: 12),
+            const Text('Tocca il cinema: lo salvo con la data di oggi. Puoi correggere tutto in Visti.', style: CnvText.body),
+            for (final c in cinemas) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: CnvColors.surface2,
+                borderRadius: BorderRadius.circular(CnvSizes.buttonRadius),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(CnvSizes.buttonRadius),
+                  onTap: () => Navigator.of(sheet).pop(c.slug),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.theaters_outlined, size: 20),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(c.nameOnly, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+                              if (detail(c) case final d when d.isNotEmpty) Text(d, style: CnvText.secondary),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, size: 18, color: CnvColors.textMuted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: CnvColors.accent,
+                minimumSize: const Size(0, 48),
+                textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              onPressed: () => Navigator.of(sheet).pop(''),
+              child: const Text('Salta, senza cinema'),
+            ),
+          ],
+        ),
       ),
     ),
   );

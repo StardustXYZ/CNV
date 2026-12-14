@@ -40,39 +40,26 @@ Future<bool> _attempt(BuildContext context, Future<void> Function() action) asyn
 }
 
 Future<void> _signOut(BuildContext context, AccountStore account) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: const Text('Uscire dall’account?'),
-      content: const Text('I voti restano $onThisDevice e nell’account; le modifiche fatte da ora '
-          'in poi restano solo $onDevice, finché non rientri.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Annulla')),
-        FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: const Text('Esci')),
-      ],
-    ),
+  final ok = await askConfirm(
+    context,
+    title: 'Uscire dall’account?',
+    text: 'I voti restano $onThisDevice e nell’account. Le modifiche fatte da ora in poi restano solo '
+        '$onDevice, finché non rientri.',
+    confirm: 'Esci',
   );
-  if (ok == true && context.mounted) await _attempt(context, account.signOut);
+  if (ok && context.mounted) await _attempt(context, account.signOut);
 }
 
 Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: const Text('Eliminare l’account?'),
-      content: const Text('Cancello da Firebase i tuoi voti, i film visti, i telefoni registrati per le '
-          'notifiche e l’account stesso. Non si può annullare. I voti $onThisDevice restano.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Annulla')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: CnvColors.red),
-          onPressed: () => Navigator.of(dialog).pop(true),
-          child: const Text('Elimina'),
-        ),
-      ],
-    ),
+  final ok = await askConfirm(
+    context,
+    title: 'Eliminare l’account?',
+    text: 'Cancello da Firebase i tuoi voti, i film visti, i telefoni registrati per le notifiche e '
+        'l’account stesso. Non si può annullare. I voti $onThisDevice restano.',
+    confirm: 'Elimina',
+    danger: true,
   );
-  if (ok != true || !context.mounted) return;
+  if (!ok || !context.mounted) return;
   var deleted = false;
   Future<void> delete() async {
     try {
@@ -109,6 +96,7 @@ class _PasswordDialog extends StatefulWidget {
 
 class _PasswordDialogState extends State<_PasswordDialog> {
   final _field = TextEditingController();
+  bool _hidden = true;
 
   @override
   void dispose() {
@@ -118,27 +106,30 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Conferma chi sei'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Per sicurezza scrivi di nuovo la password di ${widget.email}.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _field,
+    return CnvDialog(
+      title: 'Conferma chi sei',
+      confirm: 'Conferma',
+      onConfirm: () => Navigator.of(context).pop(_field.text),
+      children: [
+        Text('Per sicurezza scrivi di nuovo la password di ${widget.email}.', style: CnvText.body),
+        _LabeledField(
+          label: 'Password',
+          child: TextField(
             key: const ValueKey('password'),
-            obscureText: true,
+            controller: _field,
+            obscureText: _hidden,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Password'),
+            style: CnvText.body,
             onSubmitted: (v) => Navigator.of(context).pop(v),
+            decoration: _fieldDecoration(
+              suffix: IconButton(
+                tooltip: _hidden ? 'Mostra la password' : 'Nascondi la password',
+                icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                onPressed: () => setState(() => _hidden = !_hidden),
+              ),
+            ),
           ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annulla')),
-        FilledButton(onPressed: () => Navigator.of(context).pop(_field.text), child: const Text('Conferma')),
+        ),
       ],
     );
   }

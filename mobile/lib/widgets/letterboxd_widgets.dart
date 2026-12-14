@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../theme.dart';
+import 'page_parts.dart';
 import 'save_file_io.dart' if (dart.library.js_interop) 'save_file_web.dart';
 
 /// Gives the file: on the phone the share menu (Drive, email, Files…), where it can be
@@ -18,20 +19,14 @@ Future<void> _shareTextFile(BuildContext context, String name, String content, S
 
 void say(BuildContext context, String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-/// "Hai importato il file su Letterboxd?"
-Future<bool> confirmImported(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Hai importato il file su Letterboxd?'),
-        content: const Text('I film segnati come importati non finiscono nel prossimo file.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('No')),
-          FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: const Text('Sì, importati')),
-        ],
-      ),
-    ) ==
-    true;
+/// "Hai importato il file?" on Letterboxd.
+Future<bool> confirmImported(BuildContext context) => askConfirm(
+      context,
+      title: 'Hai importato il file?',
+      text: 'I film segnati come importati non finiscono nel prossimo file per Letterboxd.',
+      cancel: 'Non ancora',
+      confirm: 'Sì, importati',
+    );
 
 /// How many films to bring to Letterboxd, and the three steps to do it.
 class ExportSteps extends StatelessWidget {

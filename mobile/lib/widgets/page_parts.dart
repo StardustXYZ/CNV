@@ -213,3 +213,104 @@ class ProfileRow extends StatelessWidget {
     );
   }
 }
+
+/// A confirmation window as in the Locandina boards: big title, text, maybe a field, and the two
+/// buttons side by side ("Annulla" in red text on the left, the action on the right).
+class CnvDialog extends StatelessWidget {
+  const CnvDialog({
+    super.key,
+    required this.title,
+    required this.children,
+    required this.confirm,
+    required this.onConfirm,
+    this.cancel = 'Annulla',
+    this.onCancel,
+    this.danger = false,
+  });
+
+  final String title;
+  final List<Widget> children;
+  final String confirm;
+  final VoidCallback onConfirm;
+  final String cancel;
+  final VoidCallback? onCancel; // null: close the window
+  final bool danger; // the action cannot be undone: bordered in red, with the warning sign
+
+  @override
+  Widget build(BuildContext context) {
+    final action = danger
+        ? OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: CnvColors.text,
+              side: const BorderSide(color: CnvColors.red, width: 1.5),
+            ),
+            onPressed: onConfirm,
+            icon: const Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.red),
+            label: Text(confirm),
+          )
+        : FilledButton(onPressed: onConfirm, child: Text(confirm));
+    return Dialog(
+      backgroundColor: CnvColors.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: CnvSizes.pageMargin, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CnvSizes.dialogRadius),
+        side: const BorderSide(color: CnvColors.border),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(title.toUpperCase(), semanticsLabel: title, style: CnvText.filmTitle),
+            ),
+            for (final c in children) ...[const SizedBox(height: 12), c],
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: CnvColors.accent,
+                      minimumSize: const Size(0, CnvSizes.buttonHeight),
+                      textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: onCancel ?? () => Navigator.of(context).pop(),
+                    child: Text(cancel),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: action),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks to confirm an action with a [CnvDialog]: true only for the action button.
+Future<bool> askConfirm(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String confirm,
+  String cancel = 'Annulla',
+  bool danger = false,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialog) => CnvDialog(
+        title: title,
+        confirm: confirm,
+        cancel: cancel,
+        danger: danger,
+        onCancel: () => Navigator.of(dialog).pop(false),
+        onConfirm: () => Navigator.of(dialog).pop(true),
+        children: [Text(text, style: CnvText.body)],
+      ),
+    ) ==
+    true;
