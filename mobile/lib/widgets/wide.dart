@@ -54,6 +54,31 @@ class WideColumns extends StatelessWidget {
   }
 }
 
+/// A page in one column on a wide screen (an empty page, for example): in the middle, with the margins
+/// of the two-column pages.
+class WidePage extends StatelessWidget {
+  const WidePage({super.key, required this.children, this.controller});
+
+  final List<Widget> children;
+  final ScrollController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      controller: controller,
+      padding: const EdgeInsets.fromLTRB(40, 28, 40, 48),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: wideMaxWidth - 80),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Cards side by side, two for each row when there is room for them (at least [minWidth] each).
 class CardGrid extends StatelessWidget {
   const CardGrid({super.key, required this.children, this.minWidth = 320});

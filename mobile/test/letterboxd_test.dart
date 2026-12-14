@@ -124,6 +124,20 @@ void main() {
       return personal;
     }
 
+    testWidgets('Watchlist on a PC: the steps on the left, the films on the right', (tester) async {
+      tester.view.physicalSize = const Size(1400, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(gone(), offline: false)), personal: votes()));
+      await tester.tap(find.text('Watchlist'));
+      await tester.pumpAndSettle();
+
+      final steps = tester.getCenter(find.text('Scarica CSV per Letterboxd'));
+      final films = tester.getCenter(find.text('DA ESPORTARE'));
+      expect(steps.dx, lessThan(films.dx));
+      expect(find.text('Già esportati (1)'), findsOneWidget);
+    });
+
     testWidgets('Watchlist: the file, the films without TMDB, and the ones already exported', (tester) async {
       final personal = await open(tester, 'Watchlist');
       final page = find.byType(WatchlistPage);

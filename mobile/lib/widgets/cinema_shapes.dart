@@ -21,12 +21,25 @@ class TicketBorder extends ShapeBorder {
 
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final card = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    // Drawn edge by edge, notches as arcs going inside (combining paths is not reliable in the browser)
+    final r = Radius.circular(radius);
+    final n = Radius.circular(notch);
     final y = rect.center.dy;
-    final holes = Path()
-      ..addOval(Rect.fromCircle(center: Offset(rect.left, y), radius: notch))
-      ..addOval(Rect.fromCircle(center: Offset(rect.right, y), radius: notch));
-    return Path.combine(PathOperation.difference, card, holes);
+    return Path()
+      ..moveTo(rect.left + radius, rect.top)
+      ..lineTo(rect.right - radius, rect.top)
+      ..arcToPoint(Offset(rect.right, rect.top + radius), radius: r)
+      ..lineTo(rect.right, y - notch)
+      ..arcToPoint(Offset(rect.right, y + notch), radius: n, clockwise: false)
+      ..lineTo(rect.right, rect.bottom - radius)
+      ..arcToPoint(Offset(rect.right - radius, rect.bottom), radius: r)
+      ..lineTo(rect.left + radius, rect.bottom)
+      ..arcToPoint(Offset(rect.left, rect.bottom - radius), radius: r)
+      ..lineTo(rect.left, y + notch)
+      ..arcToPoint(Offset(rect.left, y - notch), radius: n, clockwise: false)
+      ..lineTo(rect.left, rect.top + radius)
+      ..arcToPoint(Offset(rect.left + radius, rect.top), radius: r)
+      ..close();
   }
 
   @override
@@ -199,13 +212,15 @@ class _ReelPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2;
-    var reel = Path()..addOval(Rect.fromCircle(center: c, radius: r));
-    final holes = Path()..addOval(Rect.fromCircle(center: c, radius: r * 0.12)); // the hole of the hub
+    // Even-odd: the circles inside the case are holes (also in the browser, where combining paths is not reliable)
+    final reel = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addOval(Rect.fromCircle(center: c, radius: r))
+      ..addOval(Rect.fromCircle(center: c, radius: r * 0.12)); // the hole of the hub
     for (var i = 0; i < 5; i++) {
       final a = -math.pi / 2 + i * 2 * math.pi / 5;
-      holes.addOval(Rect.fromCircle(center: c + Offset(math.cos(a), math.sin(a)) * r * 0.55, radius: r * 0.22));
+      reel.addOval(Rect.fromCircle(center: c + Offset(math.cos(a), math.sin(a)) * r * 0.55, radius: r * 0.22));
     }
-    reel = Path.combine(PathOperation.difference, reel, holes);
     canvas.drawPath(reel, Paint()..color = color.withValues(alpha: 0.35));
     // The rim and the hub ring, a little brighter
     final line = Paint()

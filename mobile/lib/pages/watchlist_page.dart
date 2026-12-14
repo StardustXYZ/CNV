@@ -11,6 +11,7 @@ import '../widgets/film_widgets.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
+import '../widgets/wide.dart';
 import 'film_page.dart';
 
 /// "Watchlist": films marked V or ? that left the cinemas, to add to the watchlist on Letterboxd.
@@ -31,89 +32,122 @@ class WatchlistPage extends StatelessWidget {
     final done = [for (final f in watch) if (personal.exported.containsKey(f.id)) f]
       ..sort((a, b) => personal.exported[b.id]!.compareTo(personal.exported[a.id]!));
 
+    final title = Semantics(
+      header: true,
+      child: Text('WATCHLIST', semanticsLabel: 'Watchlist', style: CnvText.pageTitle),
+    );
+    final empty = ready.isEmpty && missing.isEmpty;
+    final intro = Text(
+      'Film usciti dalle sale che volevi vedere, da aggiungere alla watchlist di Letterboxd.',
+      style: CnvText.body.copyWith(color: CnvColors.textMuted),
+    );
+    final steps = ExportSteps(
+      count: ready.length,
+      note: 'usciti dalle sale, non ancora visti',
+      downloadLabel: 'Scarica CSV per Letterboxd',
+      importNote: 'Nella tua watchlist, con l’importazione da CSV.',
+      onDownload: () => shareTextFile(context, 'letterboxd_watchlist_$today.csv', watchlistCsv(ready), 'text/csv'),
+      onImported: () async {
+        if (await confirmImported(context)) await personal.markExported([for (final f in ready) f.id], today);
+      },
+    );
+    final list = Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: CnvColors.surface,
+        borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+      ),
+      child: Column(
+        children: [
+          for (final (i, f) in ready.indexed) ...[
+            if (i > 0) const Divider(height: 29, thickness: 1, color: CnvColors.border),
+            _WatchRow(film: f, vote: personal.vote(f.id)!, today: today, onTap: () => _open(context, f.id)),
+          ],
+        ],
+      ),
+    );
+    final exported = Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: Material(
+        color: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+          side: const BorderSide(color: CnvColors.border),
+        ),
+        child: ExpansionTile(
+          leading: const Icon(Icons.folder_outlined, size: 20, color: CnvColors.textMuted),
+          title: Text('Già esportati (${done.length})', style: CnvText.body),
+          children: [
+            for (final f in done)
+              ListTile(
+                title: Text(f.year != null ? '${f.title} (${f.year})' : f.title, style: CnvText.body),
+                subtitle: Text('esportato ${formatDay(personal.exported[f.id]!, today)}', style: CnvText.secondary),
+                trailing: TextButton(
+                  onPressed: () => personal.exportAgain(f.id),
+                  child: const Text('Esporta di nuovo'),
+                ),
+                onTap: () => _open(context, f.id),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    const nothing = EmptyPage(
+      text: 'Nessun film da esportare per ora.',
+      detail: 'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.',
+    );
+    if (isWide(context) && empty) {
+      return RefreshIndicator(
+        onRefresh: store.refresh,
+        child: WidePage(controller: scroll, children: [title, const SizedBox(height: 6), nothing]),
+      );
+    }
+    // On a PC: what to do on the left, the films on the right
+    if (isWide(context)) {
+      return RefreshIndicator(
+        onRefresh: store.refresh,
+        child: WideColumns(
+          controller: scroll,
+          sideWidth: null,
+          side: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 6), intro]),
+            if (ready.isNotEmpty) steps,
+          ],
+          main: [
+            if (ready.isNotEmpty) ...[const SectionTitle('Da esportare', margin: EdgeInsets.zero), list],
+            if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
+            if (done.isNotEmpty) exported,
+          ],
+        ),
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: store.refresh,
       child: ListView(
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 24),
         children: [
-          Semantics(
-            header: true,
-            child: Text('WATCHLIST', semanticsLabel: 'Watchlist', style: CnvText.pageTitle),
-          ),
+          title,
           const SizedBox(height: 6),
-          if (ready.isEmpty && missing.isEmpty)
-            const EmptyPage(
-              text: 'Nessun film da esportare per ora.',
-              detail: 'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.',
-            )
+          if (empty)
+            nothing
           else ...[
-            Text(
-              'Film usciti dalle sale che volevi vedere, da aggiungere alla watchlist di Letterboxd.',
-              style: CnvText.body.copyWith(color: CnvColors.textMuted),
-            ),
+            intro,
             const SizedBox(height: 16),
           ],
           if (ready.isNotEmpty) ...[
-            ExportSteps(
-              count: ready.length,
-              note: 'usciti dalle sale, non ancora visti',
-              downloadLabel: 'Scarica CSV per Letterboxd',
-              importNote: 'Nella tua watchlist, con l’importazione da CSV.',
-              onDownload: () => shareTextFile(context, 'letterboxd_watchlist_$today.csv', watchlistCsv(ready), 'text/csv'),
-              onImported: () async {
-                if (await confirmImported(context)) await personal.markExported([for (final f in ready) f.id], today);
-              },
-            ),
+            steps,
             const SizedBox(height: 22),
             const SectionTitle('Da esportare', margin: EdgeInsets.zero),
             const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: CnvColors.surface,
-                borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-              ),
-              child: Column(
-                children: [
-                  for (final (i, f) in ready.indexed) ...[
-                    if (i > 0) const Divider(height: 29, thickness: 1, color: CnvColors.border),
-                    _WatchRow(film: f, vote: personal.vote(f.id)!, today: today, onTap: () => _open(context, f.id)),
-                  ],
-                ],
-              ),
-            ),
+            list,
             const SizedBox(height: 16),
           ],
           if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
-          if (done.isNotEmpty)
-            Theme(
-              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-              child: Material(
-                color: Colors.transparent,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-                  side: const BorderSide(color: CnvColors.border),
-                ),
-                child: ExpansionTile(
-                  leading: const Icon(Icons.folder_outlined, size: 20, color: CnvColors.textMuted),
-                  title: Text('Già esportati (${done.length})', style: CnvText.body),
-                  children: [
-                    for (final f in done)
-                      ListTile(
-                        title: Text(f.year != null ? '${f.title} (${f.year})' : f.title, style: CnvText.body),
-                        subtitle: Text('esportato ${formatDay(personal.exported[f.id]!, today)}', style: CnvText.secondary),
-                        trailing: TextButton(
-                          onPressed: () => personal.exportAgain(f.id),
-                          child: const Text('Esporta di nuovo'),
-                        ),
-                        onTap: () => _open(context, f.id),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+          if (done.isNotEmpty) exported,
         ],
       ),
     );
