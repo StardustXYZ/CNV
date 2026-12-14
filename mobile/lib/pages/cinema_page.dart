@@ -8,7 +8,10 @@ import '../data/programme.dart';
 import '../data/repository.dart';
 import '../theme.dart';
 import '../widgets/bottom_padding.dart';
+import '../widgets/cinema_shapes.dart';
+import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 import '../widgets/vote_buttons.dart';
 import 'film_page.dart';
@@ -32,15 +35,6 @@ class CinemaPage extends StatefulWidget {
 class _CinemaPageState extends State<CinemaPage> {
   String? _chosen; // day picked in the calendar; null = the first one with shows
   Timer? _minute;
-  final _dayKeys = <String, GlobalKey>{}; // one per day chip, to scroll the chosen one into view
-
-  /// A day chip was tapped: choose the day and bring its chip fully into view.
-  void _showDay(String day) {
-    setState(() => _chosen = day);
-    final chip = _dayKeys[day]?.currentContext;
-    if (chip == null) return;
-    Scrollable.ensureVisible(chip, alignment: 0.5, duration: const Duration(milliseconds: 200), curve: Curves.easeInOut);
-  }
 
   @override
   void initState() {
@@ -72,140 +66,100 @@ class _CinemaPageState extends State<CinemaPage> {
         films.sort((a, b) => firstStart(a.value).compareTo(firstStart(b.value)));
         final coming = comingFilms(programme, ''); // only this cinema's shows and announcements
 
+        final salas = {
+          for (final films in byDay.values)
+            for (final bySala in films.values)
+              for (final sala in bySala.keys)
+                if (sala.isNotEmpty) sala,
+        }.toList()
+          ..sort();
+        final about = [if (cinema?.city case final c?) c, if (salas.isNotEmpty) salas.join(', ')].join(' · ');
+        const margin = EdgeInsets.symmetric(horizontal: CnvSizes.pageMargin);
+        const gap = SizedBox(height: 16);
+
         return Title(
           title: '${cinema?.name ?? widget.slug} · CNV',
           color: CnvColors.background,
           child: Scaffold(
-            appBar: AppBar(
-              title: Text(cinema?.name ?? widget.slug, overflow: TextOverflow.ellipsis),
-              actions: [
-                if (cinema != null && cinema.url.isNotEmpty)
-                  IconButton(
-                    tooltip: 'Sito del cinema',
-                    icon: const Icon(Icons.open_in_new),
-                    onPressed: () => openLink(context, cinema.url),
-                  ),
-              ],
-            ),
+            appBar: AppBar(title: const Text('Cinema')),
             body: RefreshIndicator(
               onRefresh: widget.store.refresh,
               child: ListView(
-                padding: EdgeInsets.fromLTRB(12, 12, 12, BottomPadding.of(context, minimum: 24)),
+                padding: EdgeInsets.fromLTRB(0, 8, 0, BottomPadding.of(context, minimum: 24)),
                 children: [
-                  NotUpdatedNotice(data: data, cinema: widget.slug),
-                  if (days.isEmpty) ...[
+                  Padding(
+                    padding: margin,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        MarqueeSign(text: cinema?.nameOnly ?? widget.slug),
+                        if (about.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(about, style: CnvText.body.copyWith(color: CnvColors.textMuted)),
+                        ],
+                        if (cinema != null && cinema.url.isNotEmpty) ...[
+                          gap,
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(64, 46),
+                              foregroundColor: CnvColors.text,
+                              side: const BorderSide(color: CnvColors.border),
+                            ),
+                            onPressed: () => openLink(context, cinema.url),
+                            icon: const Icon(Icons.open_in_new, size: 18),
+                            label: const Text('Sito del cinema'),
+                          ),
+                        ],
+                        NotUpdatedNotice(data: data, cinema: widget.slug),
+                      ],
+                    ),
+                  ),
+                  if (days.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 30),
+                      padding: EdgeInsets.fromLTRB(CnvSizes.pageMargin, 30, CnvSizes.pageMargin, 0),
                       child: Text('Il sito del cinema non ha spettacoli in programma.',
                           textAlign: TextAlign.center, style: TextStyle(color: CnvColors.textMuted)),
-                    ),
-                    if (cinema != null && cinema.url.isNotEmpty)
-                      Center(
-                        child: OutlinedButton.icon(
-                          onPressed: () => openLink(context, cinema.url),
-                          icon: const Icon(Icons.open_in_new, size: 18),
-                          label: const Text('Controlla sul sito del cinema'),
-                        ),
-                      ),
-                  ] else ...[
-                    SizedBox(
-                      height: 40,
-                      // Wider than the page by its 12px padding on each side: the chips slide to the screen edge
-                      child: LayoutBuilder(
-                        builder: (context, box) => OverflowBox(
-                          minWidth: box.maxWidth + 24,
-                          maxWidth: box.maxWidth + 24,
-                          child: ShaderMask(
-                            // the end edge fades: there is more to scroll
-                            shaderCallback: (Rect bounds) => const LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: [Colors.white, Colors.white, Colors.white, Colors.transparent],
-                              stops: [0.0, 0.0, 0.88, 1.0],
-                            ).createShader(bounds),
-                            blendMode: BlendMode.dstIn,
-                            child: ListView(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              children: [
-                                for (final d in days)
-                                  Padding(
-                                    key: _dayKeys.putIfAbsent(d, GlobalKey.new),
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: ChoiceChip(
-                                      label: Text(d == programme.day ? 'Oggi' : capitalize(formatDay(d, programme.day))),
-                                      selected: d == selected,
-                                      showCheckmark: false,
-                                      onSelected: (_) => _showDay(d),
-                                    ),
-                                  ),
-                              ],
+                    )
+                  else ...[
+                    gap,
+                    DayRow(days: days, today: programme.day, selected: selected!, onSelected: (d) => setState(() => _chosen = d)),
+                    Padding(
+                      padding: margin,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 12),
+                          const Text('Tocca un orario: si apre la pagina d’acquisto sul sito del cinema.',
+                              style: CnvText.secondary),
+                          if (todayOver) ...[
+                            const SizedBox(height: 12),
+                            StatusNote(
+                              'Oggi non ci sono altri spettacoli: ecco quelli di ${formatDay(selected, programme.day)}.',
+                              tone: NoteTone.warn,
                             ),
-                          ),
-                        ),
+                          ],
+                          for (final f in films)
+                            if (data.filmsById[f.key] case final film?) ...[
+                              gap,
+                              _CinemaFilmCard(film: film, bySala: f.value, store: widget.store, today: programme.day),
+                            ],
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    const Text("Tocca un orario per aprire la pagina d'acquisto sul sito del cinema.",
-                        style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
-                    if (todayOver)
-                      Container(
-                        margin: const EdgeInsets.only(top: 10),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: CnvColors.surface,
-                          borderRadius: BorderRadius.circular(8),
-                          border: const Border(left: BorderSide(color: CnvColors.yellow, width: 3)),
-                        ),
-                        child: Text('Oggi non ci sono altri spettacoli: ecco quelli di ${formatDay(selected, programme.day)}.',
-                            style: const TextStyle(fontSize: 13)),
+                  ],
+                  if (coming.isNotEmpty)
+                    Padding(
+                      padding: margin,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SectionTitle('In arrivo qui', margin: EdgeInsets.only(top: 28, bottom: 8)),
+                          const Text('I film che questo cinema proietterà o annuncia.', style: CnvText.secondary),
+                          const SizedBox(height: 12),
+                          for (final c in coming) ComingCard(coming: c, today: programme.day, store: widget.store),
+                        ],
                       ),
-                    const SizedBox(height: 10),
-                    for (final f in films)
-                      if (data.filmsById[f.key] case final film?)
-                        Card(
-                          color: CnvColors.surface,
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                GestureDetector(
-                                  onTap: () => _openFilm(context, film.id),
-                                  child: Poster(url: film.poster, width: 58),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      InkWell(
-                                        onTap: () => _openFilm(context, film.id),
-                                        child: Text(film.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      FilmMeta(film: film),
-                                      SalaList(bySala: f.value),
-                                      const SizedBox(height: 8),
-                                      VoteButtons(film: film, data: data, today: programme.day),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                  ],
-                  if (coming.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    const SectionTitle('In arrivo qui'),
-                    const Text('I film che questo cinema proietterà o annuncia.',
-                        style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
-                    const SizedBox(height: 8),
-                    for (final c in coming)
-                      ComingCard(coming: c, today: programme.day, store: widget.store),
-                  ],
+                    ),
                 ],
               ),
             ),
@@ -214,10 +168,54 @@ class _CinemaPageState extends State<CinemaPage> {
       },
     );
   }
+}
 
-  void _openFilm(BuildContext context, int id) {
-    final film = widget.store.data!.filmsById[id]!;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilmPage(film: film, store: widget.store)));
+/// A film of the chosen day in a cinema's page: poster, title, data and votes, then its shows.
+class _CinemaFilmCard extends StatelessWidget {
+  const _CinemaFilmCard({required this.film, required this.bySala, required this.store, required this.today});
+
+  final Film film;
+  final Map<String, List<UpcomingShow>> bySala;
+  final DataStore store;
+  final String today;
+
+  void _open(BuildContext context) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilmPage(film: film, store: store)));
+
+  @override
+  Widget build(BuildContext context) {
+    return ProfileCard(
+      gap: 14,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              button: true,
+              label: 'Apri la scheda del film',
+              child: GestureDetector(onTap: () => _open(context), child: Poster(url: film.poster, width: 74)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  InkWell(
+                    onTap: () => _open(context),
+                    child: Text(film.title.toUpperCase(), semanticsLabel: film.title, style: CnvText.section),
+                  ),
+                  const SizedBox(height: 5),
+                  FilmMeta(film: film),
+                  const SizedBox(height: 10),
+                  VoteButtons(film: film, data: store.data!, today: today, look: VoteLook.squares),
+                ],
+              ),
+            ),
+          ],
+        ),
+        TimePills(bySala: bySala),
+      ],
+    );
   }
 }
 

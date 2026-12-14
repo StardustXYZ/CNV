@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../data/programme.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import 'cinema_shapes.dart';
 
 /// Opens a cinema's page (where to buy the ticket) in the browser.
 Future<void> openLink(BuildContext context, String url) async {
@@ -247,17 +248,16 @@ class TimePill extends StatelessWidget {
       onTap: show.url.isEmpty ? null : () => openLink(context, show.url),
       child: Material(
         color: CnvColors.surface2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: CnvColors.border),
-        ),
+        // A ticket: notches on the sides, as a stub torn from the roll
+        shape: const TicketBorder(radius: 10, notch: 5, side: BorderSide(color: CnvColors.border)),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          customBorder: const TicketBorder(radius: 10, notch: 5),
           onTap: show.url.isEmpty ? null : () => openLink(context, show.url),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 76, minHeight: 56),
+            constraints: const BoxConstraints(minWidth: 80, minHeight: 56),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,

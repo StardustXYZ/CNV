@@ -55,19 +55,20 @@ void main() {
     await tester.tap(find.byTooltip('Pagina di Andromeda River'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppBar, 'Andromeda River'), findsOneWidget);
+    expect(find.text('ANDROMEDA RIVER'), findsOneWidget);
     expect(find.text('Oggi'), findsOneWidget);
-    expect(find.text('Domani'), findsOneWidget);
-    expect(find.text('Mer 16/12'), findsOneWidget); // Avengers in presale
-    expect(find.text('Clayface'), findsOneWidget);
+    expect(find.text('Dom'), findsOneWidget);
+    expect(find.text('16/12'), findsOneWidget); // Avengers in presale
+    expect(find.text('CLAYFACE'), findsOneWidget);
     expect(find.text('21:00'), findsOneWidget);
     expect(find.textContaining('ecco quelli di'), findsNothing);
 
-    await tester.tap(find.text('Mer 16/12'));
+    await tester.tap(find.text('16/12'));
     await tester.pumpAndSettle();
-    expect(find.text('Avengers'), findsNWidgets(2)); // that day's show, and "In arrivo qui"
+    expect(find.text('AVENGERS'), findsOneWidget); // that day's show
+    expect(find.text('Avengers'), findsOneWidget); // and "In arrivo qui"
     expect(find.text('20:30'), findsOneWidget);
-    expect(find.text('Clayface'), findsNothing);
+    expect(find.text('CLAYFACE'), findsNothing);
   });
 
   testWidgets('when today is over, the next day with a notice', (tester) async {
@@ -85,7 +86,7 @@ void main() {
     await openApp(tester);
     await tester.tap(find.text('Cinema Garden').first); // on the Clayface card
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Cinema Garden'), findsOneWidget);
+    expect(find.text('CINEMA GARDEN'), findsOneWidget);
     expect(find.textContaining('non ha risposto il sito di Cinema Garden'), findsOneWidget);
     expect(find.text('20:30'), findsOneWidget);
   });
