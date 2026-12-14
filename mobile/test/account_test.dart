@@ -220,7 +220,7 @@ void main() {
       await openProfilo(tester);
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
-      expect(find.text('Capo'), findsOneWidget);
+      expect(find.text('CAPO'), findsOneWidget);
       expect(find.text('capo@gmail.com'), findsOneWidget);
       expect(find.textContaining('salvati anche nell’account'), findsOneWidget);
       expect(find.text('Codice utente: capo'), findsOneWidget);

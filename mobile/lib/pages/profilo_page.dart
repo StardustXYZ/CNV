@@ -8,7 +8,9 @@ import '../data/personal.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import '../widgets/cinema_shapes.dart';
 import '../widgets/letterboxd_widgets.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
 import 'account_page.dart';
 import 'update_widgets.dart';
@@ -28,50 +30,74 @@ class ProfiloPage extends StatelessWidget {
     final counts = {for (final v in votes) v: personal.votesById.values.where((x) => x == v).length};
     return RefreshIndicator(
       onRefresh: store.refresh,
-      child: ListView(
+      // A short page: all of it is built at once (a ListView would leave the bottom unbuilt)
+      child: SingleChildScrollView(
         controller: scroll,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-        children: [
-          const AccountHeader(),
-          const SectionTitle('I tuoi voti'),
-          const SizedBox(height: 4),
-          Text(personal.linked ? 'Li vedi solo tu: sono $onThisDevice e nel tuo account.' : 'Li vedi solo tu e restano $onThisDevice.',
-              style: TextStyle(fontSize: 13, color: CnvColors.textMuted)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final v in votes) ...[
-                if (v != votes.first) const SizedBox(width: 8),
-                Expanded(child: _CountBox(icon: voteIcons[v]!, title: voteTitles[v]!, count: counts[v]!)),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AccountHeader(),
+            const SectionTitle('I tuoi voti', margin: EdgeInsets.only(top: 22, bottom: 16)),
+            Text(
+              personal.linked
+                  ? 'Li vedi solo tu: sono $onThisDevice e nel tuo account.'
+                  : 'Li vedi solo tu e restano $onThisDevice.',
+              style: CnvText.secondary,
+            ),
+            const SizedBox(height: 16),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final v in votes) ...[
+                    if (v != votes.first) const SizedBox(width: 8),
+                    Expanded(
+                      child: _CountTicket(vote: v, count: counts[v]!),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const NotificationsBox(),
+            const SectionTitle('Copia dei voti', margin: EdgeInsets.only(top: 22, bottom: 16)),
+            ProfileCard(
+              children: [
+                const Text(
+                  kIsWeb
+                      ? 'Salvala ogni tanto: se cambi browser o PC, o cancelli i dati del sito, la ripristini da qui. '
+                            'Va bene anche la copia fatta con l’app sul telefono o con la vecchia versione web.'
+                      : 'Salvala ogni tanto (su Drive, per email…): se cambi telefono o reinstalli l’app la ripristini da qui. '
+                            'Va bene anche la copia fatta con la versione web.',
+                  style: CnvText.body,
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _saveCopy(context, personal),
+                        icon: const Icon(Icons.save_outlined, size: 19),
+                        label: const Text('Salva'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _restoreCopy(context, personal),
+                        icon: const Icon(Icons.history, size: 19),
+                        label: const Text('Ripristina'),
+                      ),
+                    ),
+                  ],
+                ),
               ],
-            ],
-          ),
-          const NotificationsBox(),
-          const SizedBox(height: 22),
-          const SectionTitle('Copia dei voti'),
-          const SizedBox(height: 4),
-          const Text(
-              kIsWeb
-                  ? 'Salvala ogni tanto: se cambi browser o PC, o cancelli i dati del sito, la ripristini da qui. '
-                      'Va bene anche la copia fatta con l’app sul telefono o con la vecchia versione web.'
-                  : 'Salvala ogni tanto (su Drive, per email…): se cambi telefono o reinstalli l’app la ripristini da qui. '
-                      'Va bene anche la copia fatta con la versione web.',
-              style: TextStyle(fontSize: 13, color: CnvColors.textMuted, height: 1.35)),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: () => _saveCopy(context, personal),
-            icon: const Icon(Icons.save_alt),
-            label: const Text('Salva una copia dei voti'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _restoreCopy(context, personal),
-            icon: const Icon(Icons.restore),
-            label: const Text('Ripristina da una copia'),
-          ),
-          const AppInfoBox(),
-          const AccountActions(),
-        ],
+            ),
+            const SizedBox(height: 22),
+            const AppInfoBox(),
+            const AccountActions(),
+          ],
+        ),
       ),
     );
   }
@@ -122,30 +148,47 @@ class ProfiloPage extends StatelessWidget {
   }
 }
 
-class _CountBox extends StatelessWidget {
-  const _CountBox({required this.icon, required this.title, required this.count});
+/// How many films have a vote, on a ticket with the notches on the sides, in the colour of the vote.
+class _CountTicket extends StatelessWidget {
+  const _CountTicket({required this.vote, required this.count});
 
-  final IconData icon;
-  final String title;
+  final String vote;
   final int count;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-      decoration: BoxDecoration(
-        color: CnvColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: CnvColors.border),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 20, color: CnvColors.textMuted),
-          const SizedBox(height: 4),
-          Text('$count', style: CnvText.number),
-          Text(title,
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: CnvColors.textMuted)),
-        ],
+    final color = switch (vote) {
+      'V' => CnvColors.accent,
+      '?' => CnvColors.yellow,
+      _ => CnvColors.green,
+    };
+    return Semantics(
+      label: '$count ${voteTitles[vote]}',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        decoration: ShapeDecoration(color: color.withValues(alpha: 0.16), shape: const TicketBorder()),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$count', style: CnvText.number.copyWith(fontSize: 32, color: color)),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Icon(voteIcons[vote], size: 14, color: CnvColors.text),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    voteTitles[vote]!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CnvText.small.copyWith(color: CnvColors.text),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

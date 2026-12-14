@@ -7,6 +7,7 @@ import '../data/notifications.dart';
 import '../data/personal.dart';
 import '../theme.dart';
 import '../widgets/bottom_padding.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/letterboxd_widgets.dart' show say;
 import '../data/device_words.dart';
 
@@ -142,8 +143,8 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   }
 }
 
-/// The top of the Profilo page: sign in, or who is signed in with the confirmation of the e-mail
-/// and how the votes stand with the account.
+/// The top of the Profilo page: sign in (title and a card with the buttons), or who is signed in
+/// with the confirmation of the e-mail and how the votes stand with the account.
 class AccountHeader extends StatelessWidget {
   const AccountHeader({super.key});
 
@@ -152,73 +153,90 @@ class AccountHeader extends StatelessWidget {
     final account = AccountScope.of(context);
     final user = account.user;
     final children = <Widget>[];
-    void text(String s, {Color color = CnvColors.textMuted}) =>
-        children.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(s, style: TextStyle(fontSize: 13, color: color, height: 1.35))));
 
-    if (!account.available) {
-      text("L'accesso non è disponibile $onThisDevice. CNV funziona lo stesso.");
-    } else if (user == null) {
-      text('${kIsWeb ? "Con l'account i tuoi voti si salvano anche online e sono gli stessi dell’app sul telefono." : "Con l'account i tuoi voti si salvano anche online e li ritrovi su un altro telefono, e puoi ricevere le notifiche dei film nuovi in sala."} '
-          'CNV funziona anche senza.');
-      children.addAll([
-        FilledButton.icon(
-          onPressed: account.busy ? null : () => _attempt(context, account.signInWithGoogle),
-          icon: const Icon(Icons.account_circle),
-          label: const Text('Accedi con Google'),
-        ),
-        const SizedBox(height: 6),
-        OutlinedButton.icon(
-          onPressed: account.busy
-              ? null
-              : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EmailLoginPage(account: account))),
-          icon: const Icon(Icons.mail_outline),
-          label: const Text('Accedi con email e password'),
-        ),
-      ]);
+    if (!account.available || user == null) {
+      children.add(Text('PROFILO', semanticsLabel: 'Profilo', style: CnvText.pageTitle));
+      final card = <Widget>[];
+      if (!account.available) {
+        card.add(const Text("L'accesso non è disponibile $onThisDevice. CNV funziona lo stesso.", style: CnvText.body));
+      } else {
+        card.addAll([
+          Text(
+            '${kIsWeb ? "Con l'account i tuoi voti si salvano anche online e sono gli stessi dell’app sul telefono." : "Con l'account i tuoi voti si salvano anche online e li ritrovi su un altro telefono, e puoi ricevere le notifiche dei film nuovi in sala."} '
+            'CNV funziona anche senza.',
+            style: CnvText.body,
+          ),
+          FilledButton.icon(
+            onPressed: account.busy ? null : () => _attempt(context, account.signInWithGoogle),
+            icon: const Icon(Icons.person_outline),
+            label: const Text('Accedi con Google'),
+          ),
+          OutlinedButton.icon(
+            onPressed: account.busy
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EmailLoginPage(account: account))),
+            icon: const Icon(Icons.mail_outline),
+            label: const Text('Accedi con email e password'),
+          ),
+        ]);
+      }
+      children.add(ProfileCard(children: card));
     } else {
       final name = user.name ?? '';
-      children.add(Row(
-        children: [
-          const CircleAvatar(
-            radius: 24,
-            backgroundColor: CnvColors.surface2,
-            child: Icon(Icons.person_outline, color: CnvColors.accent),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (name.isNotEmpty) Text(name, style: CnvText.number),
-                Text(user.email, style: CnvText.body),
-              ],
+      children.add(
+        Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(color: CnvColors.accent.withValues(alpha: 0.16), shape: BoxShape.circle),
+              child: const Icon(Icons.person_outline, size: 26, color: CnvColors.accent),
             ),
-          ),
-        ],
-      ));
-      children.add(const SizedBox(height: 12));
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (name.isNotEmpty)
+                    Text(
+                      name.toUpperCase(),
+                      semanticsLabel: name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: CnvText.number.copyWith(fontSize: 28),
+                    ),
+                  if (name.isNotEmpty) const SizedBox(height: 3),
+                  Text(user.email, style: CnvText.body),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
       if (!user.verified) {
-        text('Ti ho mandato un’email di conferma a ${user.email}. Apri il link che contiene (guarda anche nello spam), '
-            'poi torna qui e tocca “Ho confermato”.', color: CnvColors.yellow);
         children.addAll([
+          StatusNote(
+            'Ti ho mandato un’email di conferma a ${user.email}. Apri il link che contiene (guarda anche nello spam), '
+            'poi torna qui e tocca “Ho confermato”.',
+            tone: NoteTone.warn,
+          ),
           FilledButton(
             onPressed: account.busy
                 ? null
                 : () => _attempt(context, () async {
-                      if (!await account.reloadVerified() && context.mounted) {
-                        say(context, 'L’email non risulta ancora confermata.');
-                      }
-                    }),
+                    if (!await account.reloadVerified() && context.mounted) {
+                      say(context, 'L’email non risulta ancora confermata.');
+                    }
+                  }),
             child: const Text('Ho confermato'),
           ),
-          const SizedBox(height: 6),
           OutlinedButton(
             onPressed: account.busy
                 ? null
                 : () => _attempt(context, () async {
-                      await account.sendVerification();
-                      if (context.mounted) say(context, 'Email di conferma mandata di nuovo.');
-                    }),
+                    await account.sendVerification();
+                    if (context.mounted) say(context, 'Email di conferma mandata di nuovo.');
+                  }),
             child: const Text('Rimanda l’email'),
           ),
         ]);
@@ -226,36 +244,37 @@ class AccountHeader extends StatelessWidget {
         switch (account.admission) {
           case Admission.checking:
           case Admission.none:
-            children.add(const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Row(children: [
-                SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                SizedBox(width: 8),
-                Text('Controllo l’account…', style: TextStyle(fontSize: 13, color: CnvColors.textMuted)),
-              ]),
-            ));
+            children.add(const StatusNote('Controllo l’account…'));
           case Admission.admitted:
             children.add(const SyncStatus());
           case Admission.notAdmitted:
-            text('Firebase non accetta ancora questo account: esci, rientra e tocca “Riprova”.', color: CnvColors.yellow);
+            children.add(
+              const StatusNote(
+                'Firebase non accetta ancora questo account: esci, rientra e tocca “Riprova”.',
+                tone: NoteTone.warn,
+              ),
+            );
           case Admission.error:
-            text('Non riesco a controllare l’account. Controlla la connessione e riprova.', color: CnvColors.yellow);
+            children.add(
+              const StatusNote(
+                'Non riesco a controllare l’account. Controlla la connessione e riprova.',
+                tone: NoteTone.warn,
+              ),
+            );
         }
         if (account.admission == Admission.notAdmitted || account.admission == Admission.error) {
-          children.add(OutlinedButton(onPressed: account.busy ? null : account.checkAdmission, child: const Text('Riprova')));
+          children.add(
+            OutlinedButton(onPressed: account.busy ? null : account.checkAdmission, child: const Text('Riprova')),
+          );
         }
       }
     }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 22),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: CnvColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: CnvColors.border),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 16), c],
+      ],
     );
   }
 }
@@ -269,42 +288,52 @@ class AccountActions extends StatelessWidget {
     final account = AccountScope.of(context);
     final user = account.user;
     if (!account.available || user == null) return const SizedBox();
-    return Padding(
-      padding: const EdgeInsets.only(top: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SectionTitle('Account'),
-          Row(
-            children: [
-              Expanded(
-                child: Text('Codice utente: ${user.uid}',
-                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: CnvColors.textMuted)),
-              ),
-              IconButton(
-                tooltip: 'Copia il codice utente',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.copy, size: 16),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: user.uid));
-                  if (context.mounted) say(context, 'Codice utente copiato.');
-                },
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Account', margin: EdgeInsets.only(top: 22, bottom: 16)),
+        ProfileCard(
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Codice utente: ${user.uid}', overflow: TextOverflow.ellipsis, style: CnvText.secondary),
+                ),
+                IconButton(
+                  tooltip: 'Copia il codice utente',
+                  icon: const Icon(Icons.copy, size: 20),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: user.uid));
+                    if (context.mounted) say(context, 'Codice utente copiato.');
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ProfileCard(
+          padding: EdgeInsets.zero,
+          children: [
+            ProfileRow(
+              icon: Icons.logout,
+              title: 'Esci dall’account',
+              onTap: account.busy ? null : () => _signOut(context, account),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: CnvColors.text,
+            side: const BorderSide(color: CnvColors.red, width: 1.5),
           ),
-          TextButton.icon(
-            onPressed: account.busy ? null : () => _signOut(context, account),
-            icon: const Icon(Icons.logout, size: 18),
-            label: const Text('Esci dall’account'),
-          ),
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: CnvColors.red),
-            onPressed: account.busy ? null : () => _deleteAccount(context, account),
-            icon: const Icon(Icons.delete_forever, size: 18),
-            label: const Text('Elimina l’account'),
-          ),
-        ],
-      ),
+          onPressed: account.busy ? null : () => _deleteAccount(context, account),
+          icon: const Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.red),
+          label: const Text('Elimina l’account'),
+        ),
+      ],
     );
   }
 }
@@ -448,31 +477,29 @@ class SyncStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final personal = PersonalScope.of(context);
-    final (text, color) = switch (personal.sync) {
-      SyncState.off || SyncState.connecting => ('Collego i tuoi voti all’account…', CnvColors.textMuted),
-      SyncState.connected when personal.pending =>
-        ('Voti salvati $onDevice: arrivano all’account appena c’è connessione.', CnvColors.yellow),
-      SyncState.connected => ('✓ I tuoi voti sono salvati anche nell’account.', CnvColors.green),
-      SyncState.error => (personal.syncError ?? 'I voti non arrivano all’account.', CnvColors.yellow),
-    };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(text, style: TextStyle(fontSize: 13, color: color, height: 1.35)),
-          if (personal.sync == SyncState.error)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: OutlinedButton(onPressed: personal.reconnect, child: const Text('Riprova a collegare i voti')),
-            ),
-        ],
+    final (text, tone) = switch (personal.sync) {
+      SyncState.off || SyncState.connecting => ('Collego i tuoi voti all’account…', NoteTone.info),
+      SyncState.connected when personal.pending => (
+        'Voti salvati $onDevice: arrivano all’account appena c’è connessione.',
+        NoteTone.warn,
       ),
+      SyncState.connected => ('I tuoi voti sono salvati anche nell’account.', NoteTone.ok),
+      SyncState.error => (personal.syncError ?? 'I voti non arrivano all’account.', NoteTone.warn),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatusNote(text, tone: tone),
+        if (personal.sync == SyncState.error) ...[
+          const SizedBox(height: 16),
+          OutlinedButton(onPressed: personal.reconnect, child: const Text('Riprova a collegare i voti')),
+        ],
+      ],
     );
   }
 }
 
-/// "Notifiche": every film new in theaters, only the ones marked V, or none.
+/// "Notifiche": every film new in theaters, only the ones marked V, or none; and the last days.
 class NotificationsBox extends StatelessWidget {
   const NotificationsBox({super.key});
 
@@ -482,40 +509,63 @@ class NotificationsBox extends StatelessWidget {
     final account = AccountScope.of(context);
     final signedIn = (account.user?.verified ?? false) && account.admission == Admission.admitted;
     if (store == null || !signedIn) return const SizedBox();
-    return Padding(
-      padding: const EdgeInsets.only(top: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SectionTitle('Notifiche'),
-          const Text('Quando arrivano film nuovi in sala. Con “Solo i miei V” solo quelli che hai segnato V.',
-              style: TextStyle(fontSize: 12, color: CnvColors.textMuted, height: 1.35)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: [
-              for (final m in notifyModes) ButtonSegment(value: m, label: Text(notifyLabels[m]!, textAlign: TextAlign.center)),
-            ],
-            selected: {store.mode},
-            onSelectionChanged: store.ready && !store.busy ? (s) => store.setMode(s.first) : null,
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Ultimi giorni dei miei V', style: TextStyle(fontSize: 14)),
-            subtitle: const Text('Un avviso quando un film che hai segnato V sta per lasciare tutti i cinema.',
-                style: TextStyle(fontSize: 12, color: CnvColors.textMuted, height: 1.35)),
-            value: store.lastDays,
-            onChanged: store.ready && !store.busy ? store.setLastDays : null,
-          ),
-          if (store.loading || store.busy)
-            const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator(minHeight: 2)),
-          if (store.problem != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(store.problem!, style: const TextStyle(fontSize: 12, color: CnvColors.yellow, height: 1.35)),
+    final enabled = store.ready && !store.busy;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Notifiche', margin: EdgeInsets.only(top: 22, bottom: 16)),
+        ProfileCard(
+          children: [
+            const Text(
+              'Quando arrivano film nuovi in sala. Con “Solo i miei V” solo quelli che hai segnato V.',
+              style: CnvText.body,
             ),
-        ],
-      ),
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                minimumSize: const Size(0, CnvSizes.touchTarget),
+                textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              segments: [
+                for (final m in notifyModes)
+                  ButtonSegment(
+                    value: m,
+                    label: Text(notifyLabels[m]!, textAlign: TextAlign.center),
+                  ),
+              ],
+              selected: {store.mode},
+              onSelectionChanged: enabled ? (s) => store.setMode(s.first) : null,
+            ),
+            const Divider(height: 1),
+            MergeSemantics(
+              child: InkWell(
+                onTap: enabled ? () => store.setLastDays(!store.lastDays) : null,
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Ultimi giorni dei miei V', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                          SizedBox(height: 2),
+                          Text(
+                            'Un avviso quando un film che hai segnato V sta per lasciare tutti i cinema.',
+                            style: CnvText.secondary,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Switch(value: store.lastDays, onChanged: enabled ? store.setLastDays : null),
+                  ],
+                ),
+              ),
+            ),
+            if (store.loading || store.busy) const LinearProgressIndicator(minHeight: 2),
+            if (store.problem case final p?) StatusNote(p, tone: NoteTone.warn),
+          ],
+        ),
+      ],
     );
   }
 }

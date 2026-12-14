@@ -114,3 +114,102 @@ class EmptyPage extends StatelessWidget {
     );
   }
 }
+
+/// A card of the Profilo page: the darker box with rounded corners that holds a part of it.
+class ProfileCard extends StatelessWidget {
+  const ProfileCard({super.key, required this.children, this.padding = const EdgeInsets.all(16), this.gap = 12});
+
+  final List<Widget> children;
+  final EdgeInsetsGeometry padding;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(color: CnvColors.surface, borderRadius: BorderRadius.circular(CnvSizes.cardRadius)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, c) in children.indexed) ...[if (i > 0) SizedBox(height: gap), c],
+        ],
+      ),
+    );
+  }
+}
+
+enum NoteTone { info, ok, warn }
+
+/// A short message in a coloured box: working on it (grey), done (green) or a problem (yellow).
+class StatusNote extends StatelessWidget {
+  const StatusNote(this.text, {super.key, this.tone = NoteTone.info});
+
+  final String text;
+  final NoteTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = switch (tone) {
+      NoteTone.info => (Icons.sync, CnvColors.textMuted),
+      NoteTone.ok => (Icons.check_circle_outline, CnvColors.green),
+      NoteTone.warn => (Icons.warning_amber_rounded, CnvColors.yellow),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: tone == NoteTone.info ? CnvColors.surface : color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: CnvText.secondary.copyWith(color: CnvColors.text)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A row of a list in a card: icon, title, maybe a line under it, and the arrow on the right.
+class ProfileRow extends StatelessWidget {
+  const ProfileRow({super.key, required this.icon, required this.title, this.subtitle, this.onTap});
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: CnvSizes.buttonHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: onTap == null ? CnvColors.textMuted : CnvColors.text),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: CnvText.body.copyWith(fontWeight: FontWeight.w500)),
+                    if (subtitle case final s?) Text(s, style: CnvText.secondary),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, size: 18, color: CnvColors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/updates.dart';
 import '../theme.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/letterboxd_widgets.dart' show say;
 import 'privacy_page.dart';
 
@@ -73,44 +74,41 @@ class AppInfoBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = UpdateScope.of(context);
-    final children = <Widget>[
-      const SectionTitle('App'),
-      const SizedBox(height: 4),
-    ];
+    final release = store?.available;
+    final rows = <Widget>[];
     if (store != null) {
-      final release = store.available;
-      children.add(Text(
+      rows.add(
         release != null
-            ? 'Hai la versione ${store.versionLabel}: è uscita la ${release.version}.'
-            : store.checkedAt != null
-                ? 'Hai la versione ${store.versionLabel}, l’ultima uscita.'
-                : 'Versione ${store.versionLabel}',
-        style: const TextStyle(fontSize: 13, color: CnvColors.textMuted),
-      ));
-      if (store.problem != null) {
-        children.add(Text(store.problem!, style: const TextStyle(fontSize: 12, color: CnvColors.yellow)));
-      }
-      children.add(const SizedBox(height: 6));
-      children.add(release != null
-          ? FilledButton.icon(
-              onPressed: () => downloadUpdate(context, release),
-              icon: const Icon(Icons.download),
-              label: Text('Scarica la versione ${release.version}'),
-            )
-          : OutlinedButton.icon(
-              onPressed: store.checking ? null : store.check,
-              icon: const Icon(Icons.refresh),
-              label: Text(store.checking ? 'Controllo…' : 'Controlla se c’è una versione nuova'),
-            ));
+            ? ProfileRow(
+                icon: Icons.download,
+                title: 'Scarica la versione ${release.version}',
+                subtitle: 'Hai la versione ${store.versionLabel}',
+                onTap: () => downloadUpdate(context, release),
+              )
+            : ProfileRow(
+                icon: Icons.refresh,
+                title: store.checking ? 'Controllo…' : 'Controlla se c’è una versione nuova',
+                subtitle: store.checkedAt != null
+                    ? 'Versione ${store.versionLabel}, l’ultima uscita'
+                    : 'Versione ${store.versionLabel}',
+                onTap: store.checking ? null : store.check,
+              ),
+      );
     }
-    children.add(TextButton.icon(
-      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyPage())),
-      icon: const Icon(Icons.privacy_tip_outlined, size: 18),
-      label: const Text('Privacy: quali dati usa CNV'),
-    ));
-    return Padding(
-      padding: const EdgeInsets.only(top: 22),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    rows.add(
+      ProfileRow(
+        icon: Icons.shield_outlined,
+        title: 'Privacy: quali dati usa CNV',
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyPage())),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('App', margin: EdgeInsets.only(top: 6, bottom: 16)),
+        ProfileCard(padding: const EdgeInsets.symmetric(vertical: 6), gap: 0, children: rows),
+        if (store?.problem case final p?) ...[const SizedBox(height: 8), StatusNote(p, tone: NoteTone.warn)],
+      ],
     );
   }
 }

@@ -125,7 +125,7 @@ void main() {
     expect(find.descendant(of: page, matching: find.text('2')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('0')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('1')), findsOneWidget);
-    expect(find.text('Salva una copia dei voti'), findsOneWidget);
-    expect(find.text('Ripristina da una copia'), findsOneWidget);
+    expect(find.text('Salva'), findsOneWidget);
+    expect(find.text('Ripristina'), findsOneWidget);
   });
 }

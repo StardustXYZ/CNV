@@ -112,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Privacy: quali dati usa CNV'));
     await tester.pumpAndSettle();
-    expect(find.text('Hai la versione 0.11.0: è uscita la 0.12.0.'), findsOneWidget);
+    expect(find.text('Hai la versione 0.11.0'), findsOneWidget);
     expect(find.text('Scarica la versione 0.12.0'), findsOneWidget);
 
     await tester.tap(find.text('Privacy: quali dati usa CNV'));
