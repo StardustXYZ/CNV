@@ -263,42 +263,12 @@ class CinemaName extends StatelessWidget {
   }
 }
 
-/// The choice of the cinema: a touch on a name returns its slug ('' for all of them, null when
-/// closed without choosing), the arrow opens the cinema's page.
+/// The choice of the cinema: a touch on a name marks it, "Mostra gli spettacoli" returns its slug
+/// ('' for all of them; null when closed without choosing), the arrow opens the cinema's page.
 Future<String?> chooseCinema(BuildContext context, DataStore store, {String? current}) async {
-  final data = store.data!;
-  final programme = Programme.build(data, store.now);
   final choice = await showSpringBottomSheet<(String, bool)>(
     context: context,
-    builder: (sheet) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(0, 20, 0, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: SectionTitle('Cinema')),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('Scegli quali spettacoli vedere. Con › apri la pagina del cinema.', style: CnvText.secondary),
-            ),
-            _CinemaChoice(
-              name: 'Tutti i cinema',
-              selected: current == null,
-              onChoose: () => Navigator.of(sheet).pop(('', false)),
-            ),
-            for (final c in data.cinemas)
-              _CinemaChoice(
-                name: c.name,
-                selected: current == c.slug,
-                today: programme.byCinemaDay[c.slug]?[programme.day]?.length ?? 0,
-                onChoose: () => Navigator.of(sheet).pop((c.slug, false)),
-                onOpen: () => Navigator.of(sheet).pop((c.slug, true)),
-              ),
-          ],
-        ),
-      ),
-    ),
+    builder: (sheet) => _CinemaSheet(store: store, current: current ?? ''),
   );
   if (choice == null) return null;
   final (slug, open) = choice;
@@ -307,48 +277,141 @@ Future<String?> chooseCinema(BuildContext context, DataStore store, {String? cur
   return null;
 }
 
+class _CinemaSheet extends StatefulWidget {
+  const _CinemaSheet({required this.store, required this.current});
+
+  final DataStore store;
+  final String current; // '' = all of them
+
+  @override
+  State<_CinemaSheet> createState() => _CinemaSheetState();
+}
+
+class _CinemaSheetState extends State<_CinemaSheet> {
+  late String _marked = widget.current;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.store.data!;
+    final programme = Programme.build(data, widget.store.now);
+    String? todayLine(Cinema c) {
+      final n = programme.byCinemaDay[c.slug]?[programme.day]?.length ?? 0;
+      return [if (c.city case final city?) city, if (n > 0) '$n film ancora oggi'].join(' · ');
+    }
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 20, CnvSizes.pageMargin, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('CINEMA', semanticsLabel: 'Cinema', style: CnvText.filmTitle),
+            const SizedBox(height: 10),
+            Text('Scegli quali spettacoli vedere. Con › apri la pagina del cinema.',
+                style: CnvText.body.copyWith(color: CnvColors.textMuted)),
+            const SizedBox(height: 8),
+            _CinemaChoice(
+              name: 'Tutti i cinema',
+              detail: '${data.cinemas.length} cinema',
+              selected: _marked.isEmpty,
+              onChoose: () => setState(() => _marked = ''),
+            ),
+            for (final c in data.cinemas) ...[
+              const Divider(height: 1),
+              _CinemaChoice(
+                name: c.nameOnly,
+                detail: todayLine(c),
+                selected: _marked == c.slug,
+                onChoose: () => setState(() => _marked = c.slug),
+                onOpen: () => Navigator.of(context).pop((c.slug, true)),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop((_marked, false)),
+              child: const Text('Mostra gli spettacoli'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CinemaChoice extends StatelessWidget {
-  const _CinemaChoice({required this.name, required this.selected, required this.onChoose, this.onOpen, this.today = 0});
+  const _CinemaChoice({required this.name, required this.selected, required this.onChoose, this.detail, this.onOpen});
 
   final String name;
+  final String? detail;
   final bool selected;
-  final int today; // films it still shows today
   final VoidCallback onChoose;
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      selected: selected,
-      selectedColor: CnvColors.text,
-      contentPadding: const EdgeInsets.only(left: 16, right: 8),
-      leading: Icon(
-        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-        color: selected ? CnvColors.accent : CnvColors.textMuted,
-      ),
-      title: Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-      onTap: onChoose,
-      trailing: onOpen == null
-          ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (today > 0)
-                  Tooltip(
-                    message: 'Film ancora in programma oggi',
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(color: CnvColors.surface2, borderRadius: BorderRadius.circular(999)),
-                      child: Text('$today', style: CnvText.small),
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            selected: selected,
+            inMutuallyExclusiveGroup: true,
+            child: InkWell(
+              onTap: onChoose,
+              borderRadius: BorderRadius.circular(10),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 60),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: selected ? CnvColors.accent : CnvColors.textMuted, width: 2),
+                      ),
+                      alignment: Alignment.center,
+                      child: selected
+                          ? Container(
+                              width: 10,
+                              height: 10,
+                              decoration: const BoxDecoration(color: CnvColors.accent, shape: BoxShape.circle),
+                            )
+                          : null,
                     ),
-                  ),
-                IconButton(
-                  tooltip: 'Pagina di $name',
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: onOpen,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+                            if (detail case final d? when d.isNotEmpty) Text(d, style: CnvText.secondary),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
+          ),
+        ),
+        if (onOpen != null) ...[
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Pagina di $name',
+            style: IconButton.styleFrom(
+              backgroundColor: CnvColors.surface2,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              fixedSize: const Size(CnvSizes.touchTarget, CnvSizes.touchTarget),
+            ),
+            icon: const Icon(Icons.chevron_right),
+            onPressed: onOpen,
+          ),
+        ],
+      ],
     );
   }
 }

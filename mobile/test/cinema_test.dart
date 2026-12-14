@@ -33,7 +33,7 @@ void main() {
     expect(inMenu(find.text('Andromeda River')), findsOneWidget);
     expect(inMenu(find.text('Cinema Garden')), findsOneWidget);
     // Clayface still today at both (21:00 and 20:30)
-    expect(inMenu(find.text('1')), findsNWidgets(2));
+    expect(inMenu(find.textContaining('1 film ancora oggi')), findsNWidgets(2));
   });
 
   testWidgets('cinema page: the films coming here, with the date at this cinema', (tester) async {

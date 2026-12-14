@@ -92,6 +92,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cinema Garden').last);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Mostra gli spettacoli'));
+    await tester.pumpAndSettle();
     await showFilms(tester);
     expect(find.text('Andromeda River'), findsNothing);
     expect(find.text('20:30'), findsOneWidget);
