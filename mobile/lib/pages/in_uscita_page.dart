@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
+import '../widgets/wide.dart';
 import 'cinema_page.dart';
 import 'film_page.dart';
 import 'in_sala_page.dart' show titleMatches;
@@ -66,6 +67,33 @@ class _InUscitaPageState extends State<InUscitaPage> {
   Widget build(BuildContext context) {
     final programme = Programme.build(widget.store.data!, widget.store.now);
     final all = comingFilms(programme, '');
+    final title = Semantics(
+      header: true,
+      child: Text('IN USCITA', semanticsLabel: 'In uscita', style: CnvText.pageTitle),
+    );
+    // On a PC both views together: the calendar on the left, the list by date on the right
+    if (isWide(context) && all.isNotEmpty) {
+      return RefreshIndicator(
+        onRefresh: widget.store.refresh,
+        child: WideColumns(
+          controller: widget.scroll,
+          sideWidth: null,
+          side: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title,
+                const SizedBox(height: 6),
+                Text('I film annunciati dai cinema', style: CnvText.body.copyWith(color: CnvColors.textMuted)),
+              ],
+            ),
+            TitleSearchBar(controller: _search, onChanged: () => setState(() {})),
+            _MonthCalendar(films: all, today: programme.day, store: widget.store),
+          ],
+          main: _list(comingFilms(programme, _search.text), programme.day),
+        ),
+      );
+    }
     return RefreshIndicator(
       onRefresh: widget.store.refresh,
       child: ListView(
@@ -73,10 +101,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 24),
         children: [
-          Semantics(
-            header: true,
-            child: Text('IN USCITA', semanticsLabel: 'In uscita', style: CnvText.pageTitle),
-          ),
+          title,
           const SizedBox(height: 6),
           if (all.isEmpty)
             const EmptyPage(text: 'Nessun film in uscita al momento.')

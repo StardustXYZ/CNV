@@ -44,5 +44,8 @@ void main() {
     await tester.tap(find.text('In uscita'));
     await tester.pumpAndSettle();
     expect(find.byType(InSalaPage), findsNothing);
+    // In uscita: the calendar and the list by date together, without choosing
+    expect(find.text('Elenco'), findsNothing);
+    expect(find.text('L'), findsOneWidget); // Monday, at the top of the calendar
   });
 }
