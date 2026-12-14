@@ -29,4 +29,20 @@ void main() {
     expect(offset(), 0);
     expect(tester.widget<NavigationBar>(menu).selectedIndex, 0); // still on the same page
   });
+
+  testWidgets('on a wide screen the menu is at the top and In sala has the filters open beside the films', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false))));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Voto'), findsOneWidget); // the filters, without opening them
+    expect(find.text('CLAYFACE'), findsOneWidget);
+
+    await tester.tap(find.text('In uscita'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InSalaPage), findsNothing);
+  });
 }

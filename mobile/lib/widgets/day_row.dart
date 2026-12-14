@@ -6,12 +6,20 @@ import '../theme.dart';
 
 /// The next days with shows, to choose from. Five fit on the screen, the others scroll.
 class DayRow extends StatelessWidget {
-  const DayRow({super.key, required this.days, required this.today, required this.selected, required this.onSelected});
+  const DayRow({
+    super.key,
+    required this.days,
+    required this.today,
+    required this.selected,
+    required this.onSelected,
+    this.margin = CnvSizes.pageMargin,
+  });
 
   final List<String> days;
   final String today;
   final String selected;
   final ValueChanged<String> onSelected;
+  final double margin; // left and right
 
   @override
   Widget build(BuildContext context) {
@@ -20,10 +28,10 @@ class DayRow extends StatelessWidget {
       builder: (context, box) {
         // A bit of the sixth shows that there are more
         final fit = days.length > 5 ? 5.3 : 5.0;
-        final width = (box.maxWidth - 2 * CnvSizes.pageMargin - 4 * space) / fit;
+        final width = (box.maxWidth - 2 * margin - 4 * space) / fit;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: CnvSizes.pageMargin),
+          padding: EdgeInsets.symmetric(horizontal: margin),
           child: Row(
             children: [
               for (final d in days) ...[

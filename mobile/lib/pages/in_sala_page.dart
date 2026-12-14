@@ -13,6 +13,7 @@ import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
+import '../widgets/wide.dart';
 import 'cinema_page.dart';
 import 'film_page.dart';
 import 'in_uscita_page.dart' show ComingFilm, comingFilms;
@@ -119,6 +120,40 @@ class _InSalaPageState extends State<InSalaPage> {
     final nothing = !filtered && showing.isEmpty; // no film at all
     final coming = filtered ? null : comingFilms(all, '').where((c) => c.first != null).firstOrNull;
 
+    Widget card(Film f) =>
+        FilmCard(key: ValueKey(f.id), film: f, programme: programme, store: widget.store, day: isToday ? null : day);
+
+    // On a PC: the day, the search and the filters always open on the left, the films two by two on the right
+    if (isWide(context)) {
+      return RefreshIndicator(
+        onRefresh: widget.store.refresh,
+        child: WideColumns(
+          controller: widget.scroll,
+          side: [
+            _PageHeading(day: day, programme: all, inSala: inSala),
+            if (days.length > 1)
+              DayRow(days: days, today: all.day, selected: day, onSelected: (d) => setState(() => _day = d), margin: 0),
+            TitleSearchBar(controller: _search, filtersOn: narrowed, filtersOpen: false, onChanged: () => setState(() {})),
+            _filters(context, data, genres, showing.length, wide: true),
+          ],
+          main: [
+            if (data.notUpdated.isNotEmpty) NotUpdatedNotice(data: data, cinema: _cinema),
+            if (filtered && showing.isEmpty)
+              _NoResults(onClear: _clearFilters)
+            else if (nothing)
+              const EmptyPage(text: 'Nessun film in programmazione.')
+            else if (filtered)
+              Text('${showing.length} film', style: CnvText.secondary)
+            else
+              const SectionTitle('Tutti i film', margin: EdgeInsets.zero),
+            if (showing.isNotEmpty) CardGrid(children: [for (final f in showing) card(f)]),
+            if (coming != null) _ComingRow(coming: coming, onTap: widget.onOpenComing),
+            if (gone.isNotEmpty) _GoneSection(films: gone, data: data, today: programme.day, store: widget.store),
+          ],
+        ),
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: widget.store.refresh,
       child: ListView(
@@ -176,10 +211,7 @@ class _InSalaPageState extends State<InSalaPage> {
             else
               const _Block(top: 6, child: SectionTitle('Tutti i film', margin: EdgeInsets.zero)),
             for (final f in showing)
-              _Block(
-                key: ValueKey(f.id),
-                child: FilmCard(film: f, programme: programme, store: widget.store, day: isToday ? null : day),
-              ),
+              _Block(key: ValueKey(f.id), child: card(f)),
             if (coming != null) _Block(child: _ComingRow(coming: coming, onTap: widget.onOpenComing)),
             if (gone.isNotEmpty)
               _Block(child: _GoneSection(films: gone, data: data, today: programme.day, store: widget.store)),
@@ -189,7 +221,7 @@ class _InSalaPageState extends State<InSalaPage> {
     );
   }
 
-  Widget _filters(BuildContext context, CnvData data, List<String> genres, int count) {
+  Widget _filters(BuildContext context, CnvData data, List<String> genres, int count, {bool wide = false}) {
     Widget chips<T>(List<(T, String)> options, T current, ValueChanged<T> choose) => Wrap(
           spacing: 8,
           children: [
@@ -250,11 +282,14 @@ class _InSalaPageState extends State<InSalaPage> {
               value: _originalLanguage,
               onChanged: (on) => setState(() => _originalLanguage = on),
             ),
-            const SizedBox(height: 4),
-            FilledButton(
-              onPressed: () => setState(() => _filtersOpen = false),
-              child: Text('Mostra $count film'),
-            ),
+            // On a PC the films are already next to the filters
+            if (!wide) ...[
+              const SizedBox(height: 4),
+              FilledButton(
+                onPressed: () => setState(() => _filtersOpen = false),
+                child: Text('Mostra $count film'),
+              ),
+            ],
           ],
         ),
       ),

@@ -10,6 +10,7 @@ import 'pages/visti_page.dart';
 import 'pages/watchlist_page.dart';
 import 'theme.dart';
 import 'widgets/cinema_shapes.dart';
+import 'widgets/wide.dart';
 
 /// One page of the app, as listed in the bottom menu.
 class CnvPage {
@@ -92,6 +93,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final wide = isWide(context);
     return ListenableBuilder(
       listenable: _store,
       builder: (context, _) {
@@ -101,7 +103,12 @@ class _HomeShellState extends State<HomeShell> {
           title: '${cnvPages[_current].label} · CNV',
           color: CnvColors.background,
           child: Scaffold(
-            appBar: CnvHeader(store: _store),
+            appBar: CnvHeader(
+              store: _store,
+              tabs: wide
+                  ? WideTabs(labels: [for (final p in cnvPages) p.label], current: _current, onTap: _onTab)
+                  : null,
+            ),
             body: Column(
               children: [
                 const UpdateBanner(),
@@ -122,10 +129,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ],
             ),
-            bottomNavigationBar: _BottomMenu(
-              current: _current,
-              onTap: _onTab,
-            ),
+            bottomNavigationBar: wide ? null : _BottomMenu(current: _current, onTap: _onTab),
           ),
         );
       },
@@ -204,9 +208,10 @@ class LoadingMessage extends StatelessWidget {
 
 /// The header of the app: the name, when the data was made and the refresh button.
 class CnvHeader extends StatelessWidget implements PreferredSizeWidget {
-  const CnvHeader({super.key, required this.store});
+  const CnvHeader({super.key, required this.store, this.tabs});
 
   final DataStore store;
+  final Widget? tabs; // on a wide screen, the menu of the pages between the name and the refresh button
 
   static const _barHeight = 68.0;
 
@@ -219,21 +224,34 @@ class CnvHeader extends StatelessWidget implements PreferredSizeWidget {
       value: SystemUiOverlayStyle.light,
       child: Material(
         color: CnvColors.background,
+        shape: tabs == null ? null : const Border(bottom: BorderSide(color: CnvColors.border)),
         child: SafeArea(
           bottom: false,
           child: SizedBox(
             height: _barHeight,
             child: Padding(
-              padding: const EdgeInsets.only(left: 20, right: 8),
+              padding: EdgeInsets.only(left: tabs == null ? 20 : 40, right: tabs == null ? 8 : 32),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [const CnvTitle(), const SizedBox(height: 3), DataStatus(store: store)],
+                  if (tabs case final t?) ...[
+                    SizedBox(
+                      width: 250,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [const CnvTitle(), const SizedBox(height: 2), DataStatus(store: store)],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 28),
+                    Expanded(child: t),
+                  ] else
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [const CnvTitle(), const SizedBox(height: 3), DataStatus(store: store)],
+                      ),
+                    ),
                   IconButton(
                     tooltip: 'Aggiorna i dati',
                     onPressed: store.refreshing ? null : store.refresh,

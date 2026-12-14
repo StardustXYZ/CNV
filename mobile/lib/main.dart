@@ -21,6 +21,7 @@ import 'pages/update_widgets.dart';
 import 'theme.dart';
 import 'widgets/friendly_error_view.dart';
 import 'widgets/page_parts.dart';
+import 'widgets/wide.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -165,7 +166,8 @@ class _CnvAppState extends State<CnvApp> {
                   color: Colors.black,
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: phoneWidth),
+                      // A wide screen uses all of it, with the layout made for it (widgets/wide.dart)
+                      constraints: BoxConstraints(maxWidth: isWide(context) ? double.infinity : phoneWidth),
                       child: Stack(
                         children: [
                           child!,
