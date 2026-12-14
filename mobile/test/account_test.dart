@@ -284,6 +284,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.deleted, isEmpty);
 
+      // Closing the window without a button (a touch outside it) is "Annulla" too
+      await tester.tap(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Non si può annullare'), findsNothing);
+      expect(backend.deleted, isEmpty);
+
       await tester.ensureVisible(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));

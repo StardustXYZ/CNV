@@ -140,7 +140,7 @@ class _VoteButton extends StatelessWidget {
 
 /// "Dove l'hai visto?": the cinemas that show the film (all of them if none), with today's
 /// times; a touch saves it with today's date, "Salta" keeps the ✓ without a cinema.
-Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, PersonalStore personal, {String? today}) async {
+Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, PersonalStore personal, {required String today}) async {
   final showing = {for (final s in data.shows) if (s.filmId == film.id) s.cinema};
   final cinemas = [for (final c in data.cinemas) if (showing.isEmpty || showing.contains(c.slug)) c];
   String detail(Cinema c) {

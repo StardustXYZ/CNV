@@ -106,7 +106,7 @@ class AppInfoBox extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionTitle('App', margin: EdgeInsets.only(top: 6, bottom: 16)),
-        ProfileCard(padding: const EdgeInsets.symmetric(vertical: 6), gap: 0, children: rows),
+        CnvCard(padding: const EdgeInsets.symmetric(vertical: 6), gap: 0, children: rows),
         if (store?.problem case final p?) ...[const SizedBox(height: 8), StatusNote(p, tone: NoteTone.warn)],
       ],
     );

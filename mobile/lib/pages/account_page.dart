@@ -172,7 +172,7 @@ class AccountHeader extends StatelessWidget {
           ),
         ]);
       }
-      children.add(ProfileCard(children: card));
+      children.add(CnvCard(children: card));
     } else {
       final name = user.name ?? '';
       children.add(
@@ -284,7 +284,7 @@ class AccountActions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionTitle('Account', margin: EdgeInsets.only(top: 22, bottom: 16)),
-        ProfileCard(
+        CnvCard(
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
           children: [
             Row(
@@ -305,7 +305,7 @@ class AccountActions extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        ProfileCard(
+        CnvCard(
           padding: EdgeInsets.zero,
           children: [
             ProfileRow(
@@ -610,7 +610,7 @@ class NotificationsBox extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionTitle('Notifiche', margin: EdgeInsets.only(top: 22, bottom: 16)),
-        ProfileCard(
+        CnvCard(
           children: [
             const Text(
               'Quando arrivano film nuovi in sala. Con “Solo i miei V” solo quelli che hai segnato V.',

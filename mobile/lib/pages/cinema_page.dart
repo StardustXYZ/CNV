@@ -184,7 +184,7 @@ class _CinemaFilmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ProfileCard(
+    return CnvCard(
       gap: 14,
       children: [
         Row(

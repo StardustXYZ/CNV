@@ -62,7 +62,7 @@ class ProfiloPage extends StatelessWidget {
             ),
             const NotificationsBox(),
             const SectionTitle('Copia dei voti', margin: EdgeInsets.only(top: 22, bottom: 16)),
-            ProfileCard(
+            CnvCard(
               children: [
                 const Text(
                   kIsWeb

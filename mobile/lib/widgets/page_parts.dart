@@ -115,9 +115,9 @@ class EmptyPage extends StatelessWidget {
   }
 }
 
-/// A card of the Profilo page: the darker box with rounded corners that holds a part of it.
-class ProfileCard extends StatelessWidget {
-  const ProfileCard({super.key, required this.children, this.padding = const EdgeInsets.all(16), this.gap = 12});
+/// A card: the darker box with rounded corners that holds a part of a page.
+class CnvCard extends StatelessWidget {
+  const CnvCard({super.key, required this.children, this.padding = const EdgeInsets.all(16), this.gap = 12});
 
   final List<Widget> children;
   final EdgeInsetsGeometry padding;

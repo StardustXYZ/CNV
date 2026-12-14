@@ -36,6 +36,14 @@ void main() {
     expect(inMenu(find.textContaining('1 film ancora oggi')), findsNWidgets(2));
   });
 
+  testWidgets('late in the evening the choice of the cinema does not count zero films', (tester) async {
+    await openApp(tester, now: DateTime(2026, 11, 14, 23));
+    await openMenu(tester);
+
+    expect(inMenu(find.text('Cinema Garden')), findsOneWidget);
+    expect(inMenu(find.textContaining('ancora oggi')), findsNothing);
+  });
+
   testWidgets('cinema page: the films coming here, with the date at this cinema', (tester) async {
     await openApp(tester);
     await openMenu(tester);
