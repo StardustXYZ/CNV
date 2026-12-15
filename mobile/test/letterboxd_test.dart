@@ -169,6 +169,22 @@ void main() {
       expect(find.text('DA ESPORTARE'), findsOneWidget);
     });
 
+    testWidgets('Visti on a PC: the statistics on the left, the diary and the films on the right', (tester) async {
+      tester.view.physicalSize = const Size(1400, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(gone(), offline: false)), personal: votes()));
+      await tester.tap(find.text('Visti'));
+      await tester.pumpAndSettle();
+
+      final stats = tester.getCenter(find.text('cinema più frequentato'));
+      final steps = tester.getCenter(find.text('Scarica CSV per il diario'));
+      final list = tester.getCenter(find.text('ELENCO'));
+      expect(stats.dx, lessThan(steps.dx));
+      expect(list.dx, greaterThan(stats.dx));
+      expect(list.dy, greaterThan(steps.dy));
+    });
+
     testWidgets('Visti: statistics, the diary file, and the cinema corrected', (tester) async {
       final personal = await open(tester, 'Visti');
       final page = find.byType(VistiPage);

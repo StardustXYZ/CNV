@@ -12,6 +12,7 @@ import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 import '../widgets/vote_buttons.dart';
+import '../widgets/wide.dart';
 import 'film_page.dart';
 
 /// "Visti": films marked ✓, with day and cinema to correct, the statistics, and the file
@@ -31,58 +32,87 @@ class VistiPage extends StatelessWidget {
     final ready = toDiary(data, personal);
     final missing = [for (final f in films) if (!personal.diary.containsKey(f.id) && f.tmdbId == null) f];
 
+    final title = Semantics(
+      header: true,
+      child: Text('VISTI', semanticsLabel: 'Visti', style: CnvText.pageTitle),
+    );
+    const nothing = EmptyPage(
+      text: 'Nessun film visto per ora.',
+      detail: 'Quando vedi un film al cinema, segnalo con l’occhio.',
+    );
+    final intro = Text(
+      'I film che hai visto, con giorno e cinema. Da qui vanno nel diario di Letterboxd.',
+      style: CnvText.body.copyWith(color: CnvColors.textMuted),
+    );
+    final steps = ExportSteps(
+      count: ready.length,
+      label: 'film per il diario',
+      note: 'con il giorno in cui li hai visti',
+      downloadLabel: 'Scarica CSV per il diario',
+      importNote: 'Impostazioni → Importa ed esporta → Importa i tuoi dati.',
+      doneTitle: 'Segnali come importati',
+      onDownload: () => shareTextFile(context, 'letterboxd_diario_$today.csv', diaryCsv(ready, personal.seen), 'text/csv'),
+      onImported: () async {
+        if (await confirmImported(context)) await personal.markDiary([for (final f in ready) f.id], today);
+      },
+    );
+    const listHeader = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        SectionTitle('Elenco', margin: EdgeInsets.zero),
+        SizedBox(width: 8),
+        Expanded(
+          child: Text('giorno e cinema si correggono qui', textAlign: TextAlign.right, style: CnvText.secondary),
+        ),
+      ],
+    );
+
+    if (isWide(context) && films.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: store.refresh,
+        child: WidePage(controller: scroll, children: [title, const SizedBox(height: 6), nothing]),
+      );
+    }
+    // On a PC: title and statistics on the left, the diary and the films on the right
+    if (isWide(context)) {
+      return RefreshIndicator(
+        onRefresh: store.refresh,
+        child: WideColumns(
+          controller: scroll,
+          sideWidth: null,
+          side: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 6), intro]),
+            SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today)),
+          ],
+          main: [
+            if (ready.isNotEmpty) steps,
+            if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
+            listHeader,
+            for (final f in films) _SeenCard(film: f, store: store, today: today),
+          ],
+        ),
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: store.refresh,
       child: ListView(
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 24),
         children: [
-          Semantics(
-            header: true,
-            child: Text('VISTI', semanticsLabel: 'Visti', style: CnvText.pageTitle),
-          ),
+          title,
           const SizedBox(height: 6),
           if (films.isEmpty)
-            const EmptyPage(
-              text: 'Nessun film visto per ora.',
-              detail: 'Quando vedi un film al cinema, segnalo con l’occhio.',
-            )
+            nothing
           else ...[
-            Text(
-              'I film che hai visto, con giorno e cinema. Da qui vanno nel diario di Letterboxd.',
-              style: CnvText.body.copyWith(color: CnvColors.textMuted),
-            ),
+            intro,
             const SizedBox(height: 16),
             SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today)),
             const SizedBox(height: 16),
-            if (ready.isNotEmpty) ...[
-              ExportSteps(
-                count: ready.length,
-                label: 'film per il diario',
-                note: 'con il giorno in cui li hai visti',
-                downloadLabel: 'Scarica CSV per il diario',
-                importNote: 'Impostazioni → Importa ed esporta → Importa i tuoi dati.',
-                doneTitle: 'Segnali come importati',
-                onDownload: () =>
-                    shareTextFile(context, 'letterboxd_diario_$today.csv', diaryCsv(ready, personal.seen), 'text/csv'),
-                onImported: () async {
-                  if (await confirmImported(context)) await personal.markDiary([for (final f in ready) f.id], today);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
+            if (ready.isNotEmpty) ...[steps, const SizedBox(height: 16)],
             if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
             const SizedBox(height: 6),
-            const Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                SectionTitle('Elenco', margin: EdgeInsets.zero),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text('giorno e cinema si correggono qui', textAlign: TextAlign.right, style: CnvText.secondary),
-                ),
-              ],
-            ),
+            listHeader,
             const SizedBox(height: 16),
             for (final f in films)
               Padding(
