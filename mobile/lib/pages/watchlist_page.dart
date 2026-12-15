@@ -60,7 +60,7 @@ class WatchlistPage extends StatelessWidget {
       child: Column(
         children: [
           for (final (i, f) in ready.indexed) ...[
-            if (i > 0) const Divider(height: 29, thickness: 1, color: CnvColors.border),
+            if (i > 0) Divider(height: 29, thickness: 1, color: CnvColors.border),
             _WatchRow(film: f, vote: personal.vote(f.id)!, today: today, onTap: () => _open(context, f.id)),
           ],
         ],
@@ -73,10 +73,10 @@ class WatchlistPage extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-          side: const BorderSide(color: CnvColors.border),
+          side: BorderSide(color: CnvColors.border),
         ),
         child: ExpansionTile(
-          leading: const Icon(Icons.folder_outlined, size: 20, color: CnvColors.textMuted),
+          leading: Icon(Icons.folder_outlined, size: 20, color: CnvColors.textMuted),
           title: Text('Già esportati (${done.length})', style: CnvText.body),
           children: [
             for (final f in done)

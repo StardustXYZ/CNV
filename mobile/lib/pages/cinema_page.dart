@@ -103,7 +103,7 @@ class _CinemaPageState extends State<CinemaPage> {
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(64, 46),
                               foregroundColor: CnvColors.text,
-                              side: const BorderSide(color: CnvColors.border),
+                              side: BorderSide(color: CnvColors.border),
                             ),
                             onPressed: () => openLink(context, cinema.url),
                             icon: const Icon(Icons.open_in_new, size: 18),
@@ -115,7 +115,7 @@ class _CinemaPageState extends State<CinemaPage> {
                     ),
                   ),
                   if (days.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(CnvSizes.pageMargin, 30, CnvSizes.pageMargin, 0),
                       child: Text('Il sito del cinema non ha spettacoli in programma.',
                           textAlign: TextAlign.center, style: TextStyle(color: CnvColors.textMuted)),
@@ -129,7 +129,7 @@ class _CinemaPageState extends State<CinemaPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SizedBox(height: 12),
-                          const Text('Tocca un orario: si apre la pagina d’acquisto sul sito del cinema.',
+                          Text('Tocca un orario: si apre la pagina d’acquisto sul sito del cinema.',
                               style: CnvText.secondary),
                           if (todayOver) ...[
                             const SizedBox(height: 12),
@@ -154,7 +154,7 @@ class _CinemaPageState extends State<CinemaPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SectionTitle('In arrivo qui', margin: EdgeInsets.only(top: 28, bottom: 8)),
-                          const Text('I film che questo cinema proietterà o annuncia.', style: CnvText.secondary),
+                          Text('I film che questo cinema proietterà o annuncia.', style: CnvText.secondary),
                           const SizedBox(height: 12),
                           for (final c in coming) ComingCard(coming: c, today: programme.day, store: widget.store),
                         ],
@@ -247,14 +247,14 @@ class CinemaName extends StatelessWidget {
           TextSpan(children: [
             TextSpan(
               text: cinema?.nameOnly ?? slug,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: CnvColors.text,
                 decoration: TextDecoration.underline,
                 decorationColor: CnvColors.textMuted,
               ),
             ),
-            if (note ?? city case final t?) TextSpan(text: ' · $t', style: const TextStyle(color: CnvColors.textMuted)),
+            if (note ?? city case final t?) TextSpan(text: ' · $t', style: TextStyle(color: CnvColors.textMuted)),
           ]),
           style: small ? CnvText.secondary : CnvText.body,
         ),
@@ -375,7 +375,7 @@ class _CinemaChoice extends StatelessWidget {
                           ? Container(
                               width: 10,
                               height: 10,
-                              decoration: const BoxDecoration(color: CnvColors.accent, shape: BoxShape.circle),
+                              decoration: BoxDecoration(color: CnvColors.accent, shape: BoxShape.circle),
                             )
                           : null,
                     ),

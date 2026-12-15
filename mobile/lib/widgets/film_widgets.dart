@@ -71,10 +71,10 @@ class Poster extends StatelessWidget {
 
 /// "2026 · Commedia · 1h 54m", plus "Evento" for special screenings.
 class FilmMeta extends StatelessWidget {
-  const FilmMeta({super.key, required this.film, this.style = CnvText.secondary});
+  const FilmMeta({super.key, required this.film, this.style});
 
   final Film film;
-  final TextStyle style;
+  final TextStyle? style; // the grey secondary text when not given
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +88,7 @@ class FilmMeta extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (parts.isNotEmpty) Text(parts.join(' · '), style: style),
+        if (parts.isNotEmpty) Text(parts.join(' · '), style: style ?? CnvText.secondary),
         if (film.event)
           const EventBadge(),
       ],
@@ -104,7 +104,7 @@ class EventBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
         decoration: BoxDecoration(border: Border.all(color: CnvColors.accent), borderRadius: BorderRadius.circular(4)),
-        child: const Text('Evento', style: TextStyle(fontSize: 11, color: CnvColors.accent)),
+        child: Text('Evento', style: TextStyle(fontSize: 11, color: CnvColors.accent)),
       );
 }
 
@@ -132,7 +132,7 @@ class NotUpdatedNotice extends StatelessWidget {
       decoration: BoxDecoration(
         color: CnvColors.surface,
         borderRadius: BorderRadius.circular(8),
-        border: const Border(left: BorderSide(color: CnvColors.red, width: 3)),
+        border: Border(left: BorderSide(color: CnvColors.red, width: 3)),
       ),
       child: Text(
         "⚠️ All'ultimo aggiornamento non ha risposto il sito di $names: "
@@ -165,7 +165,7 @@ class TimePill extends StatelessWidget {
       child: Material(
         color: CnvColors.surface2,
         // A ticket: notches on the sides, as a stub torn from the roll
-        shape: const TicketBorder(radius: 10, notch: 5, side: BorderSide(color: CnvColors.border)),
+        shape: TicketBorder(radius: 10, notch: 5, side: BorderSide(color: CnvColors.border)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           customBorder: const TicketBorder(radius: 10, notch: 5),
@@ -183,9 +183,9 @@ class TimePill extends StatelessWidget {
                   Text.rich(
                     TextSpan(children: [
                       TextSpan(text: place),
-                      if (show.originalLanguage) const TextSpan(text: ' · V.O.', style: TextStyle(color: CnvColors.accent)),
+                      if (show.originalLanguage) TextSpan(text: ' · V.O.', style: TextStyle(color: CnvColors.accent)),
                       if (show.age != null)
-                        TextSpan(text: ' · ${show.age}+', style: const TextStyle(color: CnvColors.yellow)),
+                        TextSpan(text: ' · ${show.age}+', style: TextStyle(color: CnvColors.yellow)),
                     ]),
                     style: CnvText.small,
                   ),

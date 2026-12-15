@@ -98,7 +98,7 @@ class _FilmPageState extends State<FilmPage> {
           if (_sitePages(data, film, releases) case final pages when pages.isNotEmpty) ...[
             _block(const SectionTitle('Sui siti dei cinema', margin: EdgeInsets.zero), top: 6, gap: 10),
             _block(
-              const Text(
+              Text(
                 'La scheda del film sul sito di ogni cinema che lo proietta o lo annuncia.',
                 style: CnvText.secondary,
               ),
@@ -217,7 +217,7 @@ class _FilmPageState extends State<FilmPage> {
     return [
       _block(const SectionTitle('Spettacoli', margin: EdgeInsets.zero), top: 6, gap: 10),
       _block(
-        const Text("Tocca un orario per aprire la pagina d'acquisto sul sito del cinema.", style: CnvText.secondary),
+        Text("Tocca un orario per aprire la pagina d'acquisto sul sito del cinema.", style: CnvText.secondary),
       ),
       Padding(
         padding: const EdgeInsets.only(bottom: _gap),
@@ -234,7 +234,7 @@ class _FilmPageState extends State<FilmPage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Divider(height: 1, thickness: 1, color: CnvColors.border),
+              Divider(height: 1, thickness: 1, color: CnvColors.border),
               const SizedBox(height: 6),
               CinemaName(cinema: programme.data.cinemasBySlug[c.key], slug: c.key, store: widget.store),
               TimePills(bySala: c.value, showEnd: true),
@@ -254,7 +254,7 @@ class _FilmPageState extends State<FilmPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.file_download_outlined, size: 20, color: CnvColors.accent),
+          Icon(Icons.file_download_outlined, size: 20, color: CnvColors.accent),
           const SizedBox(width: 10),
           Expanded(
             child: Text.rich(
@@ -264,7 +264,7 @@ class _FilmPageState extends State<FilmPage> {
                   if (i > 0) const TextSpan(text: ', '),
                   TextSpan(
                     text: data.cinemasBySlug[r.cinema]?.nameOnly ?? r.cinema,
-                    style: const TextStyle(color: CnvColors.text),
+                    style: TextStyle(color: CnvColors.text),
                   ),
                   if (r.date != null) TextSpan(text: ' (dal ${longDate(r.date!, today)})'),
                 ],
@@ -317,7 +317,7 @@ class _Credit extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Text.rich(TextSpan(children: [
-          TextSpan(text: '$label: ', style: const TextStyle(color: CnvColors.textMuted)),
+          TextSpan(text: '$label: ', style: TextStyle(color: CnvColors.textMuted)),
           TextSpan(text: names),
         ]), style: CnvText.body),
       );

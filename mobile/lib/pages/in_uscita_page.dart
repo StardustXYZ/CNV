@@ -235,7 +235,7 @@ class _DateGroup extends StatelessWidget {
           Expanded(
             child: Container(
               padding: const EdgeInsets.only(bottom: 18),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: CnvColors.border))),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: CnvColors.border))),
               child: Column(
                 children: [
                   for (final (i, c) in films.indexed) ...[
@@ -332,7 +332,7 @@ class _UndatedFilms extends StatelessWidget {
       child: Column(
         children: [
           for (final (i, c) in films.indexed) ...[
-            if (i > 0) const Divider(height: 29, thickness: 1, color: CnvColors.border),
+            if (i > 0) Divider(height: 29, thickness: 1, color: CnvColors.border),
             Row(
               children: [
                 Expanded(
@@ -549,7 +549,7 @@ class _DayCell extends StatelessWidget {
         color: selected ? CnvColors.accent : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: isToday ? const BorderSide(color: CnvColors.text, width: 1.5) : BorderSide.none,
+          side: isToday ? BorderSide(color: CnvColors.text, width: 1.5) : BorderSide.none,
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -627,7 +627,7 @@ class ComingCard extends StatelessWidget {
                   FilmMeta(film: film),
                   const SizedBox(height: 6),
                   Text(coming.first == null ? 'Data da definire' : 'Dal ${longDate(coming.first!, today)}',
-                        style: const TextStyle(fontSize: 13, color: CnvColors.accent)),
+                        style: TextStyle(fontSize: 13, color: CnvColors.accent)),
                   const SizedBox(height: 10),
                   VoteButtons(film: film, data: store.data!, today: today),
                 ],

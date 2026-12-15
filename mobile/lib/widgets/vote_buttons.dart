@@ -10,7 +10,8 @@ import 'spring_sheet.dart';
 /// The symbol of each vote, and the one of the vote given.
 const voteIcons = {'V': Icons.bookmark_outline, '?': Icons.question_mark, 'S': Icons.visibility_outlined};
 const _activeIcons = {'V': Icons.bookmark, '?': Icons.question_mark, 'S': Icons.visibility};
-const _activeColors = {'V': CnvColors.green, '?': CnvColors.yellow, 'S': CnvColors.accent};
+// A getter: the colours of the theme chosen now
+Map<String, Color> get _activeColors => {'V': CnvColors.green, '?': CnvColors.yellow, 'S': CnvColors.accent};
 
 /// How the votes look: buttons as wide as the card, small squares, or wide and tall.
 enum VoteLook { wide, squares, tall }
@@ -63,7 +64,7 @@ class VoteButtons extends StatelessWidget {
             padding: const EdgeInsets.only(top: 5),
             child: Text(
               'Visto${seen.date != null ? ' il ${longDate(seen.date!, today)}' : ''}${seen.cinema != null ? ' · ${data.cinemasBySlug[seen.cinema]?.name ?? seen.cinema}' : ''}',
-              style: const TextStyle(fontSize: 12, color: CnvColors.accent),
+              style: TextStyle(fontSize: 12, color: CnvColors.accent),
             ),
           ),
       ],
@@ -186,7 +187,7 @@ Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, Persona
                             ],
                           ),
                         ),
-                        const Icon(Icons.chevron_right, size: 18, color: CnvColors.textMuted),
+                        Icon(Icons.chevron_right, size: 18, color: CnvColors.textMuted),
                       ],
                     ),
                   ),

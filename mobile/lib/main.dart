@@ -13,7 +13,9 @@ import 'data/firebase_web.dart';
 import 'data/notifications.dart';
 import 'data/personal.dart';
 import 'data/repository.dart';
+import 'data/storage.dart';
 import 'data/sync.dart';
+import 'data/theme_choice.dart';
 import 'data/updates.dart';
 import 'home.dart';
 import 'pages/account_page.dart';
@@ -48,8 +50,11 @@ Future<void> main() async {
       debugPrint('Versione non letta: $err');
     }
   }
+  final theme = ThemeChoice();
+  await theme.load(); // before the first frame: no flash of the default colours
   runApp(
     CnvApp(
+      theme: theme,
       updates: updates,
       account: account,
       notifications: !kIsWeb && backend != null && push != null ? NotificationStore(account, backend, push) : null,
@@ -71,6 +76,7 @@ class CnvApp extends StatefulWidget {
     this.notifications,
     this.foreground,
     this.updates,
+    this.theme,
   });
 
   final DataStore? store; // given by the tests; otherwise the app downloads the real data
@@ -79,6 +85,7 @@ class CnvApp extends StatefulWidget {
   final NotificationStore? notifications; // without it, no notifications
   final Stream<String>? foreground; // notifications arrived with the app open
   final UpdateStore? updates; // newer versions on GitHub (none in the tests)
+  final ThemeChoice? theme; // the colours picked in Profilo (the first theme in the tests)
 
   @override
   State<CnvApp> createState() => _CnvAppState();
@@ -88,6 +95,7 @@ class _CnvAppState extends State<CnvApp> {
   late final DataStore _store = widget.store ?? DataStore(DataRepository());
   late final PersonalStore _personal = widget.personal ?? PersonalStore();
   late final AccountStore _account = widget.account ?? AccountStore(null);
+  late final ThemeChoice _theme = widget.theme ?? ThemeChoice(storage: MemoryStorage());
   VoteSync? _sync;
   StreamSubscription<String>? _foreground;
   String? _notice; // the notification arrived with the app open, shown at the top
@@ -98,6 +106,8 @@ class _CnvAppState extends State<CnvApp> {
   void initState() {
     super.initState();
     _store.addListener(_applyMerges);
+    _theme.addListener(_themeChanged);
+    HomeShell.openPage = 0; // a new start opens In sala
     if (widget.personal == null) {
       // The votes saved on the phone first, then the account: they are merged, not replaced
       _personal.load().then((_) {
@@ -114,6 +124,9 @@ class _CnvAppState extends State<CnvApp> {
     _foreground = widget.foreground?.listen(_showNotice);
   }
 
+  // Every page reads the colours when it is built: all of the app is built again, on the same page
+  void _themeChanged() => setState(() {});
+
   void _showNotice(String? text) {
     _noticeTimer?.cancel();
     if (text != null) _noticeTimer = Timer(const Duration(seconds: 8), () => _showNotice(null));
@@ -129,6 +142,7 @@ class _CnvAppState extends State<CnvApp> {
   @override
   void dispose() {
     _store.removeListener(_applyMerges);
+    _theme.removeListener(_themeChanged);
     _sync?.dispose();
     _foreground?.cancel();
     _noticeTimer?.cancel();
@@ -142,7 +156,9 @@ class _CnvAppState extends State<CnvApp> {
   @override
   Widget build(BuildContext context) {
     // Above the navigator: the film and cinema pages opened on top see the votes too
-    return UpdateScope(
+    return ThemeScope(
+      store: _theme,
+      child: UpdateScope(
       store: widget.updates,
       child: NotificationScope(
         store: widget.notifications,
@@ -151,6 +167,7 @@ class _CnvAppState extends State<CnvApp> {
           child: PersonalScope(
             store: _personal,
             child: MaterialApp(
+              key: ValueKey(_theme.palette.id), // a new theme: everything built again
               title: 'CNV',
               debugShowCheckedModeBanner: false,
               theme: cnvTheme(),
@@ -200,6 +217,7 @@ class _CnvAppState extends State<CnvApp> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

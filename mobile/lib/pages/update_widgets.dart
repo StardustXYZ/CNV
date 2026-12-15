@@ -45,7 +45,7 @@ class UpdateBanner extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.system_update, color: CnvColors.accent),
+                Icon(Icons.system_update, color: CnvColors.accent),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text('È uscita la versione ${release.version} di CNV',

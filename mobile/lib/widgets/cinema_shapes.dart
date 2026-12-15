@@ -152,11 +152,11 @@ class _Bulbs extends CustomPainter {
 /// A film reel: the round case with five holes and the hub. Still on the empty pages, turning while the
 /// data is downloaded (still if the phone asks for less motion).
 class FilmReel extends StatefulWidget {
-  const FilmReel({super.key, this.size = 72, this.spinning = false, this.color = CnvColors.textMuted});
+  const FilmReel({super.key, this.size = 72, this.spinning = false, this.color});
 
   final double size;
   final bool spinning;
-  final Color color;
+  final Color? color; // the theme's grey when not given
 
   @override
   State<FilmReel> createState() => _FilmReelState();
@@ -197,7 +197,7 @@ class _FilmReelState extends State<FilmReel> with SingleTickerProviderStateMixin
     return ExcludeSemantics(
       child: RotationTransition(
         turns: _turn,
-        child: CustomPaint(size: Size.square(widget.size), painter: _ReelPainter(widget.color)),
+        child: CustomPaint(size: Size.square(widget.size), painter: _ReelPainter(widget.color ?? CnvColors.textMuted)),
       ),
     );
   }

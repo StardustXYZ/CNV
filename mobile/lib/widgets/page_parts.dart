@@ -32,7 +32,7 @@ class TitleSearchBar extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 14),
-          const Icon(Icons.search, size: 20, color: CnvColors.textMuted),
+          Icon(Icons.search, size: 20, color: CnvColors.textMuted),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -59,7 +59,7 @@ class TitleSearchBar extends StatelessWidget {
               },
             ),
           if (onFilters != null) ...[
-            const SizedBox(height: 44, child: VerticalDivider(width: 1, color: CnvColors.border)),
+            SizedBox(height: 44, child: VerticalDivider(width: 1, color: CnvColors.border)),
             Semantics(
               expanded: filtersOpen,
               child: TextButton.icon(
@@ -200,7 +200,7 @@ class ProfileRow extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 18, color: CnvColors.textMuted),
+              Icon(Icons.chevron_right, size: 18, color: CnvColors.textMuted),
             ],
           ),
         ),
@@ -237,10 +237,10 @@ class CnvDialog extends StatelessWidget {
         ? OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               foregroundColor: CnvColors.text,
-              side: const BorderSide(color: CnvColors.red, width: 1.5),
+              side: BorderSide(color: CnvColors.red, width: 1.5),
             ),
             onPressed: onConfirm,
-            icon: const Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.red),
+            icon: Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.red),
             label: Text(confirm),
           )
         : FilledButton(onPressed: onConfirm, child: Text(confirm));
@@ -249,7 +249,7 @@ class CnvDialog extends StatelessWidget {
       insetPadding: const EdgeInsets.symmetric(horizontal: CnvSizes.pageMargin, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(CnvSizes.dialogRadius),
-        side: const BorderSide(color: CnvColors.border),
+        side: BorderSide(color: CnvColors.border),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -330,7 +330,7 @@ class NotificationNotice extends StatelessWidget {
         color: CnvColors.surface2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-          side: const BorderSide(color: CnvColors.yellow),
+          side: BorderSide(color: CnvColors.yellow),
         ),
         elevation: 6,
         child: InkWell(
@@ -340,7 +340,7 @@ class NotificationNotice extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                const Icon(Icons.notifications_outlined, color: CnvColors.yellow),
+                Icon(Icons.notifications_outlined, color: CnvColors.yellow),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

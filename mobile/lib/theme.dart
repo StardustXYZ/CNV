@@ -1,18 +1,120 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// The colours of CNV, the same on the phone and in the browser.
+/// A set of colours for the whole app: the user picks one in Profilo (only dark ones, like a
+/// cinema). Every text colour is checked for a contrast of at least 4.5 on the cards.
+class CnvPalette {
+  const CnvPalette({
+    required this.id,
+    required this.name,
+    required this.background,
+    required this.surface,
+    required this.surface2,
+    required this.border,
+    required this.text,
+    required this.textMuted,
+    required this.accent,
+    required this.onAccent,
+    required this.green,
+    required this.yellow,
+    required this.red,
+  });
+
+  final String id; // saved on the device
+  final String name; // shown in Profilo
+  final Color background;
+  final Color surface;
+  final Color surface2;
+  final Color border;
+  final Color text;
+  final Color textMuted;
+  final Color accent; // V, times, main actions
+  final Color onAccent; // writing on the accent
+  final Color green; // ✓
+  final Color yellow; // ?
+  final Color red; // errors and delete
+}
+
+/// The themes to choose from; the first is the one of a new install.
+const cnvPalettes = [
+  CnvPalette(
+    id: 'sipario',
+    name: 'Sipario',
+    background: Color(0xFF14120F),
+    surface: Color(0xFF1E1B17),
+    surface2: Color(0xFF2A2620),
+    border: Color(0xFF3A342B),
+    text: Color(0xFFF4EFE6),
+    textMuted: Color(0xFFB5AC9E),
+    accent: Color(0xFFE8667A),
+    onAccent: Color(0xFF14120F),
+    green: Color(0xFF93BE98),
+    yellow: Color(0xFFD9A64E),
+    red: Color(0xFFFF8A7A),
+  ),
+  CnvPalette(
+    id: 'viola',
+    name: 'Viola',
+    background: Color(0xFF121212),
+    surface: Color(0xFF1E1E1E),
+    surface2: Color(0xFF2A2A2A),
+    border: Color(0xFF333333),
+    text: Color(0xFFE0E0E0),
+    textMuted: Color(0xFF9A9A9A),
+    accent: Color(0xFFBB86FC),
+    onAccent: Color(0xFF000000),
+    green: Color(0xFF4CAF50),
+    yellow: Color(0xFFFF9800),
+    red: Color(0xFFF44336),
+  ),
+  CnvPalette(
+    id: 'notte',
+    name: 'Notte',
+    background: Color(0xFF0E1218),
+    surface: Color(0xFF161C25),
+    surface2: Color(0xFF202835),
+    border: Color(0xFF2D3746),
+    text: Color(0xFFE6ECF5),
+    textMuted: Color(0xFF9BA7B9),
+    accent: Color(0xFF6FA8FF),
+    onAccent: Color(0xFF0E1218),
+    green: Color(0xFF7CC4A0),
+    yellow: Color(0xFFE0B35A),
+    red: Color(0xFFFF8A7A),
+  ),
+  CnvPalette(
+    id: 'neon',
+    name: 'Neon',
+    background: Color(0xFF120E14),
+    surface: Color(0xFF1C1620),
+    surface2: Color(0xFF272030),
+    border: Color(0xFF3A3042),
+    text: Color(0xFFF3EAF5),
+    textMuted: Color(0xFFB0A3B5),
+    accent: Color(0xFFFF6FB5),
+    onAccent: Color(0xFF120E14),
+    green: Color(0xFF8CD4A4),
+    yellow: Color(0xFFF0C060),
+    red: Color(0xFFFF7A5C),
+  ),
+];
+
+/// The colours of CNV, the same on the phone and in the browser: those of the chosen theme.
+/// When the theme changes the whole app is built again (main.dart), so every page reads the new ones.
 abstract final class CnvColors {
-  static const background = Color(0xFF121212);
-  static const surface = Color(0xFF1E1E1E);
-  static const surface2 = Color(0xFF2A2A2A);
-  static const border = Color(0xFF333333);
-  static const text = Color(0xFFE0E0E0);
-  static const textMuted = Color(0xFF9A9A9A);
-  static const accent = Color(0xFFBB86FC);
-  static const green = Color(0xFF4CAF50);
-  static const yellow = Color(0xFFFF9800);
-  static const red = Color(0xFFF44336);
+  static CnvPalette palette = cnvPalettes.first;
+
+  static Color get background => palette.background;
+  static Color get surface => palette.surface;
+  static Color get surface2 => palette.surface2;
+  static Color get border => palette.border;
+  static Color get text => palette.text;
+  static Color get textMuted => palette.textMuted;
+  static Color get accent => palette.accent;
+  static Color get onAccent => palette.onAccent;
+  static Color get green => palette.green;
+  static Color get yellow => palette.yellow;
+  static Color get red => palette.red;
 }
 
 /// Corners and heights shared by every page.
@@ -35,14 +137,14 @@ abstract final class CnvText {
     letterSpacing: 0.3,
   );
   static final pageTitle = _display.copyWith(fontSize: 44);
-  static final brand = _display.copyWith(fontSize: 28, letterSpacing: 0.5, color: CnvColors.accent);
+  static TextStyle get brand => _display.copyWith(fontSize: 28, letterSpacing: 0.5, color: CnvColors.accent);
   static final filmTitle = _display.copyWith(fontSize: 32);
   static final number = _display.copyWith(fontSize: 24, fontFeatures: const [FontFeature.tabularFigures()]);
   static final dayNumber = _display.copyWith(fontSize: 20);
   static final section = _display.copyWith(fontSize: 22);
   static const body = TextStyle(fontSize: 15, height: 1.5, letterSpacing: 0);
-  static const secondary = TextStyle(fontSize: 13, height: 1.5, letterSpacing: 0, color: CnvColors.textMuted);
-  static const small = TextStyle(fontSize: 12, height: 1.5, letterSpacing: 0, color: CnvColors.textMuted);
+  static TextStyle get secondary => TextStyle(fontSize: 13, height: 1.5, letterSpacing: 0, color: CnvColors.textMuted);
+  static TextStyle get small => TextStyle(fontSize: 12, height: 1.5, letterSpacing: 0, color: CnvColors.textMuted);
 }
 
 /// The title of a part of a page: uppercase, with a coloured bar on the left.
@@ -57,7 +159,7 @@ class SectionTitle extends StatelessWidget {
     return Container(
       margin: margin,
       padding: const EdgeInsets.only(left: 10),
-      decoration: const BoxDecoration(border: Border(left: BorderSide(color: CnvColors.accent, width: 4))),
+      decoration: BoxDecoration(border: Border(left: BorderSide(color: CnvColors.accent, width: 4))),
       child: Text(text.toUpperCase(), semanticsLabel: text, style: CnvText.section),
     );
   }
@@ -118,11 +220,11 @@ final _button = ButtonStyle(
 );
 
 ThemeData cnvTheme() {
-  const scheme = ColorScheme.dark(
+  final scheme = ColorScheme.dark(
     primary: CnvColors.accent,
-    onPrimary: Colors.black,
+    onPrimary: CnvColors.onAccent,
     secondary: CnvColors.accent,
-    onSecondary: Colors.black,
+    onSecondary: CnvColors.onAccent,
     surface: CnvColors.surface,
     onSurface: CnvColors.text,
     error: CnvColors.red,
@@ -133,7 +235,7 @@ ThemeData cnvTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     fontFamily: 'Inter',
-    textTheme: const TextTheme(bodyMedium: CnvText.body, bodyLarge: CnvText.body),
+    textTheme: TextTheme(bodyMedium: CnvText.body, bodyLarge: CnvText.body),
     scaffoldBackgroundColor: CnvColors.background,
     dividerColor: CnvColors.border,
     pageTransitionsTheme: pageTransitions,
@@ -142,7 +244,7 @@ ThemeData cnvTheme() {
       selectionHandleColor: CnvColors.accent,
       cursorColor: CnvColors.accent,
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: CnvColors.background,
       foregroundColor: CnvColors.text,
       elevation: 0,

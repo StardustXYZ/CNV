@@ -182,7 +182,7 @@ class AccountHeader extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(color: CnvColors.accent.withValues(alpha: 0.16), shape: BoxShape.circle),
-              child: const Icon(Icons.person_outline, size: 26, color: CnvColors.accent),
+              child: Icon(Icons.person_outline, size: 26, color: CnvColors.accent),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -319,10 +319,10 @@ class AccountActions extends StatelessWidget {
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             foregroundColor: CnvColors.text,
-            side: const BorderSide(color: CnvColors.red, width: 1.5),
+            side: BorderSide(color: CnvColors.red, width: 1.5),
           ),
           onPressed: account.busy ? null : () => _deleteAccount(context, account),
-          icon: const Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.red),
+          icon: Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.red),
           label: const Text('Elimina l’account'),
         ),
       ],
@@ -420,7 +420,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                   label: const Text('Accedi con Google'),
                 ),
                 gap,
-                const Row(
+                Row(
                   children: [
                     Expanded(child: Divider(height: 1)),
                     Padding(
@@ -483,14 +483,14 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                 ),
                 if (_register) ...[
                   const SizedBox(height: 6),
-                  const Text('Almeno 6 caratteri', style: CnvText.secondary),
+                  Text('Almeno 6 caratteri', style: CnvText.secondary),
                 ],
                 if (_problem != null) ...[
                   gap,
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 2),
                         child: Icon(Icons.error_outline, size: 18, color: CnvColors.red),
                       ),
@@ -506,7 +506,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                 ),
                 if (_register) ...[
                   gap,
-                  const Text(
+                  Text(
                     'Ti arriva un’email di conferma: l’account vale solo dopo aver aperto il suo link.',
                     style: CnvText.secondary,
                   ),
@@ -638,7 +638,7 @@ class NotificationsBox extends StatelessWidget {
                 onTap: enabled ? () => store.setLastDays(!store.lastDays) : null,
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

@@ -77,7 +77,7 @@ class ExportSteps extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(height: 33, thickness: 1, color: CnvColors.border),
+          Divider(height: 33, thickness: 1, color: CnvColors.border),
           _Step(
             number: 1,
             title: 'Scarica il file CSV',
@@ -98,7 +98,7 @@ class ExportSteps extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(46),
                 foregroundColor: CnvColors.text,
-                side: const BorderSide(color: CnvColors.border),
+                side: BorderSide(color: CnvColors.border),
               ),
               onPressed: onImported,
               icon: const Icon(Icons.check, size: 19),
@@ -140,7 +140,7 @@ class _Step extends StatelessWidget {
                 child: Text(
                   '$number',
                   textScaler: TextScaler.noScaling, // it stays in its circle
-                  style: const TextStyle(fontSize: 13, height: 1, fontWeight: FontWeight.w700, color: CnvColors.accent),
+                  style: TextStyle(fontSize: 13, height: 1, fontWeight: FontWeight.w700, color: CnvColors.accent),
                 ),
               ),
               if (!last)

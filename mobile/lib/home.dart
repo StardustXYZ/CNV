@@ -57,14 +57,17 @@ class HomeShell extends StatefulWidget {
 
   final DataStore store;
 
+  /// The page open now: after a change of theme the app is built again and opens here.
+  static int openPage = 0;
+
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
-  final _pager = PageController();
+  late final _pager = PageController(initialPage: _current);
   late final DataStore _store = widget.store;
-  int _current = 0;
+  int _current = HomeShell.openPage;
   final _scrollers = List.generate(cnvPages.length, (_) => ScrollController()); // one per page, to go back to the top
 
   @override
@@ -87,7 +90,7 @@ class _HomeShellState extends State<HomeShell> {
 
   void _goTo(int index) {
     HapticFeedback.selectionClick();
-    setState(() => _current = index);
+    setState(() => _current = HomeShell.openPage = index);
     _pager.animateToPage(index, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
   }
 
@@ -117,7 +120,7 @@ class _HomeShellState extends State<HomeShell> {
                       ? NoDataMessage(onRetry: _store.refresh, retrying: _store.refreshing)
                       : PageView(
                           controller: _pager,
-                          onPageChanged: (index) => setState(() => _current = index),
+                          onPageChanged: (index) => setState(() => _current = HomeShell.openPage = index),
                           children: [
                             if (ready) InSalaPage(store: _store, scroll: _scrollers[0], onOpenComing: () => _goTo(1)) else loading,
                             if (ready) InUscitaPage(store: _store, scroll: _scrollers[1]) else loading,
@@ -157,7 +160,7 @@ class _BottomMenu extends StatelessWidget {
               NavigationDestination(icon: Icon(page.icon), selectedIcon: Icon(page.selectedIcon), label: page.label),
           ],
         ),
-        const Positioned(top: 0, left: 0, right: 0, child: Divider(height: 1, thickness: 1, color: CnvColors.border)),
+        Positioned(top: 0, left: 0, right: 0, child: Divider(height: 1, thickness: 1, color: CnvColors.border)),
         Positioned(
           top: 0,
           left: 0,
@@ -170,7 +173,7 @@ class _BottomMenu extends StatelessWidget {
               alignment: Alignment(-1 + 2 * current / (count - 1), 0),
               child: FractionallySizedBox(
                 widthFactor: 1 / count,
-                child: const FractionallySizedBox(
+                child: FractionallySizedBox(
                   widthFactor: 0.48,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -224,7 +227,7 @@ class CnvHeader extends StatelessWidget implements PreferredSizeWidget {
       value: SystemUiOverlayStyle.light,
       child: Material(
         color: CnvColors.background,
-        shape: tabs == null ? null : const Border(bottom: BorderSide(color: CnvColors.border)),
+        shape: tabs == null ? null : Border(bottom: BorderSide(color: CnvColors.border)),
         child: SafeArea(
           bottom: false,
           child: SizedBox(

@@ -56,7 +56,7 @@ class VistiPage extends StatelessWidget {
         if (await confirmImported(context)) await personal.markDiary([for (final f in ready) f.id], today);
       },
     );
-    const listHeader = Row(
+    final listHeader = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         SectionTitle('Elenco', margin: EdgeInsets.zero),
@@ -174,12 +174,12 @@ class _SeenCard extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.theaters),
                 title: Text(e.value),
-                trailing: e.key == current ? const Icon(Icons.check, color: CnvColors.accent) : null,
+                trailing: e.key == current ? Icon(Icons.check, color: CnvColors.accent) : null,
                 onTap: () => Navigator.of(sheet).pop(e.key),
               ),
             ListTile(
-              leading: const Icon(Icons.close, color: CnvColors.textMuted),
-              title: const Text('Non indicato', style: TextStyle(color: CnvColors.textMuted)),
+              leading: Icon(Icons.close, color: CnvColors.textMuted),
+              title: Text('Non indicato', style: TextStyle(color: CnvColors.textMuted)),
               onTap: () => Navigator.of(sheet).pop(''),
             ),
           ],
@@ -295,7 +295,7 @@ class _PillButton extends StatelessWidget {
         minimumSize: const Size(0, CnvSizes.touchTarget),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         foregroundColor: CnvColors.text,
-        side: const BorderSide(color: CnvColors.border),
+        side: BorderSide(color: CnvColors.border),
         shape: const StadiumBorder(),
       ),
       onPressed: onTap,
@@ -334,7 +334,7 @@ class SeenStatsView extends StatelessWidget {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Text('Genere più visto', style: CnvText.secondary),
+                  Text('Genere più visto', style: CnvText.secondary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

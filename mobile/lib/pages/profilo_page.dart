@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../data/personal.dart';
 import '../data/repository.dart';
+import '../data/theme_choice.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
 import '../widgets/cinema_shapes.dart';
@@ -100,7 +101,7 @@ class ProfiloPage extends StatelessWidget {
           controller: scroll,
           sideWidth: null,
           side: [const AccountHeader(), votesPart, copyPart],
-          main: const [AppInfoBox(), AccountActions()],
+          main: const [ThemePicker(), AppInfoBox(), AccountActions()],
         ),
       );
     }
@@ -120,6 +121,8 @@ class ProfiloPage extends StatelessWidget {
             votesPart,
             const SizedBox(height: 16),
             copyPart,
+            const SizedBox(height: 22),
+            const ThemePicker(),
             const SizedBox(height: 22),
             const AppInfoBox(),
             const AccountActions(),
@@ -210,6 +213,129 @@ class _CountTicket extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Colori": the themes to pick from, each drawn with its own colours. Only on this device.
+class ThemePicker extends StatelessWidget {
+  const ThemePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final choice = ThemeScope.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Colori', margin: EdgeInsets.only(top: 6, bottom: 16)),
+        Text('Scegli i colori dell’app. Valgono solo $onThisDevice.', style: CnvText.secondary),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, box) {
+            const space = 8.0;
+            // Four in a row when there is room, otherwise two
+            final perRow = box.maxWidth >= 4 * 84 + 3 * space ? 4 : 2;
+            final width = (box.maxWidth - (perRow - 1) * space) / perRow;
+            return Wrap(
+              spacing: space,
+              runSpacing: space,
+              children: [
+                for (final p in cnvPalettes)
+                  SizedBox(
+                    width: width,
+                    child: _ThemeSample(
+                      palette: p,
+                      chosen: p.id == choice.palette.id,
+                      onTap: () => choice.choose(p.id),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// One theme: a small page in its colours (a card, a time, the three votes) and its name.
+class _ThemeSample extends StatelessWidget {
+  const _ThemeSample({required this.palette, required this.chosen, required this.onTap});
+
+  final CnvPalette palette;
+  final bool chosen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    Widget dot(Color c) => Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+        );
+    return Semantics(
+      button: true,
+      selected: chosen,
+      label: 'Tema ${p.name}',
+      excludeSemantics: true,
+      child: Material(
+        color: p.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CnvSizes.buttonRadius),
+          side: BorderSide(color: chosen ? CnvColors.accent : p.border, width: chosen ? 2.5 : 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(8)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(6)),
+                        child: Text('21:30', style: CnvText.number.copyWith(fontSize: 16, color: p.accent)),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          dot(p.accent),
+                          const SizedBox(width: 4),
+                          dot(p.yellow),
+                          const SizedBox(width: 4),
+                          dot(p.green),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: CnvText.body.copyWith(color: p.text, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    if (chosen) Icon(Icons.check_circle, size: 18, color: p.accent),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

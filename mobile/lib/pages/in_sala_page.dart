@@ -244,7 +244,7 @@ class _InSalaPageState extends State<InSalaPage> {
               ],
             ),
             const SizedBox(height: 8),
-            const Text('Voto', style: CnvText.secondary),
+            Text('Voto', style: CnvText.secondary),
             const SizedBox(height: 4),
             chips<String?>(
               const [(null, 'Tutti'), ('', 'Da votare'), ('V', 'Voglio vederlo'), ('?', 'Indeciso')],
@@ -252,7 +252,7 @@ class _InSalaPageState extends State<InSalaPage> {
               (v) => _vote = v,
             ),
             const SizedBox(height: 8),
-            const Text('Orario', style: CnvText.secondary),
+            Text('Orario', style: CnvText.secondary),
             const SizedBox(height: 4),
             chips<DayPart?>(
               [(null, 'A qualsiasi ora'), for (final p in DayPart.values) (p, p.label)],
@@ -392,7 +392,7 @@ InputDecoration _filterBox() => InputDecoration(
 /// "Genere: Tutti i generi".
 Widget _filterText(String name, String value) => Text.rich(
       TextSpan(children: [
-        TextSpan(text: '$name: ', style: const TextStyle(color: CnvColors.textMuted)),
+        TextSpan(text: '$name: ', style: TextStyle(color: CnvColors.textMuted)),
         TextSpan(text: value),
       ]),
       maxLines: 1,
@@ -420,7 +420,7 @@ class _FilterMenu extends StatelessWidget {
     return DropdownButtonFormField<String?>(
       initialValue: value,
       isExpanded: true,
-      icon: const Icon(Icons.expand_more, size: 20, color: CnvColors.textMuted),
+      icon: Icon(Icons.expand_more, size: 20, color: CnvColors.textMuted),
       decoration: _filterBox(),
       selectedItemBuilder: (_) => [for (final label in [all, ...options]) _filterText(name, label)],
       items: [
@@ -453,7 +453,7 @@ class _FilterButton extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: _filterText(name, value)),
-              const Icon(Icons.expand_more, size: 20, color: CnvColors.textMuted),
+              Icon(Icons.expand_more, size: 20, color: CnvColors.textMuted),
             ],
           ),
         ),
@@ -505,7 +505,7 @@ class _ComingRow extends StatelessWidget {
       color: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-        side: const BorderSide(color: CnvColors.border),
+        side: BorderSide(color: CnvColors.border),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
@@ -540,7 +540,7 @@ class _ComingRow extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 20, color: CnvColors.textMuted),
+              Icon(Icons.chevron_right, size: 20, color: CnvColors.textMuted),
             ],
           ),
         ),
@@ -608,7 +608,7 @@ class FilmCard extends StatelessWidget {
             ),
             if (next != null) ...[
               const SizedBox(height: 16),
-              const Divider(height: 1, thickness: 1, color: CnvColors.border),
+              Divider(height: 1, thickness: 1, color: CnvColors.border),
               const SizedBox(height: 8),
               if (day == null && next.day != programme.day)
                 Padding(
@@ -662,14 +662,14 @@ class _GoneSection extends StatelessWidget {
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           title: Text('Non più in programmazione (${films.length})', style: CnvText.body),
-          subtitle: const Text('Spariti dai siti dei cinema, in attesa di essere segnati come usciti',
+          subtitle: Text('Spariti dai siti dei cinema, in attesa di essere segnati come usciti',
               style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
           children: [
             for (final f in films)
               ListTile(
                 dense: true,
                 title: Text(f.title),
-                subtitle: Text(_exitText(f), style: const TextStyle(color: CnvColors.textMuted)),
+                subtitle: Text(_exitText(f), style: TextStyle(color: CnvColors.textMuted)),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilmPage(film: f, store: store))),
               ),
           ],

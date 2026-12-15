@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cnv/pages/film_page.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
+import 'package:cnv/theme.dart';
 import 'package:cnv/pages/in_sala_page.dart';
 import 'package:cnv/pages/profilo_page.dart';
 import 'package:cnv/widgets/spring_sheet.dart';
@@ -155,5 +156,21 @@ void main() {
     final shows = tester.getCenter(find.descendant(of: page, matching: find.text('SPETTACOLI')));
     expect(votes.dx, lessThan(shows.dx));
     expect(shows.dy, lessThan(votes.dy));
+  });
+
+  testWidgets('Profilo: a theme picked changes the colours and the app stays on Profilo', (tester) async {
+    addTearDown(() => CnvColors.palette = cnvPalettes.first);
+    await openApp(tester);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
+    await tester.pumpAndSettle();
+    expect(CnvColors.palette.id, 'sipario');
+    await tester.ensureVisible(find.bySemanticsLabel('Tema Notte'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Tema Notte'));
+    await tester.pumpAndSettle();
+    expect(CnvColors.accent, cnvPalettes.firstWhere((p) => p.id == 'notte').accent);
+    expect(find.byType(ProfiloPage), findsOneWidget);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.theme!.scaffoldBackgroundColor, CnvColors.background);
   });
 }
