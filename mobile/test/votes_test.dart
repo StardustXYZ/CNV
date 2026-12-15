@@ -128,4 +128,17 @@ void main() {
     expect(find.text('Salva'), findsOneWidget);
     expect(find.text('Ripristina'), findsOneWidget);
   });
+
+  testWidgets('Profilo on a PC: the votes and the copy on the left, the app on the right', (tester) async {
+    await openApp(tester, votes: {1: 'V'});
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profilo'));
+    await tester.pumpAndSettle();
+    final copy = tester.getCenter(find.text('Salva'));
+    final app = tester.getCenter(find.text('APP'));
+    expect(copy.dx, lessThan(app.dx));
+    expect(find.text('Privacy: quali dati usa CNV'), findsOneWidget);
+  });
 }
