@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cnv/pages/film_page.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/in_sala_page.dart';
@@ -140,5 +141,19 @@ void main() {
     final app = tester.getCenter(find.text('APP'));
     expect(copy.dx, lessThan(app.dx));
     expect(find.text('Privacy: quali dati usa CNV'), findsOneWidget);
+  });
+
+  testWidgets('the film page on a PC: the film on the left, the shows on the right', (tester) async {
+    await openApp(tester);
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(FilmCard), matching: find.text('CLAYFACE')));
+    await tester.pumpAndSettle();
+    final page = find.byType(FilmPage);
+    final votes = tester.getCenter(find.descendant(of: page, matching: find.byType(VoteButtons)));
+    final shows = tester.getCenter(find.descendant(of: page, matching: find.text('SPETTACOLI')));
+    expect(votes.dx, lessThan(shows.dx));
+    expect(shows.dy, lessThan(votes.dy));
   });
 }

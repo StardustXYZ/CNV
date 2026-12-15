@@ -11,6 +11,7 @@ import '../widgets/bottom_padding.dart';
 import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/vote_buttons.dart';
+import '../widgets/wide.dart';
 import 'cinema_page.dart';
 
 /// One film: poster, data, votes, and the shows still to come on the chosen day, by cinema.
@@ -40,12 +41,13 @@ class _FilmPageState extends State<FilmPage> {
   static const _gap = 16.0; // between one part of the page and the next
 
   String? _day; // null: the first one with shows
+  bool _wide = false; // on a PC: two columns, the margins are those of the columns
 
   /// A part of the page, with its margins.
-  Widget _block(Widget child, {double top = 0, double gap = _gap}) => Padding(
-        padding: EdgeInsets.fromLTRB(CnvSizes.pageMargin, top, CnvSizes.pageMargin, gap),
-        child: child,
-      );
+  Widget _block(Widget child, {double top = 0, double gap = _gap}) {
+    final side = _wide ? 0.0 : CnvSizes.pageMargin;
+    return Padding(padding: EdgeInsets.fromLTRB(side, top, side, gap), child: child);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +62,70 @@ class _FilmPageState extends State<FilmPage> {
         final releases = programme.cinemaReleases(film);
         final elsewhere = [for (final r in releases) if (r.announced) r];
         final days = programme.daysOf(film);
+        _wide = isWide(context);
+        // The film: poster, votes, credits and plot
+        final about = [
+          _block(_heading(context, film, FilmPage.statusLine(film, releases, today))),
+          _block(VoteButtons(film: film, data: data, today: today, look: VoteLook.tall)),
+          if (film.director != null || film.cast != null || film.plot != null)
+            _block(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (film.director case final d?) _Credit(label: 'Regia', names: d),
+                  if (film.cast case final c?) _Credit(label: 'Con', names: c),
+                  if (film.plot case final p?) PlotText(p),
+                ],
+              ),
+            ),
+        ];
+        // Where and when to see it
+        final where = [
+          if (days.isEmpty)
+            _block(
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: CnvColors.surface,
+                  borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+                ),
+                child: Text(_noShows(film, data, today), textAlign: TextAlign.center),
+              ),
+            )
+          else
+            ..._shows(context, film, programme, days),
+          if (elsewhere.isNotEmpty) _block(_elsewhere(data, elsewhere, today, also: days.isNotEmpty)),
+          if (_sitePages(data, film, releases) case final pages when pages.isNotEmpty) ...[
+            _block(const SectionTitle('Sui siti dei cinema', margin: EdgeInsets.zero), top: 6, gap: 10),
+            _block(
+              const Text(
+                'La scheda del film sul sito di ogni cinema che lo proietta o lo annuncia.',
+                style: CnvText.secondary,
+              ),
+            ),
+            _block(
+              Wrap(
+                key: const ValueKey('sites'),
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final p in pages)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(64, CnvSizes.touchTarget),
+                        backgroundColor: CnvColors.surface2,
+                        foregroundColor: CnvColors.text,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      onPressed: () => openLink(context, p.value),
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: Text(data.cinemasBySlug[p.key]?.nameOnly ?? p.key),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ];
         return Title(
           title: '${film.title} · CNV',
           color: CnvColors.background,
@@ -81,68 +147,17 @@ class _FilmPageState extends State<FilmPage> {
             ),
             body: RefreshIndicator(
               onRefresh: store.refresh,
-              child: ListView(
-                padding: EdgeInsets.only(top: 8, bottom: BottomPadding.of(context, minimum: 24)),
-                children: [
-                  _block(_heading(context, film, FilmPage.statusLine(film, releases, today))),
-                  _block(VoteButtons(film: film, data: data, today: today, look: VoteLook.tall)),
-                  if (film.director != null || film.cast != null || film.plot != null)
-                    _block(
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (film.director case final d?) _Credit(label: 'Regia', names: d),
-                          if (film.cast case final c?) _Credit(label: 'Con', names: c),
-                          if (film.plot case final p?) PlotText(p),
-                        ],
-                      ),
-                    ),
-                  if (days.isEmpty)
-                    _block(
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: CnvColors.surface,
-                          borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-                        ),
-                        child: Text(_noShows(film, data, today), textAlign: TextAlign.center),
-                      ),
+              // On a PC: the film on the left, the shows on the right
+              child: _wide
+                  ? WideColumns(
+                      sideWidth: null,
+                      side: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: about)],
+                      main: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: where)],
                     )
-                  else
-                    ..._shows(context, film, programme, days),
-                  if (elsewhere.isNotEmpty) _block(_elsewhere(data, elsewhere, today, also: days.isNotEmpty)),
-                  if (_sitePages(data, film, releases) case final pages when pages.isNotEmpty) ...[
-                    _block(const SectionTitle('Sui siti dei cinema', margin: EdgeInsets.zero), top: 6, gap: 10),
-                    _block(
-                      const Text(
-                        'La scheda del film sul sito di ogni cinema che lo proietta o lo annuncia.',
-                        style: CnvText.secondary,
-                      ),
+                  : ListView(
+                      padding: EdgeInsets.only(top: 8, bottom: BottomPadding.of(context, minimum: 24)),
+                      children: [...about, ...where],
                     ),
-                    _block(
-                      Wrap(
-                        key: const ValueKey('sites'),
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final p in pages)
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(64, CnvSizes.touchTarget),
-                                backgroundColor: CnvColors.surface2,
-                                foregroundColor: CnvColors.text,
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                              ),
-                              onPressed: () => openLink(context, p.value),
-                              icon: const Icon(Icons.open_in_new, size: 18),
-                              label: Text(data.cinemasBySlug[p.key]?.nameOnly ?? p.key),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
             ),
           ),
         );
@@ -207,6 +222,7 @@ class _FilmPageState extends State<FilmPage> {
       Padding(
         padding: const EdgeInsets.only(bottom: _gap),
         child: DayRow(
+          margin: _wide ? 0 : CnvSizes.pageMargin,
           days: days,
           today: programme.day,
           selected: day,
