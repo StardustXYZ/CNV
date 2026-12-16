@@ -153,8 +153,11 @@ class WatchlistPage extends StatelessWidget {
     );
   }
 
-  void _open(BuildContext context, int id) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => FilmPage(film: store.data!.filmsById[id]!, store: store)));
+  void _open(BuildContext context, int id) {
+    final film = store.data?.filmsById[id];
+    if (film == null) return; // gone with a refresh that came in meanwhile
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilmPage(film: film, store: store)));
+  }
 }
 
 /// A film to export: poster, title, its vote and since when it left the cinemas.

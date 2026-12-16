@@ -1,0 +1,164 @@
+{
+ "cinemas": [
+  {
+   "name": "Andromeda River (Zumpano)",
+   "slug": "andromeda",
+   "url": "https://andromeda.example"
+  },
+  {
+   "name": "Cinema Garden (Rende)",
+   "slug": "garden",
+   "url": "https://garden.example"
+  }
+ ],
+ "coming": [
+  {
+   "c": "andromeda",
+   "d": "2026-12-17",
+   "f": 3
+  },
+  {
+   "c": "garden",
+   "d": null,
+   "f": 3
+  }
+ ],
+ "films": [
+  {
+   "cast": "Uno, Due",
+   "director": "Ada Rossi",
+   "event": false,
+   "genre": "Horror",
+   "id": 1,
+   "last_seen": "2026-10-30",
+   "left": null,
+   "plot": "Trama",
+   "poster": "https://img/clay.jpg",
+   "raw": "CLAYFACE V.O.",
+   "runtime": 115,
+   "since": "2026-10-30",
+   "status": "in_sala",
+   "title": "Clayface",
+   "tmdb": 1,
+   "year": 2026
+  },
+  {
+   "cast": null,
+   "director": null,
+   "event": true,
+   "genre": null,
+   "id": 2,
+   "last_seen": "2026-10-30",
+   "left": null,
+   "plot": null,
+   "poster": null,
+   "raw": null,
+   "runtime": null,
+   "since": "2026-10-30",
+   "status": "in_sala",
+   "title": "CONCERTO",
+   "tmdb": null,
+   "year": null
+  },
+  {
+   "cast": null,
+   "director": null,
+   "event": false,
+   "genre": null,
+   "id": 3,
+   "last_seen": null,
+   "left": null,
+   "plot": null,
+   "poster": null,
+   "raw": null,
+   "runtime": null,
+   "since": null,
+   "status": "in_uscita",
+   "title": "DUNE 3",
+   "tmdb": null,
+   "year": null
+  },
+  {
+   "cast": null,
+   "director": null,
+   "event": false,
+   "genre": null,
+   "id": 4,
+   "last_seen": "2026-10-01",
+   "left": "2026-10-08",
+   "plot": null,
+   "poster": null,
+   "raw": null,
+   "runtime": null,
+   "since": "2026-10-01",
+   "status": "uscito",
+   "title": "VECCHIO",
+   "tmdb": null,
+   "year": null
+  }
+ ],
+ "generated_at": "2026-10-30T03:00+00:00",
+ "merged": {
+  "50": 1
+ },
+ "not_updated": {
+  "andromeda": "2026-10-29",
+  "garden": null
+ },
+ "pages": [
+  {
+   "c": "andromeda",
+   "f": 1,
+   "u": "https://andromeda.example/film/1"
+  },
+  {
+   "c": "garden",
+   "f": 1,
+   "u": "https://garden.example/clay"
+  },
+  {
+   "c": "garden",
+   "f": 2,
+   "u": "https://garden.example/concerto"
+  },
+  {
+   "c": "andromeda",
+   "f": 3,
+   "u": "https://andromeda.example/dune"
+  }
+ ],
+ "schema_version": 1,
+ "settings": {
+  "days_to_uscito": 7,
+  "days_to_uscito_evento": 3,
+  "show_extra_minutes": 10
+ },
+ "shows": [
+  {
+   "c": "garden",
+   "d": "2026-10-30",
+   "f": 2,
+   "s": "",
+   "t": "20:00",
+   "u": "https://garden.example/concerto"
+  },
+  {
+   "age": 14,
+   "c": "andromeda",
+   "d": "2026-10-30",
+   "f": 1,
+   "s": "Sala 1",
+   "t": "21:00",
+   "u": "https://andromeda.example/buy/1",
+   "vo": true
+  },
+  {
+   "c": "garden",
+   "d": "2026-10-31",
+   "f": 1,
+   "s": "",
+   "t": "00:30",
+   "u": "https://garden.example/clay"
+  }
+ ]
+}

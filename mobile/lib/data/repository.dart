@@ -46,6 +46,8 @@ class DataRepository {
       if (resp.statusCode != 200) throw http.ClientException('data.json: HTTP ${resp.statusCode}');
       final text = utf8.decode(resp.bodyBytes);
       final data = CnvData.fromJson(jsonDecode(text) as Map<String, dynamic>); // checked before replacing the copy
+      if (data.skippedRecords > 0) debugPrint('data.json: ${data.skippedRecords} righe non lette e lasciate fuori');
+      if (data.newerThanApp) debugPrint('data.json: versione ${data.schemaVersion}, l\'app ne conosce fino alla $supportedSchemaVersion');
       await _storage.write(_name, text);
       return LoadResult(data, offline: false);
     } catch (err) {

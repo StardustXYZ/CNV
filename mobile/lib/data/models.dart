@@ -2,7 +2,44 @@
 ///
 /// Dates are kept as "YYYY-MM-DD" strings, as in the file: they compare in the right
 /// order and need no time zone. Fields missing from an older file get a safe default.
+///
+/// The phones already installed read the new file every night, even when it comes from a
+/// newer backend. So each record is read on its own: a broken one (a field missing, of
+/// another type or badly written) is left out and counted in [CnvData.skippedRecords],
+/// instead of losing the whole file. Only a file without "generated_at" is refused.
 library;
+
+/// The highest data.json layout this app understands (SCHEMA_VERSION in app/export_static.py).
+const supportedSchemaVersion = 1;
+
+final _dayPattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+final _timePattern = RegExp(r'^(\d{2}):(\d{2})$');
+
+/// A real day: Dart would quietly turn 2026-02-31 into 3 March.
+bool _isDay(Object? v) {
+  final m = v is String ? _dayPattern.firstMatch(v) : null;
+  if (m == null) return false;
+  final y = int.parse(m[1]!), mo = int.parse(m[2]!), d = int.parse(m[3]!);
+  final date = DateTime(y, mo, d);
+  return date.year == y && date.month == mo && date.day == d;
+}
+
+/// A real time of day, 00:00 to 23:59.
+bool _isTime(Object? v) {
+  final m = v is String ? _timePattern.firstMatch(v) : null;
+  return m != null && int.parse(m[1]!) < 24 && int.parse(m[2]!) < 60;
+}
+
+int _int(Object? v, String field) => v is int ? v : throw FormatException('"$field" non è un numero: $v');
+String _text(Object? v, String field) => v is String ? v : throw FormatException('"$field" non è un testo: $v');
+String _dayText(Object? v, String field) => _isDay(v) ? v as String : throw FormatException('"$field" non è un giorno: $v');
+String _timeText(Object? v, String field) =>
+    _isTime(v) ? v as String : throw FormatException('"$field" non è un orario: $v');
+
+int? _optInt(Object? v) => v is int ? v : null;
+String? _optText(Object? v) => v is String ? v : null;
+String? _optDay(Object? v) => _isDay(v) ? v as String : null;
+Map<String, dynamic>? _map(Object? v) => v is Map<String, dynamic> ? v : null;
 
 class Cinema {
   const Cinema({required this.slug, required this.name, required this.url});
@@ -20,7 +57,7 @@ class Cinema {
   String? get city => _cityAtEnd.firstMatch(name)?.group(2);
 
   factory Cinema.fromJson(Map<String, dynamic> j) =>
-      Cinema(slug: j['slug'] as String, name: j['name'] as String, url: (j['url'] as String?) ?? '');
+      Cinema(slug: _text(j['slug'], 'slug'), name: _text(j['name'], 'name'), url: _optText(j['url']) ?? '');
 }
 
 class Film {
@@ -63,23 +100,24 @@ class Film {
   bool get inSala => status == 'in_sala';
   bool get inUscita => status == 'in_uscita';
 
+  /// Id, title and status are needed; any other field written badly is left empty.
   factory Film.fromJson(Map<String, dynamic> j) => Film(
-        id: j['id'] as int,
-        title: j['title'] as String,
-        rawTitle: j['raw'] as String?,
-        status: j['status'] as String,
-        tmdbId: j['tmdb'] as int?,
-        poster: j['poster'] as String?,
-        year: j['year'] as int?,
-        genre: j['genre'] as String?,
-        runtime: j['runtime'] as int?,
-        event: (j['event'] as bool?) ?? false,
-        lastSeen: j['last_seen'] as String?,
-        left: j['left'] as String?,
-        since: j['since'] as String?,
-        plot: j['plot'] as String?,
-        director: j['director'] as String?,
-        cast: j['cast'] as String?,
+        id: _int(j['id'], 'id'),
+        title: _text(j['title'], 'title'),
+        rawTitle: _optText(j['raw']),
+        status: _text(j['status'], 'status'),
+        tmdbId: _optInt(j['tmdb']),
+        poster: _optText(j['poster']),
+        year: _optInt(j['year']),
+        genre: _optText(j['genre']),
+        runtime: _optInt(j['runtime']),
+        event: j['event'] == true,
+        lastSeen: _optDay(j['last_seen']),
+        left: _optDay(j['left']),
+        since: _optDay(j['since']),
+        plot: _optText(j['plot']),
+        director: _optText(j['director']),
+        cast: _optText(j['cast']),
       );
 }
 
@@ -105,15 +143,16 @@ class Show {
   final bool originalLanguage; // V.O., usually with Italian subtitles
   final int? age; // age limit (14, 18) when the cinema gives it
 
+  /// Day and time are checked here: the pages turn them into dates without asking again.
   factory Show.fromJson(Map<String, dynamic> j) => Show(
-        filmId: j['f'] as int,
-        cinema: j['c'] as String,
-        day: j['d'] as String,
-        time: j['t'] as String,
-        sala: (j['s'] as String?) ?? '',
-        url: (j['u'] as String?) ?? '',
+        filmId: _int(j['f'], 'f'),
+        cinema: _text(j['c'], 'c'),
+        day: _dayText(j['d'], 'd'),
+        time: _timeText(j['t'], 't'),
+        sala: _optText(j['s']) ?? '',
+        url: _optText(j['u']) ?? '',
         originalLanguage: j['vo'] == true,
-        age: j['age'] as int?,
+        age: _optInt(j['age']),
       );
 }
 
@@ -126,7 +165,7 @@ class Announcement {
   final String? date;
 
   factory Announcement.fromJson(Map<String, dynamic> j) =>
-      Announcement(filmId: j['f'] as int, cinema: j['c'] as String, date: j['d'] as String?);
+      Announcement(filmId: _int(j['f'], 'f'), cinema: _text(j['c'], 'c'), date: _optDay(j['d']));
 }
 
 class DataSettings {
@@ -137,9 +176,9 @@ class DataSettings {
   final int showExtraMinutes; // ads and trailers before the film
 
   factory DataSettings.fromJson(Map<String, dynamic>? j) => DataSettings(
-        daysToUscito: (j?['days_to_uscito'] as int?) ?? 7,
-        daysToUscitoEvento: (j?['days_to_uscito_evento'] as int?) ?? 3,
-        showExtraMinutes: (j?['show_extra_minutes'] as int?) ?? 10,
+        daysToUscito: _optInt(j?['days_to_uscito']) ?? 7,
+        daysToUscitoEvento: _optInt(j?['days_to_uscito_evento']) ?? 3,
+        showExtraMinutes: _optInt(j?['show_extra_minutes']) ?? 10,
       );
 }
 
@@ -151,13 +190,16 @@ class CnvData {
     required this.films,
     required this.shows,
     required this.announcements,
+    this.schemaVersion = 1,
     this.merged = const {},
     this.notUpdated = const {},
     this.sitePages = const {},
+    this.skippedRecords = 0,
   })  : filmsById = {for (final f in films) f.id: f},
         cinemasBySlug = {for (final c in cinemas) c.slug: c};
 
   final DateTime generatedAt;
+  final int schemaVersion; // 1 for the files written before it was added
   final DataSettings settings;
   final List<Cinema> cinemas;
   final List<Film> films;
@@ -166,31 +208,75 @@ class CnvData {
   final Map<int, int> merged; // duplicate merged by the sync -> the film that absorbed it
   final Map<String, String?> notUpdated; // cinema whose site did not answer -> last good day
   final Map<int, Map<String, String>> sitePages; // film -> cinema -> the film's page on its site
+  final int skippedRecords; // records of the file left out because they could not be read
   final Map<int, Film> filmsById;
   final Map<String, Cinema> cinemasBySlug;
 
-  factory CnvData.fromJson(Map<String, dynamic> j) => CnvData(
-        generatedAt: DateTime.parse(j['generated_at'] as String),
-        settings: DataSettings.fromJson(j['settings'] as Map<String, dynamic>?),
-        cinemas: [for (final c in (j['cinemas'] as List? ?? [])) Cinema.fromJson(c as Map<String, dynamic>)],
-        films: [for (final f in (j['films'] as List? ?? [])) Film.fromJson(f as Map<String, dynamic>)],
-        shows: [for (final s in (j['shows'] as List? ?? [])) Show.fromJson(s as Map<String, dynamic>)],
-        announcements: [for (final c in (j['coming'] as List? ?? [])) Announcement.fromJson(c as Map<String, dynamic>)],
-        merged: {
-          for (final e in ((j['merged'] as Map<String, dynamic>?) ?? {}).entries) int.parse(e.key): e.value as int,
-        },
-        notUpdated: {
-          for (final e in ((j['not_updated'] as Map<String, dynamic>?) ?? {}).entries) e.key: e.value as String?,
-        },
-        sitePages: _sitePages(j['pages'] as List?),
-      );
+  /// The file comes from a backend newer than this app: some data may be missing.
+  bool get newerThanApp => schemaVersion > supportedSchemaVersion;
 
-  static Map<int, Map<String, String>> _sitePages(List? pages) {
-    final byFilm = <int, Map<String, String>>{};
-    for (final p in pages ?? const []) {
-      final j = p as Map<String, dynamic>;
-      byFilm.putIfAbsent(j['f'] as int, () => {})[j['c'] as String] = j['u'] as String;
+  factory CnvData.fromJson(Map<String, dynamic> j) {
+    var skipped = 0;
+
+    // One record at a time: a broken one is left out, the others stay. A list missing
+    // from an older file is empty; a list turned into something else refuses the whole
+    // file, so the copy on the phone is kept instead of being replaced by an empty one.
+    List<T> each<T>(Object? list, T Function(Map<String, dynamic>) read) {
+      final out = <T>[];
+      if (list == null) return out;
+      if (list is! List) throw FormatException('Una lista di data.json non è una lista: $list');
+      for (final item in list) {
+        try {
+          out.add(read(item as Map<String, dynamic>));
+        } catch (_) {
+          skipped++;
+        }
+      }
+      return out;
     }
-    return byFilm;
+
+    // A key written as null is broken, not missing from an older file
+    for (final key in const ['cinemas', 'films', 'shows', 'coming', 'pages', 'settings', 'merged', 'not_updated']) {
+      if (j.containsKey(key) && j[key] == null) throw FormatException('"$key" di data.json è vuoto (null)');
+    }
+    for (final key in const ['settings', 'merged', 'not_updated']) {
+      if (j[key] != null && j[key] is! Map) throw FormatException('"$key" di data.json non è un elenco: ${j[key]}');
+    }
+    final merged = <int, int>{};
+    for (final e in (_map(j['merged']) ?? const {}).entries) {
+      final from = int.tryParse(e.key);
+      final to = e.value;
+      if (from != null && to is int) {
+        merged[from] = to;
+      } else {
+        skipped++;
+      }
+    }
+    final notUpdated = <String, String?>{
+      for (final e in (_map(j['not_updated']) ?? const {}).entries) e.key: _optDay(e.value),
+    };
+    final sitePages = <int, Map<String, String>>{};
+    for (final p in each(j['pages'], (p) => (f: _int(p['f'], 'f'), c: _text(p['c'], 'c'), u: _text(p['u'], 'u')))) {
+      sitePages.putIfAbsent(p.f, () => {})[p.c] = p.u;
+    }
+
+    final generatedAt = DateTime.parse(_text(j['generated_at'], 'generated_at'));
+    final cinemas = each(j['cinemas'], Cinema.fromJson);
+    final films = each(j['films'], Film.fromJson);
+    final shows = each(j['shows'], Show.fromJson);
+    final announcements = each(j['coming'], Announcement.fromJson);
+    return CnvData(
+      generatedAt: generatedAt,
+      schemaVersion: _optInt(j['schema_version']) ?? 1,
+      settings: DataSettings.fromJson(_map(j['settings'])),
+      cinemas: cinemas,
+      films: films,
+      shows: shows,
+      announcements: announcements,
+      merged: merged,
+      notUpdated: notUpdated,
+      sitePages: sitePages,
+      skippedRecords: skipped,
+    );
   }
 }

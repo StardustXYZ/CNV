@@ -30,6 +30,12 @@ from app.services.sync import cinemas_not_updated
 APP_DIR = ROOT_DIR / "mobile" / "build" / "web"  # the Flutter app built for the browser
 SHOWS_FROM_DAYS_AGO = 1  # yesterday's late shows still belong to last night's programme
 
+# Version of the data.json layout. The apps already installed keep reading the new file
+# every night, so raise it only when a change would break them (a field renamed, removed
+# or of another type); a new optional field needs no change. The app knows the highest
+# version it understands (supportedSchemaVersion in mobile/lib/data/models.dart).
+SCHEMA_VERSION = 1
+
 # How the cinemas mark a show in the original language ("V.O. SOTT.", "V.O.S.", ...) and its age limit
 _ORIGINAL_LANGUAGE = re.compile(r"\bV\.?\s?O\.?(?:\s?S\.?|\s+SOTT\.?)?(?!\w)|ORIGINALE|SOTTOTITOL|\bSUB\s?ITA\b|\bENG\b", re.I)
 _AGE_LIMIT = re.compile(r"\bV\.?\s?M\.?\s?(\d{1,2})\b|(?<!\d)(\d{1,2})\s?\+")
@@ -106,6 +112,7 @@ def build_data(db: Session, today: date | None = None, now: datetime | None = No
         if m.old_id not in film_ids and m.new_id in film_ids
     }
     return {
+        "schema_version": SCHEMA_VERSION,
         "generated_at": now.isoformat(timespec="minutes"),
         "settings": {
             "days_to_uscito": settings.SYNC_DAYS_TO_USCITO,
