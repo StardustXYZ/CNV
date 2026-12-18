@@ -86,6 +86,9 @@ class DataStore extends ChangeNotifier {
 
   DateTime get now => _clock();
 
+  /// Aggiorna anche le pagine già aperte senza aspettare un altro data.json.
+  void refreshTime() => notifyListeners();
+
   /// The nightly update did not arrive: the shows may have changed.
   bool get stale => data != null && now.difference(data!.generatedAt) > staleAfter;
 

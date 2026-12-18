@@ -130,7 +130,26 @@ class FirebaseAccountBackend implements AccountBackend {
 
   @override
   Future<void> savePhone(String uid, String phone, String token) =>
-      _db.doc('utenti/$uid/telefoni/$phone').set({'token': token, 'updated': FieldValue.serverTimestamp()});
+      _db.doc('utenti/$uid/telefoni/$phone').set(
+        {'token': token, 'updated': FieldValue.serverTimestamp()},
+        SetOptions(merge: true),
+      );
+
+  @override
+  Future<void> saveLocalReleases(String uid, String phone, Map<String, String> dates, String today) async {
+    final ref = _db.doc('utenti/$uid/telefoni/$phone');
+    try {
+      final releases = (await ref.get()).data()?['localReleases'];
+      final saved = releases is Map ? releases.cast<String, dynamic>() : <String, dynamic>{};
+      final next = phoneReleases(saved, dates, today);
+      if (!mapEquals(saved, next)) await ref.update({'localReleases': next});
+    } on FirebaseException catch (err) {
+      if (err.code == 'permission-denied' || err.code == 'not-found') {
+        throw const AccountError('Il telefono non ha potuto registrare le uscite locali.');
+      }
+      rethrow;
+    }
+  }
 
   @override
   Future<void> removePhone(String uid, String phone) => _db.doc('utenti/$uid/telefoni/$phone').delete();

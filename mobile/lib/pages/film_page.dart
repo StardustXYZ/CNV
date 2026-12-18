@@ -22,8 +22,9 @@ class FilmPage extends StatefulWidget {
   final DataStore store;
 
   /// Above the title: since when it is in theaters, when it comes out, or when it left.
-  static String statusLine(Film film, List<CinemaRelease> releases, String today) {
-    if (film.inSala && film.since != null) return 'In sala dal ${longDate(film.since!, today)}';
+  static String statusLine(Film film, List<CinemaRelease> releases, String today, {String? inSalaSince}) {
+    final since = inSalaSince ?? (film.inSala ? film.since : null);
+    if (since != null) return 'In sala dal ${longDate(since, today)}';
     if (film.inUscita) {
       final first = releases.where((r) => r.date != null).map((r) => r.date!).firstOrNull;
       return first != null ? 'In uscita dal ${longDate(first, today)}' : 'In uscita, data da definire';
@@ -62,10 +63,11 @@ class _FilmPageState extends State<FilmPage> {
         final releases = programme.cinemaReleases(film);
         final elsewhere = [for (final r in releases) if (r.announced) r];
         final days = programme.daysOf(film);
+        final status = FilmPage.statusLine(film, releases, programme.today, inSalaSince: programme.inSalaSince(film));
         _wide = isWide(context);
         // The film: poster, votes, credits and plot
         final about = [
-          _block(_heading(context, film, FilmPage.statusLine(film, releases, today))),
+          _block(_heading(context, film, status)),
           _block(VoteButtons(film: film, data: data, today: today, look: VoteLook.tall)),
           if (film.director != null || film.cast != null || film.plot != null)
             _block(
@@ -89,7 +91,7 @@ class _FilmPageState extends State<FilmPage> {
                   color: CnvColors.surface,
                   borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
                 ),
-                child: Text(_noShows(film, data, today), textAlign: TextAlign.center),
+                child: Text(_noShows(film, programme), textAlign: TextAlign.center),
               ),
             )
           else
@@ -224,7 +226,7 @@ class _FilmPageState extends State<FilmPage> {
         child: DayRow(
           margin: _wide ? 0 : CnvSizes.pageMargin,
           days: days,
-          today: programme.day,
+          today: programme.today,
           selected: day,
           onSelected: (d) => setState(() => _day = d),
         ),
@@ -298,8 +300,10 @@ class _FilmPageState extends State<FilmPage> {
     ];
   }
 
-  static String _noShows(Film film, CnvData data, String today) {
-    if (film.inSala && film.lastSeen != null) {
+  static String _noShows(Film film, Programme programme) {
+    final data = programme.data;
+    final today = programme.today;
+    if (programme.isInSala(film) && film.lastSeen != null) {
       final days = film.event ? data.settings.daysToUscitoEvento : data.settings.daysToUscito;
       return 'Nessuno spettacolo in programma.\nEsce dalle sale il ${longDate(addDays(film.lastSeen!, days), today)} se non ricompare.';
     }

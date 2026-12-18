@@ -88,13 +88,13 @@ class _InSalaPageState extends State<InSalaPage> {
     final all = Programme.build(data, now);
     final filter = ShowFilter(dayPart: _dayPart, originalLanguage: _originalLanguage);
     final programme = _cinema == null && !filter.any ? all : Programme.build(data, now, cinema: _cinema, filter: filter);
-    final inSala = [for (final f in data.films) if (f.inSala) f];
+    final inSala = data.films.where(all.isInSala).toList();
     final genres = {for (final f in inSala) ?f.genre}.toList()..sort();
     if (!genres.contains(_genre)) _genre = null;
 
     final days = all.days;
-    final day = days.contains(_day) ? _day! : all.day;
-    final isToday = day == all.day;
+    final day = days.contains(_day) ? _day! : all.today;
+    final isToday = day == all.today;
 
     final films = [
       for (final f in inSala)
@@ -107,7 +107,7 @@ class _InSalaPageState extends State<InSalaPage> {
         if (isToday ? programme.hasShows(f) : programme.showsOn(f, day) != null) f,
     ]..sort((a, b) {
         if (later(a) != later(b)) return later(a) ? 1 : -1;
-        final bySince = (b.since ?? '').compareTo(a.since ?? ''); // latest arrivals first
+        final bySince = (all.inSalaSince(b) ?? '').compareTo(all.inSalaSince(a) ?? '');
         return bySince != 0 ? bySince : a.title.compareTo(b.title);
       });
     final narrowed = _genre != null || _cinema != null || _vote != null || filter.any;
@@ -132,7 +132,7 @@ class _InSalaPageState extends State<InSalaPage> {
           side: [
             _PageHeading(day: day, programme: all, inSala: inSala),
             if (days.length > 1)
-              DayRow(days: days, today: all.day, selected: day, onSelected: (d) => setState(() => _day = d), margin: 0),
+              DayRow(days: days, today: all.today, selected: day, onSelected: (d) => setState(() => _day = d), margin: 0),
             TitleSearchBar(controller: _search, filtersOn: narrowed, filtersOpen: false, onChanged: () => setState(() {})),
             _filters(context, data, genres, showing.length, wide: true),
           ],
@@ -171,7 +171,7 @@ class _InSalaPageState extends State<InSalaPage> {
                   padding: const EdgeInsets.only(bottom: _gap),
                   child: DayRow(
                     days: days,
-                    today: all.day,
+                    today: all.today,
                     selected: day,
                     onSelected: (d) => setState(() => _day = d),
                   ),
@@ -321,7 +321,7 @@ class _PageHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = programme.day;
+    final today = programme.today;
     final when = day == today ? 'Oggi' : (day == addDays(today, 1) ? 'Domani' : capitalize(longWeekday(day)));
     final shows = [for (final f in inSala) ?programme.showsOn(f, day)];
     final cinemas = {for (final s in shows) ...s.byCinema.keys};
@@ -597,8 +597,8 @@ class FilmCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       FilmMeta(film: film),
-                      if (film.since != null)
-                        Text('In sala dal ${longDate(film.since!, programme.day)}', style: CnvText.secondary),
+                      if (programme.inSalaSince(film) case final since?)
+                        Text('In sala dal ${longDate(since, programme.today)}', style: CnvText.secondary),
                       const SizedBox(height: 12),
                       VoteButtons(film: film, data: store.data!, today: programme.day, look: VoteLook.squares),
                     ],
@@ -610,11 +610,11 @@ class FilmCard extends StatelessWidget {
               const SizedBox(height: 16),
               Divider(height: 1, thickness: 1, color: CnvColors.border),
               const SizedBox(height: 8),
-              if (day == null && next.day != programme.day)
+              if (day == null && next.day.compareTo(programme.today) > 0)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
-                    'PROSSIMI SPETTACOLI: ${formatDay(next.day, programme.day).toUpperCase()}',
+                    'PROSSIMI SPETTACOLI: ${formatDay(next.day, programme.today).toUpperCase()}',
                     style: CnvText.small.copyWith(
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.6,

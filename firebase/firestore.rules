@@ -47,8 +47,9 @@ service cloud.firestore {
 
     function validPhone(phone, t) {
       return phone.matches('^[A-Za-z0-9_-]{8,64}$')
-        && t.keys().hasOnly(['token', 'updated'])
+        && t.keys().hasOnly(['token', 'updated', 'localReleases'])
         && t.token is string && t.token.size() > 0 && t.token.size() <= 4096
+        && (!('localReleases' in t) || (t.localReleases is map && t.localReleases.size() <= 5000))
         && (!('updated' in t) || t.updated is timestamp);
     }
   }

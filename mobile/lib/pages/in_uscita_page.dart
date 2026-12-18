@@ -27,7 +27,7 @@ class ComingFilm {
 List<ComingFilm> comingFilms(Programme programme, String query) {
   final list = [
     for (final f in programme.data.films)
-      if (f.inUscita && titleMatches(f, query))
+      if (programme.isInUscita(f) && titleMatches(f, query))
         if (programme.cinemaReleases(f) case final releases when releases.isNotEmpty)
           ComingFilm(f, releases, releases.where((r) => r.date != null).map((r) => r.date!).firstOrNull),
   ];
@@ -88,9 +88,9 @@ class _InUscitaPageState extends State<InUscitaPage> {
               ],
             ),
             TitleSearchBar(controller: _search, onChanged: () => setState(() {})),
-            _MonthCalendar(films: all, today: programme.day, store: widget.store),
+            _MonthCalendar(films: all, today: programme.today, store: widget.store),
           ],
-          main: _list(comingFilms(programme, _search.text), programme.day),
+          main: _list(comingFilms(programme, _search.text), programme.today),
         ),
       );
     }
@@ -111,11 +111,11 @@ class _InUscitaPageState extends State<InUscitaPage> {
             _ViewChoice(calendar: _calendar, onChanged: (c) => setState(() => _calendar = c)),
             const SizedBox(height: 16),
             if (_calendar)
-              _MonthCalendar(films: all, today: programme.day, store: widget.store)
+              _MonthCalendar(films: all, today: programme.today, store: widget.store)
             else ...[
               TitleSearchBar(controller: _search, onChanged: () => setState(() {})),
               const SizedBox(height: 16),
-              ..._list(comingFilms(programme, _search.text), programme.day),
+              ..._list(comingFilms(programme, _search.text), programme.today),
             ],
           ],
         ],

@@ -212,6 +212,19 @@ class CnvData {
   final Map<int, Film> filmsById;
   final Map<String, Cinema> cinemasBySlug;
 
+  /// La prima data nel programma scaricato, prima dei filtri per cinema e orario.
+  /// [Film.since] può riferirsi a una proiezione di mesi fa.
+  late final Map<int, String> firstShowDays = _firstShowDays();
+
+  Map<int, String> _firstShowDays() {
+    final first = <int, String>{};
+    for (final show in shows) {
+      final known = first[show.filmId];
+      if (known == null || show.day.compareTo(known) < 0) first[show.filmId] = show.day;
+    }
+    return first;
+  }
+
   /// The file comes from a backend newer than this app: some data may be missing.
   bool get newerThanApp => schemaVersion > supportedSchemaVersion;
 

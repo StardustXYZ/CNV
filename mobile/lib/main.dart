@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'data/account.dart';
+import 'data/android_releases.dart';
 import 'data/firebase_account.dart';
 import 'data/firebase_push.dart';
 import 'data/firebase_web.dart';
@@ -57,7 +58,10 @@ Future<void> main() async {
       theme: theme,
       updates: updates,
       account: account,
-      notifications: !kIsWeb && backend != null && push != null ? NotificationStore(account, backend, push) : null,
+      notifications: !kIsWeb && backend != null && push != null
+          ? NotificationStore(account, backend, push,
+              alarms: defaultTargetPlatform == TargetPlatform.android ? AndroidReleaseAlarms() : null)
+          : null,
       foreground: kIsWeb ? null : push?.foreground(),
     ),
   );
@@ -101,10 +105,14 @@ class _CnvAppState extends State<CnvApp> {
   String? _notice; // the notification arrived with the app open, shown at the top
   Timer? _noticeTimer;
   Timer? _updateCheck;
+  Timer? _midnight;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refreshTime);
+    _waitForMidnight();
     _store.addListener(_applyMerges);
     _theme.addListener(_themeChanged);
     HomeShell.openPage = 0; // a new start opens In sala
@@ -112,16 +120,33 @@ class _CnvAppState extends State<CnvApp> {
       // The votes saved on the phone first, then the account: they are merged, not replaced
       _personal.load().then((_) {
         _applyMerges();
-        if (mounted) _sync = VoteSync(_account, _personal);
+        if (mounted) _connectPersonal();
       });
     } else {
-      _sync = VoteSync(_account, _personal);
+      _connectPersonal();
     }
     if (widget.store == null) _store.start();
     // A few seconds after opening, without slowing the start
     if (widget.updates != null) _updateCheck = Timer(const Duration(seconds: 3), () => widget.updates?.check());
     // With the app open Android does not show them: a box at the top instead, for 8 seconds
     _foreground = widget.foreground?.listen(_showNotice);
+  }
+
+  void _connectPersonal() {
+    _sync = VoteSync(_account, _personal);
+    widget.notifications?.watchReleases(_store, _personal);
+  }
+
+  void _waitForMidnight() {
+    _midnight?.cancel();
+    final now = _store.now;
+    final tomorrow = now.isUtc ? DateTime.utc(now.year, now.month, now.day + 1) : DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(tomorrow.difference(now), _refreshTime);
+  }
+
+  void _refreshTime() {
+    _store.refreshTime();
+    _waitForMidnight();
   }
 
   // Every page reads the colours when it is built: all of the app is built again, on the same page
@@ -141,8 +166,11 @@ class _CnvAppState extends State<CnvApp> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _midnight?.cancel();
     _store.removeListener(_applyMerges);
     _theme.removeListener(_themeChanged);
+    widget.notifications?.stopWatchingReleases();
     _sync?.dispose();
     _foreground?.cancel();
     _noticeTimer?.cancel();

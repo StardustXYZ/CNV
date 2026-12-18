@@ -4,6 +4,9 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'account.dart';
+import 'personal.dart';
+import 'release_notifications.dart';
+import 'repository.dart';
 import 'storage.dart';
 
 /// Which notifications the account wants: every film new in theaters, only its V ones, none.
@@ -24,8 +27,9 @@ abstract class PushBackend {
 /// films) and this phone is registered there (utenti/{uid}/telefoni) while at least one is
 /// on, so the nightly job of GitHub knows where to send them. Off until the user turns them on.
 class NotificationStore extends ChangeNotifier {
-  NotificationStore(this.account, this._backend, this._push, {Future<String> Function()? phoneId})
-      : _phoneId = phoneId ?? _savedPhoneId {
+  NotificationStore(this.account, this._backend, this._push, {Future<String> Function()? phoneId, ReleaseAlarms? alarms})
+      : _phoneId = phoneId ?? _savedPhoneId,
+        _alarms = alarms {
     account.addListener(_update);
     account.beforeSignOut.add(_forgetPhone);
     _refresh = _push.tokenRefresh().listen(_onToken);
@@ -36,6 +40,11 @@ class NotificationStore extends ChangeNotifier {
   final AccountBackend _backend;
   final PushBackend _push;
   final Future<String> Function() _phoneId;
+  final ReleaseAlarms? _alarms;
+  Listenable? _releaseChanges;
+  VoidCallback? _onReleaseChange;
+  Future<void> _releaseWork = Future.value();
+  Map<String, String>? _savedDates;
   StreamSubscription<String>? _refresh;
   String? _uid;
 
@@ -55,11 +64,51 @@ class NotificationStore extends ChangeNotifier {
     final uid = user != null && account.admission == Admission.admitted ? user.uid : null;
     if (uid == _uid) return;
     _uid = uid;
+    _savedDates = null;
     mode = 'off';
     lastDays = false;
     problem = null;
     if (uid != null) unawaited(_load(uid));
     notifyListeners();
+  }
+
+  /// La copia sul telefono, i dati nuovi, i voti e la scelta delle notifiche
+  /// possono arrivare in qualsiasi ordine. Si legge sempre l'ultimo stato.
+  void watchReleases(DataStore store, PersonalStore personal) {
+    final alarms = _alarms;
+    if (alarms == null) return;
+    stopWatchingReleases();
+    void update() {
+      _releaseWork = _releaseWork.then((_) async {
+        if (_releaseChanges == null || loading || busy) return;
+        if (account.admission == Admission.checking || account.admission == Admission.error) return;
+        final uid = _uid;
+        if (uid == null && account.user == null && _backend.current != null) return;
+        final data = store.data;
+        if (mode != 'off' && data == null) return;
+        final today = romeDay(store.now);
+        final dates = await syncReleases(alarms, data, today, uid == null ? 'off' : mode, personal.votesById);
+        if (uid == null || uid != _uid || !anyOn || mapEquals(dates, _savedDates)) return;
+        try {
+          await _backend.saveLocalReleases(uid, await _phoneId(), dates, today);
+        } on AccountError {
+          // Con le vecchie regole Firestore resta attivo il solo invio del server.
+          await syncReleases(alarms, null, today, 'off', const {});
+          rethrow;
+        }
+        if (_uid == uid) _savedDates = dates;
+      }).catchError((Object err) { debugPrint('Avvisi di uscita non aggiornati: $err'); });
+    }
+
+    _onReleaseChange = update;
+    _releaseChanges = Listenable.merge([this, store, personal])..addListener(update);
+    update();
+  }
+
+  void stopWatchingReleases() {
+    if (_onReleaseChange != null) _releaseChanges?.removeListener(_onReleaseChange!);
+    _releaseChanges = null;
+    _onReleaseChange = null;
   }
 
   Future<void> _load(String uid) async {
@@ -93,6 +142,7 @@ class NotificationStore extends ChangeNotifier {
     final token = await _push.token();
     if (token == null || token.isEmpty) throw const AccountError('Il telefono non ha dato il codice per le notifiche.');
     await _backend.savePhone(uid, await _phoneId(), token);
+    _savedDates = null; // Il telefono potrebbe essere stato rimosso e registrato di nuovo.
   }
 
   /// The user's choice: turning them on asks Android for the permission.
@@ -169,6 +219,15 @@ class NotificationStore extends ChangeNotifier {
   /// stays in the account, for when it signs in again).
   Future<void> _forgetPhone() async {
     final uid = _uid;
+    final alarms = _alarms;
+    if (alarms != null) {
+      try {
+        await _releaseWork;
+        await syncReleases(alarms, null, romeDay(DateTime.now()), 'off', const {});
+      } catch (err) {
+        debugPrint('Avvisi di uscita non cancellati: $err');
+      }
+    }
     if (uid == null || !anyOn) return;
     try {
       await _backend.removePhone(uid, await _phoneId());
@@ -191,6 +250,7 @@ class NotificationStore extends ChangeNotifier {
 
   @override
   void dispose() {
+    stopWatchingReleases();
     account.removeListener(_update);
     account.beforeSignOut.remove(_forgetPhone);
     _refresh?.cancel();

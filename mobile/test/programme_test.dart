@@ -51,6 +51,31 @@ CnvData sample() => CnvData.fromJson({
 void main() {
   final now = DateTime(2026, 11, 14, 20, 0);
 
+  test('allo scoccare della mezzanotte cambia solo il film che esce oggi', () {
+    final data = sample();
+    final avengers = data.filmsById[4]!;
+    final prima = Programme.build(data, DateTime(2026, 12, 15, 23, 59));
+    expect(prima.inUscita, contains(avengers));
+    expect(prima.inSala, isNot(contains(avengers)));
+
+    final dopo = Programme.build(data, DateTime(2026, 12, 16));
+    expect(dopo.inSala, contains(avengers));
+    expect(dopo.inUscita, isNot(contains(avengers)));
+    expect(dopo.days, contains('2026-12-16'));
+    expect(dopo.inUscita.single.title, 'Dune');
+    expect(dopo.isInSala(data.filmsById[5]!), isTrue);
+    expect(avengers.inUscita, isTrue); // Il dato ricevuto resta intatto.
+  });
+
+  test('conta anche il primo spettacolo passato o escluso dai filtri', () {
+    final data = sample();
+    data.shows.add(const Show(filmId: 4, cinema: 'garden', day: '2026-11-14', time: '17:00'));
+    final p = Programme.build(data, DateTime(2026, 11, 15, 12), cinema: 'andromeda');
+    expect(p.inSala.map((f) => f.title), contains('Avengers'));
+    expect(p.inUscita, isEmpty);
+    expect(p.isInSala(data.filmsById[2]!), isTrue);
+  });
+
   test('the file is read with its extra lists', () {
     final data = sample();
     expect(data.filmsById[1]!.title, 'Clayface');

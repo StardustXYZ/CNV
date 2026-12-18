@@ -60,7 +60,7 @@ class _CinemaPageState extends State<CinemaPage> {
         final days = byDay.keys.toList()..sort();
         final selected = days.contains(_chosen) ? _chosen! : (days.isEmpty ? null : days.first);
         // Opened without choosing a day and nothing left today: say these are a later day's
-        final todayOver = _chosen == null && selected != null && selected != programme.day;
+        final todayOver = _chosen == null && selected != null && selected.compareTo(programme.today) > 0;
         final films = selected == null ? <MapEntry<int, Map<String, List<UpcomingShow>>>>[] : byDay[selected]!.entries.toList();
         DateTime firstStart(Map<String, List<UpcomingShow>> bySala) => sortedSalas(bySala).first.value.first.start;
         films.sort((a, b) => firstStart(a.value).compareTo(firstStart(b.value)));
@@ -122,7 +122,7 @@ class _CinemaPageState extends State<CinemaPage> {
                     )
                   else ...[
                     gap,
-                    DayRow(days: days, today: programme.day, selected: selected!, onSelected: (d) => setState(() => _chosen = d)),
+                    DayRow(days: days, today: programme.today, selected: selected!, onSelected: (d) => setState(() => _chosen = d)),
                     Padding(
                       padding: margin,
                       child: Column(
@@ -134,7 +134,7 @@ class _CinemaPageState extends State<CinemaPage> {
                           if (todayOver) ...[
                             const SizedBox(height: 12),
                             StatusNote(
-                              'Oggi non ci sono altri spettacoli: ecco quelli di ${formatDay(selected, programme.day)}.',
+                              'Oggi non ci sono altri spettacoli: ecco quelli di ${formatDay(selected, programme.today)}.',
                               tone: NoteTone.warn,
                             ),
                           ],
@@ -156,7 +156,7 @@ class _CinemaPageState extends State<CinemaPage> {
                           const SectionTitle('In arrivo qui', margin: EdgeInsets.only(top: 28, bottom: 8)),
                           Text('I film che questo cinema proietterà o annuncia.', style: CnvText.secondary),
                           const SizedBox(height: 12),
-                          for (final c in coming) ComingCard(coming: c, today: programme.day, store: widget.store),
+                          for (final c in coming) ComingCard(coming: c, today: programme.today, store: widget.store),
                         ],
                       ),
                     ),
@@ -295,7 +295,7 @@ class _CinemaSheetState extends State<_CinemaSheet> {
     final data = widget.store.data!;
     final programme = Programme.build(data, widget.store.now);
     String? todayLine(Cinema c) {
-      final n = programme.byCinemaDay[c.slug]?[programme.day]?.length ?? 0;
+      final n = programme.byCinemaDay[c.slug]?[programme.today]?.length ?? 0;
       return [if (c.city case final city?) city, if (n > 0) '$n film ancora oggi'].join(' · ');
     }
 

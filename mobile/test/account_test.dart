@@ -94,6 +94,7 @@ class FakeBackend implements AccountBackend {
 
   final notify = <String, String>{}; // uid -> choice
   final phones = <String, Map<String, String>>{}; // uid -> phone -> token
+  final localReleases = <String, Map<String, String>>{};
 
   @override
   Future<String?> notifyMode(String uid) async => notify[uid];
@@ -113,7 +114,15 @@ class FakeBackend implements AccountBackend {
   Future<void> savePhone(String uid, String phone, String token) async => (phones[uid] ??= {})[phone] = token;
 
   @override
-  Future<void> removePhone(String uid, String phone) async => phones[uid]?.remove(phone);
+  Future<void> saveLocalReleases(String uid, String phone, Map<String, String> dates, String today) async {
+    localReleases[phone] = phoneReleases(localReleases[phone] ?? {}, dates, today);
+  }
+
+  @override
+  Future<void> removePhone(String uid, String phone) async {
+    phones[uid]?.remove(phone);
+    localReleases.remove(phone);
+  }
 
   final deleted = <String>[];
 

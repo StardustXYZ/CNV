@@ -19,6 +19,14 @@ class AccountUser {
 /// What the account can do in CNV, as the Firestore rules say.
 enum Admission { none, checking, admitted, notAdmitted, error }
 
+/// Dopo mezzanotte Android può avere già mostrato l'avviso di oggi.
+/// Fino a fine giornata GitHub deve sapere che è stato programmato.
+Map<String, String> phoneReleases(Map<String, dynamic> saved, Map<String, String> dates, String today) => {
+      for (final entry in saved.entries)
+        if (entry.value == today) entry.key: today,
+      ...dates,
+    };
+
 /// A problem with words for the user.
 class AccountError implements Exception {
   const AccountError(this.message);
@@ -67,6 +75,7 @@ abstract class AccountBackend {
   Future<bool> lastDays(String uid);
   Future<void> setLastDays(String uid, bool on);
   Future<void> savePhone(String uid, String phone, String token);
+  Future<void> saveLocalReleases(String uid, String phone, Map<String, String> dates, String today);
   Future<void> removePhone(String uid, String phone);
 
   /// Deletes the account's data in Firestore (votes, phones) and the account itself.

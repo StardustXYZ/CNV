@@ -51,6 +51,7 @@ def test_prepare_marks_the_films_out_today(db):
     ])
     db.commit()
     payload = push.prepare(db, today=date(2026, 11, 16))
+    assert payload["releases"] == {str(out_today.id): "2026-11-16"}
     assert payload["films"] == [
         {"id": out_today.id, "title": "Esce oggi", "today": True},
         {"id": back.id, "title": "Ritorna"},
@@ -128,6 +129,7 @@ class FakeFirebase:
                       "nuovo": ("Amico@example.com", False)}
         self.phones = {"capo": [("a1", "tok-vivo"), ("a2", "tok-morto"), ("a3", "")],
                        "nuovo": [("n1", "tok-n")]}
+        self.local_releases = {}
         self.sent, self.removed, self.tags = [], [], []
 
     def accounts(self):
@@ -137,7 +139,7 @@ class FakeFirebase:
         return self.users[uid]
 
     def devices(self, uid):
-        return self.phones.get(uid, [])
+        return [(device, token, self.local_releases.get(device, {})) for device, token in self.phones.get(uid, [])]
 
     def remove_device(self, uid, device):
         self.removed.append((uid, device))
@@ -165,6 +167,53 @@ def test_send_fcm_to_admitted_accounts_that_asked():
     assert fake.sent == [(["tok-vivo", "tok-morto"], "🎬 In sala: Hope", "Hope · e anche: Clayface, Dune")]
     assert fake.removed == [("capo", "a2")]  # the app was removed from that phone
     assert counts == {"accounts": 1, "phones": 2, "sent": 1, "removed": 1, "errors": 0}
+
+
+def test_esce_oggi_solo_sul_telefono_senza_avviso_locale():
+    fake = FakeFirebase()
+    fake.phones["capo"] = [("vecchio", "tok-vivo"), ("nuovo", "tok-altro")]
+    fake.local_releases["nuovo"] = {"2": "2026-11-16"}
+    payload = {"films": [{"id": 2, "title": "Hope", "today": True}], "releases": {"2": "2026-11-16"}}
+    counts = push.send_fcm(payload, fake)
+    assert fake.sent == [(["tok-vivo"], "🎬 Esce oggi: Hope", "Hope")]
+    assert counts == {"accounts": 1, "phones": 1, "sent": 1, "removed": 0, "errors": 0}
+
+
+def test_uscita_locale_non_esclude_altre_date_ritorni_e_ultimi_giorni():
+    fake = FakeFirebase()
+    fake.phones["capo"] = [("nuovo", "tok-vivo")]
+    fake.docs["capo"]["lastDays"] = True
+    fake.local_releases["nuovo"] = {"1": "2026-11-25", "2": "2026-11-26", "3": "2026-11-26"}
+    payload = {
+        **LEAVING,
+        "films": [
+            {"id": 1, "title": "Clayface", "today": True},
+            {"id": 2, "title": "Hope", "today": True},
+            {"id": 3, "title": "Dune"},
+        ],
+        "releases": {"1": "2026-11-26", "2": "2026-11-26"},
+    }
+    push.send_fcm(payload, fake)
+    assert fake.sent == [
+        (["tok-vivo"], "🎬 2 film nuovi in sala", "Clayface, Dune"),
+        (["tok-vivo"], "⏳ Ultimi giorni: Hope", "In sala fino a domani."),
+    ]
+    fake.sent.clear()
+    fake.docs["capo"].update(notify="v", lastDays=False)
+    assert push.send_fcm(payload, fake)["sent"] == 0
+    assert not fake.sent
+
+
+def test_le_uscite_locali_non_contano_nemmeno_tra_gli_altri_film():
+    day = "2026-11-26"
+    payload = {
+        "films": [{"id": 1, "title": "Hope", "today": True}],
+        "more": 1,
+        "releases": {"1": day, "2": day},
+    }
+    assert push.notification_for(payload, {}, "all", {"2": day}) == ("🎬 Esce oggi: Hope", "Hope")
+    assert push.notification_for(payload, {}, "all", {"1": day, "2": day}) is None
+    assert push.notification_for(payload, {}, "all", {"1": day})[0] == "Un altro film in sala"
 
 
 def test_cleanup_deletes_only_the_data_of_accounts_that_are_gone():

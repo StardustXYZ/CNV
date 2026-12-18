@@ -32,11 +32,12 @@ class PrivacyPage extends StatelessWidget {
     ),
     (
       'Notifiche',
-      'Ogni notte un programma su GitHub controlla i film nuovi in sala e quelli agli ultimi giorni e, se '
-          'le hai attivate, ti manda la notifica: i film nuovi con quelli che hai segnato V per primi, gli '
-          'ultimi giorni solo dei tuoi V. Per farlo legge le tue scelte, i tuoi '
-          'voti e i codici dei tuoi telefoni; non li salva altrove e non scrive nel registro né la tua '
-          'email né i tuoi voti.'
+      'Se attivi le notifiche dei film nuovi, su Android CNV programma “Esce oggi” per la mezzanotte '
+          'del primo spettacolo. Per evitare doppioni salva su Firebase, per ogni telefono, i codici '
+          'dei film e le date degli avvisi programmati. Il programma su GitHub legge questi dati, le tue '
+          'scelte, i tuoi voti e i codici dei telefoni. Ti manda le altre novità e, se li hai chiesti, '
+          'gli ultimi giorni dei tuoi V. Non salva questi dati altrove e non scrive nel registro né '
+          'la tua email né i tuoi voti.'
     ),
     (
       'Cosa non fa',

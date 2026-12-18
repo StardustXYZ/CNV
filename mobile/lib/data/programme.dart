@@ -65,6 +65,7 @@ class Programme {
   final CnvData data;
   final DateTime now;
   final String day; // programme day in progress
+  late final String today = isoDate(now); // Le uscite cambiano alle 00:00, anche se la serata continua.
   final Map<int, Map<String, Map<String, Map<String, List<UpcomingShow>>>>> _upcoming; // film -> day -> cinema -> sala
   final Map<int, Map<String, String>> _firstByCinema; // film -> cinema -> first upcoming day
   final Map<String, Map<String, Map<int, Map<String, List<UpcomingShow>>>>> byCinemaDay; // cinema -> day -> film -> sala
@@ -108,6 +109,15 @@ class Programme {
 
   bool hasShows(Film film) => _firstByCinema[film.id]?.isNotEmpty ?? false;
 
+  bool isInSala(Film film) {
+    final first = data.firstShowDays[film.id];
+    return film.inSala || (film.inUscita && first != null && first.compareTo(today) <= 0);
+  }
+
+  bool isInUscita(Film film) => film.inUscita && !isInSala(film);
+
+  String? inSalaSince(Film film) => film.inSala ? film.since : (isInSala(film) ? data.firstShowDays[film.id] : null);
+
   /// Today's remaining shows, or the next day's: null when the film has no shows left.
   NextShows? nextShows(Film film) {
     final byDay = _upcoming[film.id];
@@ -127,7 +137,7 @@ class Programme {
 
   /// Today, and the next days with shows of the films in theaters, in order.
   List<String> get days =>
-      ({day, for (final f in data.films) if (f.inSala) ...?_upcoming[f.id]?.keys}.toList()..sort());
+      ({today, for (final f in data.films) if (isInSala(f)) ...?_upcoming[f.id]?.keys}.toList()..sort());
 
   /// The cinemas with shows or announcements of the film, the first date first.
   List<CinemaRelease> cinemaReleases(Film film) {
@@ -147,10 +157,10 @@ class Programme {
   }
 
   /// Films in theaters with shows still to come (the "In sala" count of the menu).
-  List<Film> get inSala => [for (final f in data.films) if (f.inSala && hasShows(f)) f];
+  List<Film> get inSala => [for (final f in data.films) if (isInSala(f) && hasShows(f)) f];
 
   /// Films coming out that some cinema shows or announces (the "In uscita" count).
-  List<Film> get inUscita => [for (final f in data.films) if (f.inUscita && cinemaReleases(f).isNotEmpty) f];
+  List<Film> get inUscita => [for (final f in data.films) if (isInUscita(f) && cinemaReleases(f).isNotEmpty) f];
 }
 
 /// {sala: shows} -> salas sorted by first show, each with its shows in order and without repeats.

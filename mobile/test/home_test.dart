@@ -6,9 +6,48 @@ import 'package:cnv/main.dart';
 import 'package:cnv/pages/in_sala_page.dart';
 
 import 'programme_test.dart' show sample;
-import 'widget_test.dart' show storeWith;
+import 'widget_test.dart' show FakeRepository, phoneView, storeWith;
 
 void main() {
+  testWidgets('a mezzanotte aggiorna In uscita e In sala con la stessa copia dei dati', (tester) async {
+    phoneView(tester);
+    var now = DateTime(2026, 12, 15, 23, 59);
+    final store = DataStore(FakeRepository(LoadResult(sample(), offline: true)), clock: () => now);
+    await store.refresh();
+    await tester.pumpWidget(CnvApp(store: store));
+    await tester.tap(find.text('In uscita'));
+    await tester.pumpAndSettle();
+    expect(find.text('AVENGERS'), findsOneWidget);
+
+    now = DateTime(2026, 12, 16);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('AVENGERS'), findsNothing);
+    await tester.tap(find.text('In sala'));
+    await tester.pumpAndSettle();
+    expect(find.text('AVENGERS'), findsOneWidget);
+    expect(find.text('In sala dal 16 dicembre'), findsOneWidget);
+    expect(find.textContaining('SPETTACOLI: DOMANI'), findsNothing);
+  });
+
+  testWidgets('anche la scheda aperta si aggiorna al ritorno in primo piano', (tester) async {
+    phoneView(tester);
+    var now = DateTime(2026, 12, 15, 22);
+    final store = DataStore(FakeRepository(LoadResult(sample(), offline: true)), clock: () => now);
+    await store.refresh();
+    await tester.pumpWidget(CnvApp(store: store));
+    await tester.tap(find.text('In uscita'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AVENGERS'));
+    await tester.pumpAndSettle();
+    expect(find.text('IN USCITA DAL 16 DICEMBRE'), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    now = DateTime(2026, 12, 16, 0, 5);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('IN SALA DAL 16 DICEMBRE'), findsOneWidget);
+  });
+
   testWidgets('a tap on the tab that is already open scrolls its page back to the top', (tester) async {
     // A short screen, so that "In sala" has to scroll
     tester.view.physicalSize = const Size(800, 700);

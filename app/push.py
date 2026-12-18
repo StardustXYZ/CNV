@@ -107,6 +107,10 @@ def prepare(db: Session, test: bool = False, today: date | None = None) -> dict:
             "more": max(0, len(films) - MAX_FILMS),
             "ids": [f.id for f in films],
         })
+        # Conta anche le uscite oltre i primi dieci titoli ("e altri N").
+        releases = {str(fid): day.isoformat() for fid, day in first_day.items() if day == today}
+        if releases:
+            payload["releases"] = releases
     leaving = leaving_to_notify(db, today)
     if leaving:
         payload.update({
@@ -155,7 +159,9 @@ def _join(titles: list[str]) -> str:
     return ", ".join(titles)
 
 
-def notification_for(payload: dict, votes: dict, mode: str | None) -> tuple[str, str] | None:
+def notification_for(
+    payload: dict, votes: dict, mode: str | None, local_releases: dict | None = None
+) -> tuple[str, str] | None:
     """Title and text for one account, or None when it gets nothing.
 
     The films it marked V come first; with "only my V" (mode "v") the others are left out.
@@ -166,12 +172,21 @@ def notification_for(payload: dict, votes: dict, mode: str | None) -> tuple[str,
     if "body" in payload:  # the test message
         return payload.get("title", "CNV"), payload.get("body", "")
     films = payload.get("films") or []
+    more = payload.get("more", 0)
+    if local_releases:
+        # Un rinvio o un ritorno in sala deve ancora arrivare via Firebase.
+        skipped = {fid for fid, day in payload.get("releases", {}).items() if local_releases.get(fid) == day}
+        hidden = skipped.difference(str(f["id"]) for f in films)
+        more = max(0, more - len(hidden))
+        films = [f for f in films if str(f["id"]) not in skipped]
     if not films:
+        if more and mode == "all":
+            title = "Un altro film in sala" if more == 1 else f"Altri {more} film in sala"
+            return title, "Guarda gli spettacoli di oggi."
         return None
     wanted = [f["title"] for f in films if votes.get(str(f["id"])) == "V"]
     others = [f["title"] for f in films if votes.get(str(f["id"])) != "V"]
     out_today = {f["title"] for f in films if f.get("today")}
-    more = payload.get("more", 0)
 
     def one(title: str, new: bool) -> str:
         return f"🎬 Esce oggi: {title}" if title in out_today else (f"🎬 Nuovo in sala: {title}" if new else f"🎬 In sala: {title}")
@@ -271,11 +286,12 @@ class FirebaseClient:
             return None, False
         return user.email, bool(user.email_verified)
 
-    def devices(self, uid: str) -> list[tuple[str, str]]:
-        return [
-            (snap.id, (snap.to_dict() or {}).get("token", ""))
-            for snap in self._db.collection(f"utenti/{uid}/telefoni").stream()
-        ]
+    def devices(self, uid: str) -> list[tuple[str, str, dict]]:
+        devices = []
+        for snap in self._db.collection(f"utenti/{uid}/telefoni").stream():
+            phone = snap.to_dict() or {}
+            devices.append((snap.id, phone.get("token", ""), phone.get("localReleases", {})))
+        return devices
 
     def remove_device(self, uid: str, device: str) -> None:
         self._db.document(f"utenti/{uid}/telefoni/{device}").delete()
@@ -317,27 +333,34 @@ def send_fcm(payload: dict, client) -> dict:
     counts = {"accounts": 0, "phones": 0, "sent": 0, "removed": 0, "errors": 0}
     for uid, doc in client.accounts():
         votes = doc.get("votes") or {}
-        messages = [
-            (message, tag)
-            for message, tag in (
-                (notification_for(payload, votes, doc.get("notify")), "cnv-novita"),
-                (last_days_notification(payload, votes, doc.get("lastDays") is True), "cnv-ultimi-giorni"),
-            )
-            if message is not None
-        ]
-        if not messages:
+        mode = doc.get("notify")
+        news = notification_for(payload, votes, mode)
+        last = last_days_notification(payload, votes, doc.get("lastDays") is True)
+        if not news and not last:
             continue
         _, verified = client.email_of(uid)
         if not is_admitted(verified):
             continue
-        devices = [(d, t) for d, t in client.devices(uid) if t]
-        if not devices:
+        # Raggruppa i telefoni che devono ricevere lo stesso testo, anche con versioni diverse.
+        groups: dict[tuple[str, str, str], dict[str, str]] = {}
+        for device, token, local in client.devices(uid):
+            if not token:
+                continue
+            notice = notification_for(payload, votes, mode, local) if local and news else news
+            if notice:
+                groups.setdefault((*notice, "cnv-novita"), {})[device] = token
+            if last:
+                groups.setdefault((*last, "cnv-ultimi-giorni"), {})[device] = token
+        if not groups:
             continue
         counts["accounts"] += 1
-        counts["phones"] += len(devices)
-        for message, tag in messages:
-            gone = set()
-            for (device, _), outcome in zip(devices, client.send([t for _, t in devices], *message, tag=tag)):
+        counts["phones"] += len({d for group in groups.values() for d in group})
+        gone = set()
+        for (title, body, tag), group in groups.items():
+            phones = [d for d in group if d not in gone]
+            if not phones:
+                continue
+            for device, outcome in zip(phones, client.send([group[d] for d in phones], title, body, tag=tag)):
                 if outcome is None:
                     counts["sent"] += 1
                 elif outcome == "gone":
@@ -347,9 +370,6 @@ def send_fcm(payload: dict, client) -> dict:
                 else:
                     counts["errors"] += 1
                     print(f"::warning::Notifica non consegnata a un telefono: {outcome}")
-            devices = [(d, t) for d, t in devices if d not in gone]  # not tried again for the next notice
-            if not devices:
-                break
     return counts
 
 
