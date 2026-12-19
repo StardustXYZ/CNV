@@ -82,7 +82,8 @@ class _InSalaPageState extends State<InSalaPage> {
 
   @override
   Widget build(BuildContext context) {
-    final data = widget.store.data!;
+    final data = widget.store.mine!;
+    if (!data.cinemasBySlug.containsKey(_cinema)) _cinema = null; // turned off in "I miei cinema"
     final personal = PersonalScope.of(context);
     final now = widget.store.now;
     final all = Programme.build(data, now);
@@ -600,7 +601,7 @@ class FilmCard extends StatelessWidget {
                       if (programme.inSalaSince(film) case final since?)
                         Text('In sala dal ${longDate(since, programme.today)}', style: CnvText.secondary),
                       const SizedBox(height: 12),
-                      VoteButtons(film: film, data: store.data!, today: programme.day, look: VoteLook.squares),
+                      VoteButtons(film: film, data: store.data!, today: programme.day, hidden: store.myCinemas.hidden, look: VoteLook.squares),
                     ],
                   ),
                 ),

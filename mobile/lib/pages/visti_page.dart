@@ -157,7 +157,12 @@ class _SeenCard extends StatelessWidget {
   Future<void> _pickCinema(BuildContext context, PersonalStore personal, String? current) async {
     final data = store.data!;
     // A cinema no longer followed still shows in the list
-    final cinemas = {for (final c in data.cinemas) c.slug: c.name};
+    final hidden = store.myCinemas.hidden; // the cinemas not followed come last
+    final cinemas = {
+      for (final off in const [false, true])
+        for (final c in data.cinemas)
+          if (hidden.contains(c.slug) == off) c.slug: c.name,
+    };
     if (current != null) cinemas.putIfAbsent(current, () => current);
     final choice = await showSpringBottomSheet<String>(
       context: context,

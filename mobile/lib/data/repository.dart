@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
+import 'my_cinemas.dart';
 import 'storage.dart';
 
 /// The data of the web version, rebuilt by GitHub every night.
@@ -78,13 +79,31 @@ enum LoadState { loading, ready, error }
 
 /// What the pages show: the data, whether it is the saved copy, and whether it is old.
 class DataStore extends ChangeNotifier {
-  DataStore(this._repository, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  DataStore(this._repository, {DateTime Function()? clock, MyCinemas? cinemas})
+      : _clock = clock ?? DateTime.now,
+        myCinemas = cinemas ?? MyCinemas(storage: MemoryStorage()) {
+    myCinemas.addListener(notifyListeners);
+  }
 
   final DataRepository _repository;
   final DateTime Function() _clock;
 
   LoadState state = LoadState.loading;
-  CnvData? data;
+  CnvData? data; // every cinema: for the votes, the films seen and the notices
+  final MyCinemas myCinemas;
+  ({CnvData from, Set<String> hidden, CnvData mine})? _mine;
+
+  /// [data] with only the cinemas followed ("I miei cinema"): what the pages list.
+  CnvData? get mine {
+    final from = data, hidden = myCinemas.hidden;
+    if (from == null || hidden.isEmpty) return from;
+    final known = _mine;
+    if (known != null && identical(known.from, from) && identical(known.hidden, hidden)) return known.mine;
+    final mine = from.following(hidden);
+    _mine = (from: from, hidden: hidden, mine: mine);
+    return mine;
+  }
+
   bool offline = false;
   bool refreshing = false;
 
@@ -98,6 +117,7 @@ class DataStore extends ChangeNotifier {
 
   /// At start: the saved copy at once, then the fresh data.
   Future<void> start() async {
+    await myCinemas.load();
     final saved = await _repository.readSaved();
     if (saved != null && data == null) {
       data = saved;
@@ -126,5 +146,11 @@ class DataStore extends ChangeNotifier {
       refreshing = false;
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    myCinemas.removeListener(notifyListeners);
+    super.dispose();
   }
 }

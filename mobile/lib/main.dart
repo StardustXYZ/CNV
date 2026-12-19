@@ -12,6 +12,7 @@ import 'data/device_words.dart';
 import 'data/firebase_account.dart';
 import 'data/firebase_push.dart';
 import 'data/firebase_web.dart';
+import 'data/my_cinemas.dart';
 import 'data/notifications.dart';
 import 'data/personal.dart';
 import 'data/repository.dart';
@@ -97,7 +98,7 @@ class CnvApp extends StatefulWidget {
 }
 
 class _CnvAppState extends State<CnvApp> {
-  late final DataStore _store = widget.store ?? DataStore(DataRepository());
+  late final DataStore _store = widget.store ?? DataStore(DataRepository(), cinemas: MyCinemas());
   late final PersonalStore _personal = widget.personal ?? PersonalStore();
   late final AccountStore _account = widget.account ?? AccountStore(null);
   late final ThemeChoice _theme = widget.theme ?? ThemeChoice(storage: MemoryStorage());

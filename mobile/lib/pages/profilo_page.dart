@@ -15,6 +15,7 @@ import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'account_page.dart';
+import 'my_cinemas_box.dart';
 import 'update_widgets.dart';
 import '../data/device_words.dart';
 
@@ -100,7 +101,7 @@ class ProfiloPage extends StatelessWidget {
         child: WideColumns(
           controller: scroll,
           sideWidth: null,
-          side: [const AccountHeader(), votesPart, copyPart],
+          side: [const AccountHeader(), votesPart, MyCinemasBox(store: store), copyPart],
           main: const [ThemePicker(), AppInfoBox(), AccountActions()],
         ),
       );
@@ -119,6 +120,8 @@ class ProfiloPage extends StatelessWidget {
             const AccountHeader(),
             const SizedBox(height: 16),
             votesPart,
+            const SizedBox(height: 16),
+            MyCinemasBox(store: store),
             const SizedBox(height: 16),
             copyPart,
             const SizedBox(height: 22),

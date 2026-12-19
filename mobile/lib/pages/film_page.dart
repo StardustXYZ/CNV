@@ -56,19 +56,24 @@ class _FilmPageState extends State<FilmPage> {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final data = store.data!;
-        final film = data.filmsById[widget.film.id] ?? widget.film; // the fresh data after a refresh
+        final data = store.mine!;
+        // The fresh data after a refresh; a film only in the cinemas not followed is in the whole data
+        final here = data.filmsById[widget.film.id];
+        final film = here ?? store.data!.filmsById[widget.film.id] ?? widget.film;
+        final notHere = here == null && store.data!.filmsById.containsKey(film.id);
         final programme = Programme.build(data, store.now);
         final today = programme.day;
         final releases = programme.cinemaReleases(film);
         final elsewhere = [for (final r in releases) if (r.announced) r];
         final days = programme.daysOf(film);
-        final status = FilmPage.statusLine(film, releases, programme.today, inSalaSince: programme.inSalaSince(film));
+        final status = notHere
+            ? 'Non nei tuoi cinema'
+            : FilmPage.statusLine(film, releases, programme.today, inSalaSince: programme.inSalaSince(film));
         _wide = isWide(context);
         // The film: poster, votes, credits and plot
         final about = [
           _block(_heading(context, film, status)),
-          _block(VoteButtons(film: film, data: data, today: today, look: VoteLook.tall)),
+          _block(VoteButtons(film: film, data: store.data!, today: today, hidden: store.myCinemas.hidden, look: VoteLook.tall)),
           if (film.director != null || film.cast != null || film.plot != null)
             _block(
               Column(
@@ -91,7 +96,10 @@ class _FilmPageState extends State<FilmPage> {
                   color: CnvColors.surface,
                   borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
                 ),
-                child: Text(_noShows(film, programme), textAlign: TextAlign.center),
+                child: Text(
+                  notHere ? 'Nessuno spettacolo nei tuoi cinema.\nLi scegli in Profilo.' : _noShows(film, programme),
+                  textAlign: TextAlign.center,
+                ),
               ),
             )
           else

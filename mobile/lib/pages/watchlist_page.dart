@@ -28,6 +28,7 @@ class WatchlistPage extends StatelessWidget {
     final today = programmeDay(store.now);
     final watch = watchlistFilms(data, personal);
     final ready = toExport(data, personal);
+    final elsewhere = elsewhereFilms(data, store.mine!, personal);
     final missing = [for (final f in watch) if (!personal.exported.containsKey(f.id) && f.tmdbId == null) f];
     final done = [for (final f in watch) if (personal.exported.containsKey(f.id)) f]
       ..sort((a, b) => personal.exported[b.id]!.compareTo(personal.exported[a.id]!));
@@ -51,7 +52,7 @@ class WatchlistPage extends StatelessWidget {
         if (await confirmImported(context)) await personal.markExported([for (final f in ready) f.id], today);
       },
     );
-    final list = Container(
+    Widget rows(List<Film> films) => Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: CnvColors.surface,
@@ -59,12 +60,24 @@ class WatchlistPage extends StatelessWidget {
       ),
       child: Column(
         children: [
-          for (final (i, f) in ready.indexed) ...[
+          for (final (i, f) in films.indexed) ...[
             if (i > 0) Divider(height: 29, thickness: 1, color: CnvColors.border),
             _WatchRow(film: f, vote: personal.vote(f.id)!, today: today, onTap: () => _open(context, f.id)),
           ],
         ],
       ),
+    );
+    final list = rows(ready);
+    // Still in theaters, so not to export: but no other page lists them
+    final elsewherePart = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Non nei tuoi cinema', margin: EdgeInsets.zero),
+        const SizedBox(height: 10),
+        Text('Sono solo nei cinema che hai spento in Profilo.', style: CnvText.secondary),
+        const SizedBox(height: 12),
+        rows(elsewhere),
+      ],
     );
     final exported = Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -98,7 +111,7 @@ class WatchlistPage extends StatelessWidget {
       text: 'Nessun film da esportare per ora.',
       detail: 'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.',
     );
-    if (isWide(context) && empty) {
+    if (isWide(context) && empty && elsewhere.isEmpty) {
       return RefreshIndicator(
         onRefresh: store.refresh,
         child: WidePage(controller: scroll, children: [title, const SizedBox(height: 6), nothing]),
@@ -118,6 +131,7 @@ class WatchlistPage extends StatelessWidget {
           main: [
             if (ready.isNotEmpty) ...[const SectionTitle('Da esportare', margin: EdgeInsets.zero), list],
             if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
+            if (elsewhere.isNotEmpty) elsewherePart,
             if (done.isNotEmpty) exported,
           ],
         ),
@@ -147,6 +161,7 @@ class WatchlistPage extends StatelessWidget {
             const SizedBox(height: 16),
           ],
           if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
+          if (elsewhere.isNotEmpty) ...[elsewherePart, const SizedBox(height: 16)],
           if (done.isNotEmpty) exported,
         ],
       ),

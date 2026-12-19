@@ -18,11 +18,19 @@ enum VoteLook { wide, squares, tall }
 
 /// The three votes of a film. Touching the current one removes it; marking "visto" asks where it was seen.
 class VoteButtons extends StatelessWidget {
-  const VoteButtons({super.key, required this.film, required this.data, required this.today, this.look = VoteLook.wide});
+  const VoteButtons({
+    super.key,
+    required this.film,
+    required this.data,
+    required this.today,
+    this.hidden = const {},
+    this.look = VoteLook.wide,
+  });
 
   final Film film;
   final CnvData data;
   final String today; // programme day: after midnight "visto" is still last night's
+  final Set<String> hidden; // the cinemas not followed: the last ones when asking where it was seen
   final VoteLook look;
 
   @override
@@ -51,7 +59,9 @@ class VoteButtons extends StatelessWidget {
                       HapticFeedback.lightImpact();
                       final nowSeen = v == 'S' && current != 'S';
                       await personal.toggleVote(film.id, v, today: today);
-                      if (nowSeen && context.mounted) await askWhereSeen(context, film, data, personal, today: today);
+                      if (nowSeen && context.mounted) {
+                        await askWhereSeen(context, film, data, personal, today: today, hidden: hidden);
+                      }
                     },
                   ),
                 ),
@@ -141,9 +151,14 @@ class _VoteButton extends StatelessWidget {
 
 /// "Dove l'hai visto?": the cinemas that show the film (all of them if none), with today's
 /// times; a touch saves it with today's date, "Salta" keeps the ✓ without a cinema.
-Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, PersonalStore personal, {required String today}) async {
+Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, PersonalStore personal,
+    {required String today, Set<String> hidden = const {}}) async {
   final showing = {for (final s in data.shows) if (s.filmId == film.id) s.cinema};
-  final cinemas = [for (final c in data.cinemas) if (showing.isEmpty || showing.contains(c.slug)) c];
+  final cinemas = [
+    for (final off in const [false, true])
+      for (final c in data.cinemas)
+        if (hidden.contains(c.slug) == off && (showing.isEmpty || showing.contains(c.slug))) c,
+  ];
   String detail(Cinema c) {
     final times = [for (final s in data.shows) if (s.filmId == film.id && s.cinema == c.slug && s.day == today) s.time]..sort();
     return [if (c.city case final city?) city, if (times.isNotEmpty) 'oggi ${times.join(', ')}'].join(' · ');

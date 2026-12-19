@@ -94,3 +94,9 @@ class SeenStats {
     );
   }
 }
+
+/// Films to see (V or ?) that only the cinemas not followed have: [mine] is the data without them.
+List<Film> elsewhereFilms(CnvData data, CnvData mine, PersonalStore p) => [
+      for (final f in data.films)
+        if (const ['V', '?'].contains(p.vote(f.id)) && !mine.filmsById.containsKey(f.id)) f,
+    ];

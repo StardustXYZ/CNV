@@ -207,7 +207,7 @@ class _CinemaFilmCard extends StatelessWidget {
                   const SizedBox(height: 5),
                   FilmMeta(film: film),
                   const SizedBox(height: 10),
-                  VoteButtons(film: film, data: store.data!, today: today, look: VoteLook.squares),
+                  VoteButtons(film: film, data: store.data!, today: today, hidden: store.myCinemas.hidden, look: VoteLook.squares),
                 ],
               ),
             ),
@@ -292,7 +292,7 @@ class _CinemaSheetState extends State<_CinemaSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final data = widget.store.data!;
+    final data = widget.store.mine!;
     final programme = Programme.build(data, widget.store.now);
     String? todayLine(Cinema c) {
       final n = programme.byCinemaDay[c.slug]?[programme.today]?.length ?? 0;

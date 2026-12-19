@@ -65,7 +65,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
 
   @override
   Widget build(BuildContext context) {
-    final programme = Programme.build(widget.store.data!, widget.store.now);
+    final programme = Programme.build(widget.store.mine!, widget.store.now);
     final all = comingFilms(programme, '');
     final title = Semantics(
       header: true,
@@ -303,7 +303,7 @@ class _ComingRow extends StatelessWidget {
                       : (r.date == coming.first ? null : 'dal ${parseDay(r.date!).day}/${parseDay(r.date!).month}'),
                 ),
               const SizedBox(height: 4),
-              VoteButtons(film: film, data: store.data!, today: today, look: VoteLook.squares),
+              VoteButtons(film: film, data: store.data!, today: today, hidden: store.myCinemas.hidden, look: VoteLook.squares),
             ],
           ),
         ),
@@ -354,7 +354,7 @@ class _UndatedFilms extends StatelessWidget {
                 const SizedBox(width: 10),
                 SizedBox(
                   width: 3 * CnvSizes.touchTarget + 2 * 8,
-                  child: VoteButtons(film: c.film, data: data, today: today, look: VoteLook.squares),
+                  child: VoteButtons(film: c.film, data: data, today: today, hidden: store.myCinemas.hidden, look: VoteLook.squares),
                 ),
               ],
             ),
@@ -629,7 +629,7 @@ class ComingCard extends StatelessWidget {
                   Text(coming.first == null ? 'Data da definire' : 'Dal ${longDate(coming.first!, today)}',
                         style: TextStyle(fontSize: 13, color: CnvColors.accent)),
                   const SizedBox(height: 10),
-                  VoteButtons(film: film, data: store.data!, today: today),
+                  VoteButtons(film: film, data: store.data!, today: today, hidden: store.myCinemas.hidden),
                 ],
               ),
             ),

@@ -9,6 +9,8 @@
 /// instead of losing the whole file. Only a file without "generated_at" is refused.
 library;
 
+import 'schedule.dart';
+
 /// The highest data.json layout this app understands (SCHEMA_VERSION in app/export_static.py).
 const supportedSchemaVersion = 1;
 
@@ -99,6 +101,26 @@ class Film {
 
   bool get inSala => status == 'in_sala';
   bool get inUscita => status == 'in_uscita';
+
+  /// The same film with another status and first day.
+  Film _moved(String status, String? since) => Film(
+        id: id,
+        title: title,
+        rawTitle: rawTitle,
+        status: status,
+        tmdbId: tmdbId,
+        poster: poster,
+        year: year,
+        genre: genre,
+        runtime: runtime,
+        event: event,
+        lastSeen: lastSeen,
+        left: left,
+        since: since,
+        plot: plot,
+        director: director,
+        cast: cast,
+      );
 
   /// Id, title and status are needed; any other field written badly is left empty.
   factory Film.fromJson(Map<String, dynamic> j) => Film(
@@ -223,6 +245,63 @@ class CnvData {
       if (known == null || show.day.compareTo(known) < 0) first[show.filmId] = show.day;
     }
     return first;
+  }
+
+  /// The data as seen by who does not follow the cinemas [hidden]: their shows and
+  /// announcements are not there, nor the films that only they have. Status and first day of
+  /// a film are those of the whole area: here they become those of the cinemas followed.
+  CnvData following(Set<String> hidden) {
+    final kept = [for (final c in cinemas) if (!hidden.contains(c.slug)) c];
+    if (kept.isEmpty || kept.length == cinemas.length) return this;
+    final today = isoDate(generatedAt.toLocal());
+    final mine = <int, String>{}, others = <int, String>{}; // film -> its first day, here and elsewhere
+    final nowMine = <int>{}, nowOthers = <int>{}; // films with shows to come, or announced
+    for (final s in shows) {
+      final off = hidden.contains(s.cinema);
+      final first = off ? others : mine;
+      final known = first[s.filmId];
+      if (known == null || s.day.compareTo(known) < 0) first[s.filmId] = s.day;
+      if (s.day.compareTo(today) >= 0) (off ? nowOthers : nowMine).add(s.filmId);
+    }
+    for (final a in announcements) {
+      (hidden.contains(a.cinema) ? nowOthers : nowMine).add(a.filmId);
+    }
+
+    bool elsewhere(Film f) {
+      if (f.status == 'uscito' || nowMine.contains(f.id)) return false;
+      if (nowOthers.contains(f.id)) return true;
+      // Nothing left anywhere: where it was shown, as far as the file says
+      final pages = sitePages[f.id]?.keys ?? const <String>[];
+      if (mine.containsKey(f.id) || pages.any((c) => !hidden.contains(c))) return false;
+      return others.containsKey(f.id) || pages.isNotEmpty;
+    }
+
+    Film seenFromHere(Film f) {
+      final here = mine[f.id], there = others[f.id];
+      if (there == null) return f;
+      if (f.inSala) {
+        final toCome = here == null ? nowMine.contains(f.id) : here.compareTo(today) > 0 && there.compareTo(here) < 0;
+        return toCome ? f._moved('in_uscita', null) : f;
+      }
+      return f.inUscita && f.since == firstShowDays[f.id] && f.since != here ? f._moved(f.status, here) : f;
+    }
+
+    return CnvData(
+      generatedAt: generatedAt,
+      schemaVersion: schemaVersion,
+      settings: settings,
+      cinemas: kept,
+      films: [for (final f in films) if (!elsewhere(f)) seenFromHere(f)],
+      shows: [for (final s in shows) if (!hidden.contains(s.cinema)) s],
+      announcements: [for (final a in announcements) if (!hidden.contains(a.cinema)) a],
+      merged: merged,
+      notUpdated: {for (final e in notUpdated.entries) if (!hidden.contains(e.key)) e.key: e.value},
+      sitePages: {
+        for (final e in sitePages.entries)
+          e.key: {for (final p in e.value.entries) if (!hidden.contains(p.key)) p.key: p.value},
+      },
+      skippedRecords: skippedRecords,
+    );
   }
 
   /// The file comes from a backend newer than this app: some data may be missing.
