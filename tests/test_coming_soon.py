@@ -237,7 +237,7 @@ async def test_film_no_cinema_took_arrives_late_and_is_news(db):
     await sync(db, day=later, shows=shows)
     db.refresh(film)
     assert film.status == "in_sala"
-    assert film.in_sala_pushed is False  # the phone is told it arrived
+    assert not film.announced  # the phone is told it arrived
 
 
 @pytest.mark.asyncio

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'account.dart';
+import 'my_cinemas.dart';
 import 'personal.dart';
 
 /// The account on Firebase: login with Google or e-mail and password, open to everyone with a
@@ -110,6 +111,9 @@ class FirebaseAccountBackend implements AccountBackend {
 
   @override
   PersonalRemote personalRemote(String uid) => FirebasePersonalRemote(_db.doc('utenti/$uid'));
+
+  @override
+  CinemaRemote cinemaRemote(String uid) => FirebaseCinemaRemote(_db.doc('utenti/$uid'));
 
   @override
   Future<String?> notifyMode(String uid) async {
@@ -272,4 +276,25 @@ class FirebasePersonalRemote implements PersonalRemote {
     }
     return _doc.set(data, SetOptions(merge: true));
   }
+}
+
+/// The cinemas chosen, in the same document as the votes. The whole list is written each
+/// time: the last choice made counts.
+class FirebaseCinemaRemote implements CinemaRemote {
+  FirebaseCinemaRemote(this._doc);
+
+  final DocumentReference<Map<String, dynamic>> _doc;
+
+  @override
+  String get uid => _doc.id;
+
+  @override
+  Future<Set<String>?> fetch() async => hiddenCinemasOf((await _doc.get(const GetOptions(source: Source.server))).data());
+
+  @override
+  Stream<Set<String>?> watch() => _doc.snapshots().map((s) => hiddenCinemasOf(s.data()));
+
+  @override
+  Future<void> send(Set<String> hidden) =>
+      _doc.set({'hiddenCinemas': [...hidden]..sort()}, SetOptions(merge: true));
 }

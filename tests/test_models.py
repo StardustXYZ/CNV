@@ -116,3 +116,49 @@ def test_init_db_drops_what_the_removed_local_app_kept(tmp_path, monkeypatch):
         db.add(Film(raw_title="Nuovo", normalized_title="nuovo"))  # and new films can be added
         db.commit()
     engine.dispose()
+
+
+def test_init_db_turns_the_old_notices_into_one_per_cinema(tmp_path, monkeypatch):
+    """The films already announced must not be announced again when the new version starts."""
+    import importlib
+    from datetime import date
+
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.orm import sessionmaker
+
+    from app.db.models import FilmAnnounced, LeavingGuess
+
+    engine_module = importlib.import_module("app.db.engine")
+    engine = create_engine(f"sqlite:///{(tmp_path / 'cnv.db').as_posix()}")
+    monkeypatch.setattr(engine_module, "engine", engine)
+    engine_module.init_db()
+    with engine.begin() as conn:  # as the version before left it, on 19 December
+        conn.execute(text("ALTER TABLE films ADD COLUMN in_sala_pushed BOOLEAN DEFAULT 0"))
+        conn.execute(text("CREATE TABLE last_days (id INTEGER PRIMARY KEY, film_id INTEGER, last_day DATE, "
+                          "found_on DATE, notified BOOLEAN)"))
+        for cinema_id, slug in ((1, "andromeda"), (2, "garden")):
+            conn.execute(text("INSERT INTO cinemas (id, slug, name, url) VALUES (:i, :s, :s, '')"), {"i": cinema_id, "s": slug})
+        for film_id, title, pushed in ((1, "dune", 1), (2, "nuovo", 0)):
+            conn.execute(
+                text("INSERT INTO films (id, raw_title, normalized_title, status, first_seen, last_seen, is_event, "
+                     "consecutive_missing_days, in_sala_pushed) VALUES (:i, :t, :t, 'in_sala', '2026-12-01', "
+                     "'2026-12-19', 0, 0, :p)"), {"i": film_id, "t": title, "p": pushed})
+        shows = ((1, 1, "2026-12-18"), (1, 1, "2026-12-20"), (1, 2, "2026-12-20"), (2, 1, "2026-12-19"))
+        for film_id, cinema_id, day in shows:  # dune reaches the Garden only tomorrow
+            conn.execute(text("INSERT INTO showtimes (film_id, cinema_id, date, time, sala, tags, source_url, scraped_at, "
+                              "last_seen) VALUES (:f, :c, :d, '21:00:00.000000', '', '', '', '2026-12-19', '2026-12-19')"),
+                         {"f": film_id, "c": cinema_id, "d": day})
+        conn.execute(text("INSERT INTO daily_snapshots (sync_date, film_id, cinema_id, showtimes_count, created_at) "
+                          "VALUES ('2026-12-19', 1, 1, 1, '2026-12-19')"))
+        conn.execute(text("INSERT INTO last_days VALUES (5, 1, '2026-12-20', '2026-12-18', 1)"))
+
+    for _ in range(2):  # the second start changes nothing
+        engine_module.init_db()
+        with sessionmaker(bind=engine)() as db:
+            assert [(a.film_id, a.cinema_id) for a in db.query(FilmAnnounced)] == [(1, 1)]
+            rows = [(g.film_id, g.cinema_id, g.last_day, g.found_on, g.notified) for g in db.query(LeavingGuess)]
+            day = date(2026, 12, 20)
+            assert sorted(rows) == [(1, 1, day, date(2026, 12, 18), True), (1, 2, day, date(2026, 12, 18), True)]
+    assert "last_days" not in inspect(engine).get_table_names()
+    assert "in_sala_pushed" not in {c["name"] for c in inspect(engine).get_columns("films")}
+    engine.dispose()

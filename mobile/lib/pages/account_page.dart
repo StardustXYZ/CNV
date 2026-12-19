@@ -613,7 +613,7 @@ class NotificationsBox extends StatelessWidget {
         CnvCard(
           children: [
             const Text(
-              'Quando arrivano film nuovi in sala. Con “Solo i miei V” solo quelli che hai segnato V.',
+              'Quando arrivano film nuovi nei cinema che segui. Con “Solo i miei V” solo quelli che hai segnato V.',
               style: CnvText.body,
             ),
             SegmentedButton<String>(

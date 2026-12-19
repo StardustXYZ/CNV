@@ -77,6 +77,7 @@ class Film {
     this.lastSeen,
     this.left,
     this.since,
+    this.at = const {},
     this.plot,
     this.director,
     this.cast,
@@ -95,6 +96,10 @@ class Film {
   final String? lastSeen;
   final String? left; // day it left theaters
   final String? since; // first day shown in the area
+
+  /// Cinema -> its first day there, and its latest day there up to the day of the file.
+  /// Empty in the files written before it was added.
+  final Map<String, (String, String?)> at;
   final String? plot; // from TMDB, in Italian or else in English
   final String? director; // "A, B" when more than one
   final String? cast; // the main actors, "A, B, C"
@@ -117,6 +122,7 @@ class Film {
         lastSeen: lastSeen,
         left: left,
         since: since,
+        at: at,
         plot: plot,
         director: director,
         cast: cast,
@@ -137,6 +143,11 @@ class Film {
         lastSeen: _optDay(j['last_seen']),
         left: _optDay(j['left']),
         since: _optDay(j['since']),
+        at: {
+          for (final e in (_map(j['at']) ?? const {}).entries)
+            if (e.value case [final first, ...final rest] when _isDay(first))
+              e.key: (first as String, _optDay(rest.firstOrNull)),
+        },
         plot: _optText(j['plot']),
         director: _optText(j['director']),
         cast: _optText(j['cast']),
@@ -270,13 +281,27 @@ class CnvData {
     bool elsewhere(Film f) {
       if (f.status == 'uscito' || nowMine.contains(f.id)) return false;
       if (nowOthers.contains(f.id)) return true;
+      if (f.at.isNotEmpty) return f.at.keys.every(hidden.contains);
       // Nothing left anywhere: where it was shown, as far as the file says
       final pages = sitePages[f.id]?.keys ?? const <String>[];
       if (mine.containsKey(f.id) || pages.any((c) => !hidden.contains(c))) return false;
       return others.containsKey(f.id) || pages.isNotEmpty;
     }
 
+    // Its status here, with the rule of the server: in sala with a show today or in the last
+    // days, else to come when there is something to come
+    Film withDays(Film f) {
+      if (f.status == 'uscito' || !f.at.keys.any(hidden.contains)) return f;
+      final days = [for (final e in f.at.entries) if (!hidden.contains(e.key)) e.value];
+      final first = days.isEmpty ? null : days.map((d) => d.$1).reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+      final gone = f.event ? settings.daysToUscitoEvento : settings.daysToUscito;
+      final oldest = isoDate(DateTime.parse(today).subtract(Duration(days: gone, hours: -12)));
+      final recent = days.any((d) => d.$2 != null && d.$2!.compareTo(oldest) >= 0);
+      return f._moved(f.inSala && !recent && nowMine.contains(f.id) ? 'in_uscita' : f.status, first);
+    }
+
     Film seenFromHere(Film f) {
+      if (f.at.isNotEmpty) return withDays(f);
       final here = mine[f.id], there = others[f.id];
       if (there == null) return f;
       if (f.inSala) {

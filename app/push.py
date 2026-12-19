@@ -5,13 +5,17 @@ GitHub Actions runs this after the nightly sync, in two steps:
     python -m app.push prepare --out notifica.json [--prova]
     python -m app.push send notifica.json
 
-``prepare`` picks the films that became "in sala" since the last notification and writes
+``prepare`` picks the films that arrived at a cinema since the last notification and writes
 the message; ``send`` delivers it, once the site is published, to the Android app
 (Firebase Cloud Messaging): every admitted account that turned notifications on gets them
 on its phones, with its V films first (or only those, if it chose so). A film whose first
 show is that very day "esce oggi". Only after a successful ``send`` (or without the
-secret) the films are marked as notified in the database; if ``send`` fails it exits with
+secret) the films are marked as announced in the database; if ``send`` fails it exits with
 an error and they are announced again at the next run.
+
+Each account follows its own cinemas (utenti/{uid}.hiddenCinemas lists the others). The
+message says where each film arrived and where it was already announced; ``for_account``
+turns it into the news of one account: a film is new when it reaches the first of its cinemas.
 
 ``prepare`` also finds the films in their last days (app/services/last_days.py), keeps the
 guesses and adds them to the message: the accounts that turned on "ultimi giorni"
@@ -30,12 +34,12 @@ import os
 from pathlib import Path
 import sys
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.engine import SessionLocal, init_db
-from app.db.models import Film, LastDays, Showtime
-from app.services.last_days import check_guesses, record_leaving
+from app.db.models import Cinema, Film, FilmAnnounced, LeavingGuess
+from app.services.film_status import showing_at
+from app.services.last_days import LeavingFilm, check_guesses, past_pictures, record_leaving
 
 MAX_FILMS = 10  # titles in the text of a notification; the rest is counted ("e altri 3")
 LAST_DAYS_REPEAT = timedelta(days=7)  # a film announced as leaving is not announced again within a week
@@ -46,104 +50,142 @@ def _title(film: Film) -> str:
     return film.tmdb_title if film.is_tmdb_confirmed and film.tmdb_title else film.raw_title
 
 
-def new_in_sala(db: Session) -> list[Film]:
-    """Films that became "in sala" and were not notified yet."""
-    films = db.query(Film).filter(Film.status == "in_sala", Film.in_sala_pushed.is_(False)).all()
-    return sorted(films, key=lambda f: _title(f).lower())
+def _arrivals(db: Session, today: date) -> tuple[list[dict], list[list[int]]]:
+    """The films that reached a cinema where they were not announced yet: the part of the
+    message about them, and the (film, cinema) pairs to mark once it is sent."""
+    slugs = {c.id: c.slug for c in db.query(Cinema)}
+    films, pairs = [], []
+    for film in sorted(db.query(Film).filter(Film.status == "in_sala"), key=lambda f: _title(f).lower()):
+        told = {a.cinema_id for a in film.announced}
+        new = showing_at(film, today) - told
+        if not new:
+            continue
+        first_day: dict[int, date] = {}
+        for s in film.showtimes:
+            if s.date <= today:
+                first_day[s.cinema_id] = min(s.date, first_day.get(s.cinema_id, s.date))
+        films.append({
+            "id": film.id,
+            "title": _title(film),
+            "cinemas": {slugs[c]: day.isoformat() for c, day in sorted(first_day.items())},  # first day at each one
+            "new": sorted(slugs[c] for c in new),
+            "told": sorted(slugs[c] for c in told),
+        })
+        pairs += [[film.id, c] for c in sorted(new)]
+    return films, pairs
 
 
-def leaving_to_notify(db: Session, today: date) -> list[LastDays]:
-    """The guesses of films in their last days still to announce: the latest guess of each
-    film in theaters (no events), whose last day has not passed, if it was not announced in
-    the last week."""
-    recent = {
-        film_id
-        for (film_id,) in db.query(LastDays.film_id).filter(
-            LastDays.notified.is_(True), LastDays.found_on >= today - LAST_DAYS_REPEAT
-        )
-    }
-    rows = (
-        db.query(LastDays)
-        .join(Film)
-        .filter(
-            LastDays.notified.is_(False),
-            LastDays.last_day >= today,
-            LastDays.found_on <= today,
-            Film.status == "in_sala",
-            Film.is_event.is_(False),
-        )
-        .order_by(LastDays.found_on.desc(), LastDays.id.desc())
-    )
-    chosen: dict[int, LastDays] = {}
-    for row in rows:
-        if row.film_id not in recent and row.film_id not in chosen:
-            chosen[row.film_id] = row
-    return sorted(chosen.values(), key=lambda r: (r.last_day, _title(r.film).lower()))
+def _leaving_news(found: list[LeavingFilm], today: date) -> list[dict]:
+    """The part of the message about the films in their last days, with what was announced of
+    each one in the last week: an account already told then is not told again."""
+    def days(picture: dict[str, date | None]) -> dict[str, str | None]:
+        return {slug: last.isoformat() if last else None for slug, last in sorted(picture.items())}
+
+    return [
+        {
+            "id": lf.film.id,
+            "title": _title(lf.film),
+            "cinemas": days(lf.days),
+            "before": [days(p.days) for p in past_pictures(lf.film)
+                       if p.notified and p.found_on >= today - LAST_DAYS_REPEAT],
+        }
+        for lf in found
+        if not lf.notified
+    ]
 
 
-def prepare(db: Session, test: bool = False, today: date | None = None) -> dict:
-    """The message for the films new in theaters and the films in their last days (empty:
+def prepare(db: Session, test: bool = False, today: date | None = None, leaving: list[LeavingFilm] | None = None) -> dict:
+    """The message for the films new at some cinema and the films in their last days (empty:
     nothing to say).
 
     Does not mark them: ``send`` does, once the news has really gone out (``mark_notified``,
     ``mark_last_days``), so a failed night does not swallow them. All the films are there:
-    each account has its own V ones, and the text is shortened only once they are chosen.
-    Films shown for the first time today get "today".
+    each account has its own cinemas and V films, and the text is shortened only once they
+    are chosen. ``leaving``: the films found by ``record_leaving``, when already done.
     """
     today = today or date.today()
+    leaving = record_leaving(db, today) if leaving is None else leaving
     payload: dict = {}
-    films = new_in_sala(db)
+    films, pairs = _arrivals(db, today)
     if films:
-        first_day = dict(
-            db.query(Showtime.film_id, func.min(Showtime.date))
-            .filter(Showtime.film_id.in_([f.id for f in films]))
-            .group_by(Showtime.film_id)
-        )
-        payload.update({
-            "films": [
-                {"id": f.id, "title": _title(f), **({"today": True} if first_day.get(f.id) == today else {})}
-                for f in films
-            ],
-            "ids": [f.id for f in films],
-        })
-        releases = {str(fid): day.isoformat() for fid, day in first_day.items() if day == today}
-        if releases:
-            payload["releases"] = releases
-    leaving = leaving_to_notify(db, today)
-    if leaving:
-        payload.update({
-            "last_days": [{"id": r.film_id, "title": _title(r.film), "last_day": r.last_day.isoformat()}
-                          for r in leaving],
-            "last_day_ids": [r.id for r in leaving],
-            "today": today.isoformat(),
-        })
+        payload.update({"films": films, "announced": pairs})
+    last_days = _leaving_news(leaving, today)
+    if last_days:
+        payload.update({"last_days": last_days, "last_day_batches": [lf.batch for lf in leaving if not lf.notified]})
     if payload:
-        return payload
-    if test:
-        return {"title": "CNV", "body": "Le notifiche funzionano: ti scrivo quando un film nuovo arriva in sala."}
-    return {}
+        payload["today"] = today.isoformat()
+    if test:  # for the accounts without news
+        payload.update(title="CNV", body="Le notifiche funzionano: ti scrivo quando un film nuovo arriva in sala.")
+    return payload
 
 
-def mark_notified(db: Session, ids: list[int]) -> int:
-    """Mark the films as notified, so they are not announced again. Returns how many."""
-    if not ids:
-        return 0
-    films = db.query(Film).filter(Film.id.in_(ids)).all()
-    for film in films:
-        film.in_sala_pushed = True
+def hidden_cinemas(doc: dict) -> set[str]:
+    """The cinemas an account does not follow (none when it never chose)."""
+    slugs = doc.get("hiddenCinemas")
+    return {s for s in slugs if isinstance(s, str)} if isinstance(slugs, list) else set()
+
+
+def _last_day(cinemas: dict[str, str | None], hidden: set[str]) -> str | None:
+    """The last day of a film for who does not follow ``hidden``: None while one of the others
+    keeps it, or when none of them has it."""
+    days = [day for slug, day in cinemas.items() if slug not in hidden]
+    return max(days) if days and None not in days else None
+
+
+def for_account(payload: dict, hidden: set[str]) -> dict:
+    """The message as seen by an account that does not follow the cinemas ``hidden``.
+
+    A film is new when it reached one of its cinemas and was not announced yet at another of
+    them, and "today" when none of them ever had it before today. A film is in its last days
+    when all its cinemas that show it are about to stop. An entry without "cinemas" is for
+    everyone.
+    """
+    today = payload.get("today")
+    mine = {k: v for k, v in payload.items() if k not in ("films", "last_days")}
+    films = []
+    for f in payload.get("films") or []:
+        if "cinemas" in f:
+            if set(f["told"]) - hidden or not set(f["new"]) - hidden:
+                continue
+            first = min(day for slug, day in f["cinemas"].items() if slug not in hidden)
+            f = {"id": f["id"], "title": f["title"], **({"today": True} if first == today else {})}
+        films.append(f)
+    last_days = []
+    for f in payload.get("last_days") or []:
+        if "cinemas" in f:
+            last = _last_day(f["cinemas"], hidden)
+            if last is None or any(_last_day(before, hidden) for before in f["before"]):
+                continue
+            f = {"id": f["id"], "title": f["title"], "last_day": last}
+        last_days.append(f)
+    if films:
+        mine["films"] = films
+        # The phone programs "esce oggi" by itself (localReleases): not to say it twice
+        mine["releases"] = {str(f["id"]): today for f in films if f.get("today")}
+    if last_days:
+        mine["last_days"] = sorted(last_days, key=lambda f: (f["last_day"], f["title"].lower()))
+    return mine
+
+
+def mark_notified(db: Session, pairs: list[list[int]]) -> int:
+    """Mark the films as announced at those cinemas ([film, cinema] ids), so they are not
+    announced there again. Returns how many."""
+    known = {(a.film_id, a.cinema_id) for a in db.query(FilmAnnounced)}
+    new = {(film_id, cinema_id) for film_id, cinema_id in pairs} - known
+    db.add_all([FilmAnnounced(film_id=film_id, cinema_id=cinema_id) for film_id, cinema_id in sorted(new)])
     db.commit()
-    return len(films)
+    return len(new)
 
 
-def mark_last_days(db: Session, ids: list[int]) -> int:
-    """Mark the guesses of films in their last days as announced. Returns how many."""
-    if not ids:
+def mark_last_days(db: Session, batches: list[int]) -> int:
+    """Mark the guesses of films in their last days as announced. Returns how many films."""
+    if not batches:
         return 0
-    rows = db.query(LastDays).filter(LastDays.id.in_(ids)).all()
+    rows = db.query(LeavingGuess).filter(LeavingGuess.batch.in_(batches)).all()
     for row in rows:
         row.notified = True
     db.commit()
-    return len(rows)
+    return len({row.batch for row in rows})
 
 
 # ---------------------------------------------------------------------- Android app (FCM)
@@ -168,15 +210,15 @@ def notification_for(
     mode = mode if mode in MODES else "off"  # nobody gets notifications without asking
     if mode == "off" or not payload:
         return None
-    if "body" in payload:  # the test message
-        return payload.get("title", "CNV"), payload.get("body", "")
+    # The test message, for who has no news
+    test = (payload.get("title", "CNV"), payload["body"]) if "body" in payload else None
     films = payload.get("films") or []
     if local_releases:
         # Un rinvio o un ritorno in sala deve ancora arrivare via Firebase.
         skipped = {fid for fid, day in payload.get("releases", {}).items() if local_releases.get(fid) == day}
         films = [f for f in films if str(f["id"]) not in skipped]
     if not films:
-        return None
+        return test
     wanted = [f["title"] for f in films if votes.get(str(f["id"])) == "V"]
     others = [f["title"] for f in films if votes.get(str(f["id"])) != "V"]
     listed = others[: max(0, MAX_FILMS - len(wanted))]
@@ -193,7 +235,7 @@ def notification_for(
         if mode == "all" and others:
             body += f" · e anche: {_join(listed)}{rest}"
     elif mode == "v":
-        return None
+        return test
     else:
         title = one(others[0], new=True) if len(films) == 1 else f"🎬 {len(films)} film nuovi in sala"
         body = _join(listed) + rest
@@ -371,8 +413,9 @@ def send_fcm(payload: dict, client, today: date | None = None) -> dict:
     for uid, doc in client.accounts():
         votes = doc.get("votes") or {}
         mode = doc.get("notify")
-        news = notification_for(payload, votes, mode)
-        last = last_days_notification(payload, votes, doc.get("lastDays") is True)
+        mine = for_account(payload, hidden_cinemas(doc))
+        news = notification_for(mine, votes, mode)
+        last = last_days_notification(mine, votes, doc.get("lastDays") is True)
         if not news and not last:
             continue
         _, verified = client.email_of(uid)
@@ -383,7 +426,7 @@ def send_fcm(payload: dict, client, today: date | None = None) -> dict:
         for device, token, local in client.devices(uid):
             if not token:
                 continue
-            notice = notification_for(payload, votes, mode, local) if local and news else news
+            notice = notification_for(mine, votes, mode, local) if local and news else news
             if notice:
                 groups.setdefault((*notice, "cnv-novita"), {})[device] = token
             if last:
@@ -451,15 +494,17 @@ def main() -> int:
     if args.command == "prepare":
         init_db()
         with SessionLocal() as db:
-            # Today's guesses first, so that the message can announce them
             # (read inside the session: after it closes the films can no longer be read)
-            leaving = [(_title(lf.film), lf.last_day) for lf in record_leaving(db, date.today())]
-            payload = prepare(db, test=args.prova)
+            found = record_leaving(db, date.today())
+            leaving = [(_title(lf.film), lf.days) for lf in found]
+            payload = prepare(db, test=args.prova, leaving=found)
         args.out.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        print(f"Film nuovi in sala: {len(payload.get('films', []))}")
+        films = payload.get("films", [])
+        fresh = sum(not f["told"] for f in films)
+        print(f"Film nuovi in sala: {fresh}, arrivati in un altro cinema: {len(films) - fresh}")
         print(f"Ultimi giorni: {len(leaving)} film, da annunciare a chi l'ha chiesto: {len(payload.get('last_days', []))}")
-        for title, last_day in leaving:
-            print(f"   * {title}: ultimo giorno {last_day:%d/%m}")
+        for title, days in leaving:
+            print(f"   * {title}: " + ", ".join(f"ultimo giorno {d:%d/%m} ({slug})" for slug, d in sorted(days.items()) if d))
         return 0
 
     if args.command == "verifica":
@@ -469,7 +514,7 @@ def main() -> int:
         for c in checks:
             real = f"{c.real_last_day:%d/%m}" if c.real_last_day else "nessuno"
             outcome = "giusto" if c.right else "SBAGLIATO"
-            print(f"{outcome:9} {c.title}: visto il {c.found_on:%d/%m}, ultimo giorno {c.last_day:%d/%m}, vero {real}")
+            print(f"{outcome:9} {c.title} ({c.cinema}): visto il {c.found_on:%d/%m}, ultimo giorno {c.last_day:%d/%m}, vero {real}")
         right = sum(c.right for c in checks)
         print(f"Indovinati {right} su {len(checks)}" if checks else "Nessun ultimo giorno da controllare per ora")
         return 0
@@ -508,13 +553,13 @@ def main() -> int:
             f"App Android: {counts['sent']} notifiche consegnate a {counts['accounts']} account "
             f"({counts['removed']} telefoni non più raggiungibili tolti, {counts['errors']} errori)"
         )
-    ids = payload.get("ids") or []
-    last_ids = payload.get("last_day_ids") or []
-    if ids or last_ids:
+    pairs = payload.get("announced") or []
+    batches = payload.get("last_day_batches") or []
+    if pairs or batches:
         init_db()
         with SessionLocal() as db:
-            print(f"Film segnati come notificati: {mark_notified(db, ids)}")
-            print(f"Ultimi giorni segnati come annunciati: {mark_last_days(db, last_ids)}")
+            print(f"Annunci segnati (un film in un cinema): {mark_notified(db, pairs)}")
+            print(f"Ultimi giorni segnati come annunciati: {mark_last_days(db, batches)}")
     return 0
 
 

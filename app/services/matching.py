@@ -22,7 +22,7 @@ import httpx
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.db.models import ComingSoon, DailySnapshot, Film, FilmAlias, FilmMerge, Showtime
+from app.db.models import ComingSoon, DailySnapshot, Film, FilmAlias, FilmAnnounced, FilmMerge, LeavingGuess, Showtime
 from app.services.tmdb import MovieDetails, MovieSearcher, TmdbMovie
 from app.services.titles import normalize_title
 
@@ -362,6 +362,16 @@ def merge_films(db: Session, survivor: Film, other: Film) -> None:
         else:
             snap.film_id = survivor.id
 
+    # What the phones were told of either copy
+    told = {cinema_id for (cinema_id,) in db.query(FilmAnnounced.cinema_id).filter_by(film_id=survivor.id)}
+    for row in db.query(FilmAnnounced).filter_by(film_id=other.id).all():
+        if row.cinema_id in told:
+            db.delete(row)
+        else:
+            row.film_id = survivor.id
+    for guess in db.query(LeavingGuess).filter_by(film_id=other.id).all():
+        guess.film_id = survivor.id
+
     # Aliases: other's own title plus any alias it already had
     alias_titles = {other.normalized_title} | {a.normalized_title for a in other.aliases}
     alias_titles.discard(survivor.normalized_title)
@@ -385,7 +395,6 @@ def merge_films(db: Session, survivor: Film, other: Film) -> None:
     )
     # Only an event if both copies were events: a regular run must not get the short threshold
     survivor.is_event = survivor.is_event and other.is_event
-    survivor.in_sala_pushed = survivor.in_sala_pushed or other.in_sala_pushed  # notified for either copy
     if survivor.status != "uscito" or other.status != "uscito":
         # Still programmed somewhere: the sync recomputes the status right after
         survivor.left_theaters_date = None
@@ -400,7 +409,7 @@ def merge_films(db: Session, survivor: Film, other: Film) -> None:
 
     db.flush()
     db.expire(other)
-    db.expire(survivor, ["showtimes", "snapshots", "aliases", "coming_soon"])
+    db.expire(survivor, ["showtimes", "snapshots", "aliases", "coming_soon", "announced", "leaving"])
     db.delete(other)
     db.flush()
 

@@ -5,8 +5,10 @@ import 'package:cnv/data/models.dart';
 import 'package:cnv/data/notifications.dart';
 import 'package:cnv/data/release_notifications.dart';
 import 'package:cnv/data/repository.dart';
+import 'package:cnv/data/sync.dart';
 
 import 'account_test.dart' show FakeBackend;
+import 'cinema_sync_test.dart' as cinemas show settle;
 import 'notifications_test.dart' show FakePush, settle;
 import 'personal_test.dart' show MemoryPersonal;
 import 'widget_test.dart' show FakeRepository;
@@ -200,5 +202,78 @@ void main() {
     account.dispose();
     personal.dispose();
     data.dispose();
+  });
+
+  group('con «I miei cinema»', () {
+    // Natale esce al Garden il 23 e al Citrigno il 25; Altrove è al Garden dal 10 e arriva al
+    // Citrigno il 25; Torna è già passato al Citrigno in ottobre; Solo Garden esce solo lì
+    CnvData natale() => CnvData.fromJson({
+      'generated_at': '2026-12-22T00:20+01:00',
+      'cinemas': [
+        for (final c in ['citrigno', 'garden']) {'slug': c, 'name': c, 'url': ''},
+      ],
+      'films': [
+        {'id': 1, 'title': 'Natale', 'status': 'in_uscita', 'since': '2026-12-23',
+          'at': {'garden': ['2026-12-23', null], 'citrigno': ['2026-12-25', null]}},
+        {'id': 2, 'title': 'Altrove', 'status': 'in_sala', 'since': '2026-12-10',
+          'at': {'garden': ['2026-12-10', '2026-12-22'], 'citrigno': ['2026-12-25', null]}},
+        {'id': 3, 'title': 'Torna', 'status': 'in_sala', 'since': '2026-10-01',
+          'at': {'garden': ['2026-12-10', '2026-12-22'], 'citrigno': ['2026-10-01', '2026-10-08']}},
+        {'id': 4, 'title': 'Solo Garden', 'status': 'in_uscita', 'since': '2026-12-23',
+          'at': {'garden': ['2026-12-23', null]}},
+      ],
+      'shows': [
+        {'f': 1, 'c': 'garden', 'd': '2026-12-23', 't': '21:00'},
+        {'f': 4, 'c': 'garden', 'd': '2026-12-23', 't': '21:00'},
+        for (final id in [2, 3]) {'f': id, 'c': 'garden', 'd': '2026-12-22', 't': '21:00'},
+        for (final id in [1, 2, 3]) {'f': id, 'c': 'citrigno', 'd': '2026-12-25', 't': '21:00'},
+      ],
+    });
+
+    test('l’avviso segue i cinema scelti, anche se cambiano dopo averlo programmato', () async {
+      final backend = FakeBackend()..notify['capo'] = 'all';
+      final account = AccountStore(backend);
+      final alarms = FakeAlarms();
+      final store = NotificationStore(account, backend, FakePush()..granted = true,
+          phoneId: () async => 'prova-123', alarms: alarms);
+      final personal = MemoryPersonal();
+      final data = DataStore(FakeRepository(LoadResult(natale(), offline: false)), clock: () => DateTime.utc(2026, 12, 22, 10));
+      final sync = VoteSync(account, personal, cinemas: data.myCinemas);
+      await data.refresh();
+      store.watchReleases(data, personal);
+      await account.signInWithGoogle();
+      await cinemas.settle();
+      const tutti = {'1': '2026-12-23', '4': '2026-12-23'};
+      expect(alarms.notices.keys, [20261223]);
+      expect(backend.localReleases['prova-123'], tutti);
+
+      await data.myCinemas.choose({'garden'});
+      await cinemas.settle();
+      expect(alarms.notices.keys, [20261225]);
+      expect(alarms.notices[20261225]!.body, 'Altrove, Natale'); // non Torna: lì c’è già stato
+      expect(backend.localReleases['prova-123'], {'1': '2026-12-25', '2': '2026-12-25'});
+
+      backend.cinemas.write('capo', {}); // riaccesi da un altro telefono
+      await cinemas.settle();
+      expect(alarms.notices.keys, [20261223]);
+      expect(backend.localReleases['prova-123'], tutti);
+
+      sync.dispose();
+      store.dispose();
+      account.dispose();
+      personal.dispose();
+      data.dispose();
+    });
+
+    test('a mezzanotte passata: resta l’avviso in coda di un mio cinema, non quello di un altro', () async {
+      const oggi = '2026-12-23';
+      for (final (hidden, restano) in [(<String>{}, 1), ({'garden'}, 0)]) {
+        final alarms = FakeAlarms();
+        await syncReleases(alarms, natale(), '2026-12-22', 'all', const {});
+        expect(alarms.notices.keys, [20261223]);
+        await syncReleases(alarms, natale().following(hidden), oggi, 'all', const {});
+        expect(alarms.notices.containsKey(20261223), restano == 1, reason: '$hidden');
+      }
+    });
   });
 }

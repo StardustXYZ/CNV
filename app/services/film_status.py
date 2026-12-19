@@ -7,6 +7,7 @@ screenings) leave the programme sooner, so they use a shorter threshold.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -14,7 +15,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db.models import Cinema, ComingSoon, DailySnapshot, Film
+from app.db.models import Cinema, ComingSoon, DailySnapshot, Film, FilmAnnounced
 
 
 EVENT_KEYWORDS = ("evento", "film evento", "anteprima")
@@ -79,6 +80,18 @@ def films_kept_by_failed_cinemas(
     return protected_film_ids
 
 
+def days_to_uscito(is_event: bool) -> int:
+    """After how many days without shows a film has left."""
+    return settings.SYNC_DAYS_TO_USCITO_EVENTO if is_event else settings.SYNC_DAYS_TO_USCITO
+
+
+def showing_at(film: Film, today: date) -> set[int]:
+    """The ids of the cinemas that have the film now: a show today or in the last days, as for
+    the status of the whole area."""
+    oldest = today - timedelta(days=days_to_uscito(film.is_event))
+    return {s.cinema_id for s in film.showtimes if oldest <= s.date <= today}
+
+
 def update_statuses(
     db: Session, today: date, now: datetime, seen_film_ids_today: set[int], protected_film_ids: set[int]
 ) -> list[SyncChange]:
@@ -86,6 +99,9 @@ def update_statuses(
     status_changes: list[SyncChange] = []
 
     announced_film_ids = {film_id for (film_id,) in db.query(ComingSoon.film_id).distinct()}
+    announced_at: dict[int, list[FilmAnnounced]] = defaultdict(list)  # film -> where the phones were told
+    for row in db.query(FilmAnnounced):
+        announced_at[row.film_id].append(row)
 
     # 4. Status Determination for all films
     for film in db.query(Film).all():
@@ -96,7 +112,7 @@ def update_statuses(
         # Event threshold, recomputed every sync from the current shows
         film_is_event = is_event_film(film, today=today)
         film.is_event = film_is_event
-        threshold = settings.SYNC_DAYS_TO_USCITO_EVENTO if film_is_event else settings.SYNC_DAYS_TO_USCITO
+        threshold = days_to_uscito(film_is_event)
 
         # Update missing days based on calendar dates (difference between today and last seen date)
         if seen_today:
@@ -143,9 +159,13 @@ def update_statuses(
             # Tolerates gaps: remains in_sala as long as missing < threshold
             target_status = "in_sala"
 
-        if target_status != "in_sala":
-            # If it comes back to theaters, that is news again (phone notification)
-            film.in_sala_pushed = False
+        # Where it is no longer shown, coming back is news again (phone notification). A cinema
+        # whose site is down may still have it
+        if film.id in announced_at and not (target_status == "in_sala" and is_protected_by_failed_cinema):
+            still = showing_at(film, today) if target_status == "in_sala" else set()
+            for row in announced_at[film.id]:
+                if row.cinema_id not in still:
+                    db.delete(row)
 
         # Apply state transitions
         if old_status == "uscito" and target_status == "in_sala":

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, time, timedelta
 
-from app.db.models import Cinema, Film, LastDays, Showtime
+from app.db.models import Cinema, Film, LeavingGuess, Showtime
 from app.services.last_days import check_guesses, leaving_films, published_until, record_leaving
 
 TODAY = date(2026, 11, 16)
@@ -46,7 +46,7 @@ def _shows(db, film, cinema, *days):
         db.add(Showtime(film_id=film.id, cinema_id=cinema.id, date=day(n), time=time(21, 0), source_url=""))
 
 
-def test_a_film_leaves_when_every_cinema_published_later_days_without_it(db):
+def test_a_film_leaves_the_cinemas_that_published_later_days_without_it(db):
     andromeda, garden = _cinema(db, "andromeda"), _cinema(db, "garden")
     stays = [_film(db, f"Resta {n}") for n in range(3)]
     leaves = _film(db, "Se ne va")
@@ -68,7 +68,10 @@ def test_a_film_leaves_when_every_cinema_published_later_days_without_it(db):
     db.commit()
 
     found = leaving_films(db, TODAY)
-    assert [(lf.film.raw_title, lf.last_day) for lf in found] == [("Se ne va", day(1))]  # the latest of its cinemas
+    assert {lf.film.raw_title: lf.days for lf in found} == {
+        "Se ne va": {"andromeda": day(1), "garden": day(0)},
+        "Resta al Garden": {"andromeda": day(0), "garden": None},  # still there, as far as one can tell
+    }
 
 
 def test_guesses_are_kept_once_and_checked_against_the_real_shows(db):
@@ -80,8 +83,9 @@ def test_guesses_are_kept_once_and_checked_against_the_real_shows(db):
 
     record_leaving(db, TODAY)
     record_leaving(db, TODAY)  # the second run of the night: no new row
-    guess = db.query(LastDays).one()
-    assert (guess.film_id, guess.last_day, guess.found_on, guess.notified) == (leaves.id, day(1), TODAY, False)
+    guess = db.query(LeavingGuess).one()
+    assert (guess.film_id, guess.cinema_id, guess.last_day, guess.found_on, guess.notified) == (
+        leaves.id, andromeda.id, day(1), TODAY, False)
 
     assert check_guesses(db, day(1)) == []  # its last day is not over yet
     (check,) = check_guesses(db, day(2))
@@ -92,3 +96,16 @@ def test_guesses_are_kept_once_and_checked_against_the_real_shows(db):
     db.commit()
     (check,) = check_guesses(db, day(4))
     assert not check.right and check.real_last_day == day(3)
+
+
+def test_the_check_looks_at_each_cinema_alone(db):
+    andromeda, garden = _cinema(db, "andromeda"), _cinema(db, "garden")
+    stays, leaves = _film(db, "Resta"), _film(db, "Se ne va")
+    for c in (andromeda, garden):
+        _shows(db, stays, c, 0, 1, 2)
+    _shows(db, leaves, andromeda, 0)
+    _shows(db, leaves, garden, 0, 1, 2)
+    db.commit()
+    record_leaving(db, TODAY)
+    (check,) = check_guesses(db, day(1))  # the Garden, where it stays, is not a guess
+    assert (check.cinema, check.real_last_day, check.right) == ("Andromeda", day(0), True)

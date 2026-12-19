@@ -82,6 +82,7 @@ def build_data(db: Session, today: date | None = None, now: datetime | None = No
     pages = _film_pages(db, announcements, slug_by_id, today - timedelta(days=SHOWS_FROM_DAYS_AGO))
     # First day each film was screened here: the phone puts the latest arrivals first
     since = dict(db.query(Showtime.film_id, func.min(Showtime.date)).group_by(Showtime.film_id))
+    days_at = _days_at(db, slug_by_id, today)
     films = [
         {
             "id": f.id,
@@ -100,6 +101,7 @@ def build_data(db: Session, today: date | None = None, now: datetime | None = No
             "last_seen": f.last_seen_date.isoformat() if f.last_seen_date else None,
             "left": f.left_theaters_date.isoformat() if f.left_theaters_date else None,
             "since": since[f.id].isoformat() if f.id in since else None,
+            "at": days_at.get(f.id, {}),
         }
         for f in db.query(Film).order_by(Film.id)
     ]
@@ -128,6 +130,30 @@ def build_data(db: Session, today: date | None = None, now: datetime | None = No
         "pages": pages,
         "merged": merged,
     }
+
+
+def _days_at(db: Session, slug_by_id: dict[int, str], today: date) -> dict[int, dict[str, list[str | None]]]:
+    """{film: {cinema: [its first day there, its latest day there up to today or None]}}.
+
+    The status and "since" of a film are those of the whole area: with these the app works
+    them out for the cinemas the user follows.
+    """
+    def day(value: date | None) -> str | None:
+        return value.isoformat() if value else None
+
+    latest = {
+        (film_id, cinema_id): last
+        for film_id, cinema_id, last in db.query(Showtime.film_id, Showtime.cinema_id, func.max(Showtime.date))
+        .filter(Showtime.date <= today)
+        .group_by(Showtime.film_id, Showtime.cinema_id)
+    }
+    days: dict[int, dict[str, list[str | None]]] = {}
+    for film_id, cinema_id, first in (
+        db.query(Showtime.film_id, Showtime.cinema_id, func.min(Showtime.date))
+        .group_by(Showtime.film_id, Showtime.cinema_id)
+    ):
+        days.setdefault(film_id, {})[slug_by_id[cinema_id]] = [day(first), day(latest.get((film_id, cinema_id)))]
+    return days
 
 
 def _film_pages(db: Session, announcements: list[ComingSoon], slug_by_id: dict[int, str], since: date) -> list[dict]:

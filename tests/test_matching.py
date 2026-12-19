@@ -440,3 +440,25 @@ async def test_tmdb_errors_never_show_the_key(call):
             await call(tmdb)
     assert "chiave-segreta" not in str(caught.value)
     assert "401" in str(caught.value)
+
+
+def test_merge_keeps_what_was_already_announced(db):
+    from datetime import date
+
+    from app.db.models import Cinema, Film, FilmAnnounced, LeavingGuess
+    from app.services.matching import merge_films
+
+    cinemas = [Cinema(slug=s, name=s, url="") for s in ("andromeda", "garden")]
+    old, new = (Film(raw_title=t, normalized_title=t, status="in_sala") for t in ("dune", "dune 3"))
+    db.add_all([*cinemas, old, new])
+    db.flush()
+    db.add_all([FilmAnnounced(film_id=old.id, cinema_id=cinemas[0].id),
+                FilmAnnounced(film_id=new.id, cinema_id=cinemas[0].id),
+                FilmAnnounced(film_id=new.id, cinema_id=cinemas[1].id),
+                LeavingGuess(film_id=new.id, cinema_id=cinemas[1].id, batch=1, found_on=date(2026, 12, 1),
+                             last_day=date(2026, 12, 2), notified=True)])
+    db.commit()
+    merge_films(db, old, new)
+    db.commit()
+    assert sorted(a.cinema.slug for a in old.announced) == ["andromeda", "garden"]
+    assert [g.film_id for g in db.query(LeavingGuess)] == [old.id]

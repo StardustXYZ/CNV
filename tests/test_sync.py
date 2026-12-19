@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta
 import pytest
 
 from app.config import CinemaConfig
-from app.db.models import Cinema, DailySnapshot, Film, Showtime, SyncRun
+from app.db.models import Cinema, DailySnapshot, Film, FilmAnnounced, Showtime, SyncRun
 from app.scrapers.base import ShowtimeData
 from app.services.film_status import is_event_film
 from app.services.sync import SyncResult, normalize_title, run_sync
@@ -958,16 +958,40 @@ async def test_booking_link_is_saved_and_updated(db):
 async def test_leaving_theaters_makes_a_return_news_again(db):
     await _sync_day(db, date(2026, 10, 1), [ShowtimeData("andromeda", "DUNE", date(2026, 10, 1), time(21, 0))])
     dune = db.query(Film).filter_by(normalized_title="dune").one()
-    dune.in_sala_pushed = True  # phone notified
+    cinema_id = dune.showtimes[0].cinema_id
+    db.add(FilmAnnounced(film_id=dune.id, cinema_id=cinema_id))  # phone notified
     db.commit()
 
     await _sync_day(db, date(2026, 10, 20), [ShowtimeData("andromeda", "ALTRO", date(2026, 10, 20), time(21, 0))])
     db.refresh(dune)
-    assert dune.status == "uscito" and dune.in_sala_pushed is False
+    assert dune.status == "uscito" and not dune.announced
 
     await _sync_day(db, date(2026, 12, 10), [ShowtimeData("andromeda", "DUNE", date(2026, 12, 10), time(21, 0))])
     db.refresh(dune)
-    assert dune.status == "in_sala" and dune.in_sala_pushed is False  # the phone is told again
+    assert dune.status == "in_sala" and not dune.announced  # the phone is told again
+
+
+@pytest.mark.asyncio
+async def test_a_film_back_at_one_cinema_is_news_there_again(db):
+    """Dune leaves the Garden and stays at Andromeda: its return is news for who follows only the Garden."""
+    def dune(slug, day):
+        return ShowtimeData(slug, "DUNE", day, time(21, 0))
+
+    async def told_after(day, **shows):
+        await run_sync(db, as_of_date=day, cinemas=TWO_CINEMAS, scraper_results=shows, coming_soon=[])
+        db.expire_all()
+        film = db.query(Film).filter_by(normalized_title="dune").one()
+        return film, sorted(a.cinema.slug for a in film.announced)
+
+    first = date(2026, 10, 1)
+    film, _ = await told_after(first, andromeda=[dune("andromeda", first)], garden=[dune("garden", first)])
+    db.add_all([FilmAnnounced(film_id=film.id, cinema_id=s.cinema_id) for s in film.showtimes])
+    db.commit()
+
+    for day, told in ((date(2026, 10, 8), ["andromeda", "garden"]),  # a week without it: not gone yet
+                      (date(2026, 10, 9), ["andromeda"])):
+        other = [ShowtimeData("garden", "ALTRO", day, time(21, 0))]
+        assert (await told_after(day, andromeda=[dune("andromeda", day)], garden=other))[1] == told
 
 
 def test_cinemas_not_updated(db):

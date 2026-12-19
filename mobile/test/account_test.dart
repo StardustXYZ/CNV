@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cnv/data/account.dart';
+import 'package:cnv/data/my_cinemas.dart';
 import 'package:cnv/data/personal.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/account_page.dart';
 
+import 'cinema_sync_test.dart' show FakeCinemaCloud, FakeCinemaRemote;
 import 'personal_test.dart' show MemoryPersonal;
 import 'programme_test.dart' show sample;
 import 'sync_test.dart' show FakeCloud, FakeRemote;
@@ -93,6 +95,11 @@ class FakeBackend implements AccountBackend {
   @override
   PersonalRemote personalRemote(String uid) => FakeRemote(cloud, uid);
 
+  final cinemas = FakeCinemaCloud();
+
+  @override
+  CinemaRemote cinemaRemote(String uid) => FakeCinemaRemote(cinemas, uid);
+
   final notify = <String, String>{}; // uid -> choice
   final phones = <String, Map<String, String>>{}; // uid -> phone -> token
   final localReleases = <String, Map<String, String>>{};
@@ -139,6 +146,7 @@ class FakeBackend implements AccountBackend {
     phones.remove(uid);
     notify.remove(uid);
     lastDaysOn.remove(uid);
+    cinemas.hidden.remove(uid);
     cloud.docs.remove(uid);
     deleted.add(uid);
     _set(null);

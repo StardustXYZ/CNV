@@ -39,7 +39,7 @@ def write_from_another_process(path, outcomes: list[str]) -> None:
     try:
         with sessionmaker(bind=engine)() as s:
             film = s.query(Film).filter_by(normalized_title="film scritto").one()
-            film.in_sala_pushed = not film.in_sala_pushed
+            film.is_event = not film.is_event
             s.commit()
         outcomes.append("ok")
     except Exception as err:  # noqa: BLE001 - recorded, asserted below

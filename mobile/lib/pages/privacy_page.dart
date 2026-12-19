@@ -22,7 +22,7 @@ class PrivacyPage extends StatelessWidget {
       'Con l’account',
       'L’account usa Firebase, un servizio di Google. Lì sono salvati: la tua email (e il nome, se '
           'entri con Google), i tuoi voti, i film visti con giorno e cinema, cosa hai già portato su '
-          'Letterboxd, la scelta delle notifiche e un codice per ogni telefono dove le hai attivate.'
+          'Letterboxd, i cinema che non segui, la scelta delle notifiche e un codice per ogni telefono dove le hai attivate.'
     ),
     (
       'Chi vede i tuoi dati',

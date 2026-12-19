@@ -95,3 +95,11 @@ def test_the_contract_fills_every_field(db):
     assert {"f", "c", "d", "t", "s", "u", "vo", "age"} <= show_fields
     assert any(c["d"] for c in data["coming"]) and any(c["d"] is None for c in data["coming"])
     assert set(data["not_updated"].values()) == {"2026-10-29", None}
+
+
+def test_each_film_has_its_first_and_latest_day_at_every_cinema(db):
+    _seed(db)
+    films = {f["title"]: f for f in build_data(db, today=TODAY, now=NOW)["films"]}
+    assert films["Clayface"]["at"] == {"andromeda": ["2026-10-30", "2026-10-30"], "garden": ["2026-10-31", None]}
+    assert films["VECCHIO"]["at"] == {"garden": ["2026-10-01", "2026-10-01"]}
+    assert films["DUNE 3"]["at"] == {}  # only announced

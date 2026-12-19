@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../theme.dart';
 import '../widgets/letterboxd_widgets.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 
 /// "I miei cinema" in Profilo: how many are followed, and the sheet to choose them.
@@ -42,6 +43,13 @@ class MyCinemasBox extends StatelessWidget {
             onTap: () => _choose(context),
           ),
         ),
+        if (store.myCinemas.notInAccount) ...[
+          const SizedBox(height: 10),
+          const StatusNote(
+            'La scelta vale $onThisDevice, ma non è arrivata al tuo account. Riprovo quando riapri l’app.',
+            tone: NoteTone.warn,
+          ),
+        ],
       ],
     );
   }

@@ -39,7 +39,7 @@ Se aggiungi una di queste cose, le risposte cambiano.
 **Non** spuntare: posizione, contatti, foto, file, cronologia di navigazione, diagnostica, dati
 finanziari, salute.
 
-Nota: la scelta delle notifiche ("tutti i film", "solo i V", "ultimi giorni") è un'impostazione
+Nota: la scelta delle notifiche ("tutti i film", "solo i V", "ultimi giorni"), come quella dei cinema seguiti, è un'impostazione
 dell'account: rientra nei contenuti dell'utente, non serve un tipo a parte.
 
 ## Apple: etichette della privacy (App Store Connect → Privacy dell'app)

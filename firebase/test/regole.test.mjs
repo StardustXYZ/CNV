@@ -146,3 +146,16 @@ test("l'avviso degli ultimi giorni è solo sì o no", async () => {
     await assertFails(setDoc(ref, { lastDays: 1 }, { merge: true }));
     await assertFails(setDoc(doc(as("capo"), "utenti/amico"), { lastDays: true }, { merge: true })); // not someone else's
 });
+
+test("i cinema non seguiti sono un elenco, e non toccano il resto", async () => {
+    const ref = doc(as("amico"), "utenti/amico");
+    await assertSucceeds(setDoc(ref, { hiddenCinemas: ["garden"] }, { merge: true })); // before any vote
+    await assertSucceeds(setDoc(ref, { votes: { 12: "V" }, updated: serverTimestamp() }, { merge: true }));
+    await assertSucceeds(setDoc(ref, { hiddenCinemas: [] }, { merge: true })); // all followed again
+    const saved = (await getDoc(ref)).data();
+    if (saved.votes["12"] !== "V" || saved.hiddenCinemas.length !== 0) throw new Error(JSON.stringify(saved));
+    await assertFails(setDoc(ref, { hiddenCinemas: "garden" }, { merge: true }));
+    await assertFails(setDoc(ref, { hiddenCinemas: { garden: true } }, { merge: true }));
+    await assertFails(setDoc(ref, { hiddenCinemas: Array(101).fill("x") }, { merge: true }));
+    await assertFails(setDoc(doc(as("capo"), "utenti/amico"), { hiddenCinemas: [] }, { merge: true })); // not someone else's
+});

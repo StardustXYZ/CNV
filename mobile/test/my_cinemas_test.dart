@@ -85,6 +85,57 @@ void main() {
       expect(mine.notUpdated, isEmpty);
     });
 
+    group('with the days of each cinema in the file', () {
+      CnvData returning(Map<String, List<String?>> at, {String status = 'in_sala'}) => CnvData.fromJson({
+            'generated_at': '2026-12-23T00:30+01:00',
+            'settings': {'days_to_uscito': 7, 'days_to_uscito_evento': 3},
+            'cinemas': [
+              for (final c in ['citrigno', 'garden']) {'slug': c, 'name': 'Cinema $c', 'url': ''},
+            ],
+            'films': [
+              {'id': 1, 'title': 'Torna', 'status': status, 'since': '2026-10-01', 'at': at},
+            ],
+            'shows': [
+              {'f': 1, 'c': 'garden', 'd': '2026-12-23', 't': '21:00'},
+              {'f': 1, 'c': 'citrigno', 'd': '2026-12-28', 't': '21:00'},
+            ],
+          });
+      Film fromCitrigno(Map<String, List<String?>> at, {String status = 'in_sala'}) =>
+          returning(at, status: status).following({'garden'}).filmsById[1]!;
+
+      test('shown here a few days ago, and again on Monday: it never left', () {
+        final film = fromCitrigno({'citrigno': ['2026-12-10', '2026-12-18'], 'garden': ['2026-10-01', '2026-12-23']});
+        expect([film.status, film.since], ['in_sala', '2026-12-10']);
+      });
+
+      test('shown here two months ago, and again on Monday: it comes back', () {
+        final film = fromCitrigno({'citrigno': ['2026-10-10', '2026-10-20'], 'garden': ['2026-10-01', '2026-12-23']});
+        expect([film.status, film.since], ['in_uscita', '2026-10-10']);
+      });
+
+      test('never shown here: its first day is the one of my cinemas', () {
+        for (final status in ['in_sala', 'in_uscita']) {
+          final film = fromCitrigno({'citrigno': ['2026-12-28', null], 'garden': ['2026-10-01', '2026-12-23']}, status: status);
+          expect([film.status, film.since], ['in_uscita', '2026-12-28']);
+        }
+      });
+
+      test('days written badly are left out, as in a file without them', () {
+        final data = CnvData.fromJson({
+          'generated_at': '2026-12-23T00:30+01:00',
+          'cinemas': [],
+          'films': [
+            {'id': 1, 'title': 'A', 'status': 'in_sala', 'at': 'x'},
+            {'id': 2, 'title': 'B', 'status': 'in_sala', 'at': {'garden': 'x', 'citrigno': [], 'unical': ['2026-12-01', 5]}},
+          ],
+          'shows': [],
+        });
+        expect(data.films.length, 2);
+        expect(data.filmsById[1]!.at, isEmpty);
+        expect(data.filmsById[2]!.at, {'unical': ('2026-12-01', null)});
+      });
+    });
+
     test('all off, as when a cinema is removed from CNV: everything is shown', () {
       final data = christmas();
       expect(identical(data.following({'andromeda', 'citrigno', 'garden'}), data), isTrue);

@@ -89,11 +89,12 @@ class DataStore extends ChangeNotifier {
   final DateTime Function() _clock;
 
   LoadState state = LoadState.loading;
-  CnvData? data; // every cinema: for the votes, the films seen and the notices
+  CnvData? data; // every cinema: for the votes and the films seen
   final MyCinemas myCinemas;
   ({CnvData from, Set<String> hidden, CnvData mine})? _mine;
 
-  /// [data] with only the cinemas followed ("I miei cinema"): what the pages list.
+  /// [data] with only the cinemas followed ("I miei cinema"): what the pages list and the
+  /// notices announce.
   CnvData? get mine {
     final from = data, hidden = myCinemas.hidden;
     if (from == null || hidden.isEmpty) return from;

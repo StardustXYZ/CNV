@@ -63,14 +63,13 @@ class Film(Base):
     director: Mapped[str | None] = mapped_column(String(300), nullable=True)
     cast_names: Mapped[str | None] = mapped_column(String(500), nullable=True)
     credits_tmdb_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # The phone was notified that it arrived in theaters (app/push.py)
-    in_sala_pushed: Mapped[bool] = mapped_column(Boolean, default=False)
 
     showtimes: Mapped[list[Showtime]] = relationship(back_populates="film", cascade="all, delete-orphan")
     snapshots: Mapped[list[DailySnapshot]] = relationship(back_populates="film", cascade="all, delete-orphan")
     aliases: Mapped[list[FilmAlias]] = relationship(back_populates="film", cascade="all, delete-orphan")
     coming_soon: Mapped[list[ComingSoon]] = relationship(back_populates="film", cascade="all, delete-orphan")
-    last_days: Mapped[list[LastDays]] = relationship(back_populates="film", cascade="all, delete-orphan")
+    announced: Mapped[list[FilmAnnounced]] = relationship(back_populates="film", cascade="all, delete-orphan")
+    leaving: Mapped[list[LeavingGuess]] = relationship(back_populates="film", cascade="all, delete-orphan")
 
     @property
     def is_tmdb_confirmed(self) -> bool:
@@ -126,26 +125,54 @@ class FilmMerge(Base):
         return f"<FilmMerge {self.old_id} -> {self.new_id}>"
 
 
-class LastDays(Base):
-    """A guess that a film is in its last days: the cinemas publish later days without it.
+class FilmAnnounced(Base):
+    """The phones were told that the film arrived at this cinema (app/push.py).
 
-    One row per film and guessed last day, kept to check the guesses afterwards
-    (``python -m app.push verifica``) and to notify each one once.
+    One row per cinema, because each account follows its own: who does not follow the first
+    cinema that had the film is told when it reaches one it follows. The row goes away when
+    the film leaves the cinema, so that its return is news again (app/services/film_status.py).
     """
 
-    __tablename__ = "last_days"
-    __table_args__ = (UniqueConstraint("film_id", "last_day", name="uq_last_days_film_day"),)
+    __tablename__ = "film_announced"
+    __table_args__ = (UniqueConstraint("film_id", "cinema_id", name="uq_film_announced_film_cinema"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     film_id: Mapped[int] = mapped_column(ForeignKey("films.id"), index=True)
-    last_day: Mapped[date] = mapped_column(Date)
-    found_on: Mapped[date] = mapped_column(Date)  # first sync that guessed it
-    notified: Mapped[bool] = mapped_column(Boolean, default=False)
+    cinema_id: Mapped[int] = mapped_column(ForeignKey("cinemas.id"), index=True)
 
-    film: Mapped[Film] = relationship(back_populates="last_days")
+    film: Mapped[Film] = relationship(back_populates="announced")
+    cinema: Mapped[Cinema] = relationship()
 
     def __repr__(self) -> str:
-        return f"<LastDays film={self.film_id} until={self.last_day}>"
+        return f"<FilmAnnounced film={self.film_id} cinema={self.cinema_id}>"
+
+
+class LeavingGuess(Base):
+    """What was known, one night, of a film leaving the cinemas that show it.
+
+    The rows with the same ``batch`` are one picture of the film: every cinema that still
+    shows it, with its last day there, or None where it stays. A new picture is kept only
+    when it changes. Each account looks at the cinemas it follows, so the pictures already
+    announced say who was told (app/push.py); the guesses are also checked afterwards
+    (``python -m app.push verifica``).
+    """
+
+    __tablename__ = "leaving_guesses"
+    __table_args__ = (UniqueConstraint("batch", "cinema_id", name="uq_leaving_guesses_batch_cinema"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    film_id: Mapped[int] = mapped_column(ForeignKey("films.id"), index=True)
+    cinema_id: Mapped[int] = mapped_column(ForeignKey("cinemas.id"), index=True)
+    batch: Mapped[int] = mapped_column(Integer, index=True)
+    found_on: Mapped[date] = mapped_column(Date)  # first sync that saw it so
+    last_day: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notified: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    film: Mapped[Film] = relationship(back_populates="leaving")
+    cinema: Mapped[Cinema] = relationship()
+
+    def __repr__(self) -> str:
+        return f"<LeavingGuess film={self.film_id} cinema={self.cinema_id} until={self.last_day}>"
 
 
 class ComingSoon(Base):

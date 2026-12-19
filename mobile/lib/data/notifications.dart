@@ -84,6 +84,8 @@ class NotificationStore extends ChangeNotifier {
 
   /// La copia sul telefono, i dati nuovi, i voti e la scelta delle notifiche
   /// possono arrivare in qualsiasi ordine. Si legge sempre l'ultimo stato.
+  /// Contano solo i cinema seguiti, come nel server (for_account in app/push.py): così un
+  /// film annunciato qui a mezzanotte non arriva di nuovo con il giro notturno.
   void watchReleases(DataStore store, PersonalStore personal) {
     final alarms = _alarms;
     if (alarms == null) return;
@@ -95,7 +97,7 @@ class NotificationStore extends ChangeNotifier {
         if (account.admission == Admission.checking || account.admission == Admission.error) return;
         final uid = _uid;
         if (uid == null && account.user == null && _backend.current != null) return;
-        final data = store.data;
+        final data = store.mine;
         if (mode != 'off' && data == null) return;
         final today = romeDay(store.now);
         final dates = await syncReleases(alarms, data, today, uid == null ? 'off' : mode, personal.votesById);

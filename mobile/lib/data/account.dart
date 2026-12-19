@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'my_cinemas.dart';
 import 'personal.dart';
 
 /// The signed-in account, as the app needs it.
@@ -73,6 +74,9 @@ abstract class AccountBackend {
   /// The account copy of the votes of [uid].
   PersonalRemote personalRemote(String uid);
 
+  /// The cinemas [uid] does not follow (utenti/{uid}.hiddenCinemas).
+  CinemaRemote cinemaRemote(String uid);
+
   /// Notifications: the account's choice (utenti/{uid}.notify) and its phones.
   Future<String?> notifyMode(String uid);
   Future<void> setNotifyMode(String uid, String mode);
@@ -116,6 +120,9 @@ class AccountStore extends ChangeNotifier {
 
   /// Where the votes of [uid] are kept in the account (null without Firebase).
   PersonalRemote? remoteFor(String uid) => _backend?.personalRemote(uid);
+
+  /// Where the cinemas chosen by [uid] are kept in the account.
+  CinemaRemote? cinemasFor(String uid) => _backend?.cinemaRemote(uid);
 
   void _onUser(AccountUser? u) {
     final changed = u?.uid != user?.uid || u?.verified != user?.verified;

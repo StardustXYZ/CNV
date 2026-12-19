@@ -113,7 +113,10 @@ class _CnvAppState extends State<CnvApp> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _refreshTime);
+    _lifecycle = AppLifecycleListener(onResume: () {
+      _refreshTime();
+      unawaited(_store.myCinemas.retry()); // the connection may be back
+    });
     _waitForMidnight();
     _store.addListener(_applyMerges);
     _personal.addListener(_checkSaved);
@@ -121,7 +124,8 @@ class _CnvAppState extends State<CnvApp> {
     HomeShell.openPage = 0; // a new start opens In sala
     if (widget.personal == null) {
       // The votes saved on the phone first, then the account: they are merged, not replaced
-      _personal.load().then((_) {
+      _personal.load().then((_) async {
+        await _store.myCinemas.load();
         _applyMerges();
         if (mounted) _connectPersonal();
       });
@@ -136,7 +140,7 @@ class _CnvAppState extends State<CnvApp> {
   }
 
   void _connectPersonal() {
-    _sync = VoteSync(_account, _personal);
+    _sync = VoteSync(_account, _personal, cinemas: _store.myCinemas);
     widget.notifications?.watchReleases(_store, _personal);
   }
 

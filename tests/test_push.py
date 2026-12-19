@@ -5,56 +5,112 @@ from __future__ import annotations
 import json
 import sys
 
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from app import push
-from app.db.models import Cinema, Film, Showtime
+from app.db.models import Cinema, Film, FilmAnnounced, LeavingGuess, Showtime
 
 
-def film(db, title, status="in_sala", pushed=False, **fields):
-    f = Film(raw_title=title, normalized_title=title.lower(), status=status, in_sala_pushed=pushed, **fields)
+DAY = date(2026, 11, 26)
+
+
+def at(db, slug):
+    cinema = db.query(Cinema).filter_by(slug=slug).first()
+    if cinema is None:
+        cinema = Cinema(slug=slug, name=slug.title(), url=f"https://{slug}.example")
+        db.add(cinema)
+        db.flush()
+    return cinema
+
+
+def film(db, title, told=(), status="in_sala", today=DAY, shows=None, **fields):
+    """A film with its shows ({cinema: days from today}), already announced at the cinemas ``told``."""
+    f = Film(raw_title=title, normalized_title=title.lower(), status=status, **fields)
     db.add(f)
     db.flush()
+    for slug, days in (shows or {"garden": [0]}).items():
+        show(db, f, slug, *days, today=today)
+    db.add_all([FilmAnnounced(film_id=f.id, cinema_id=at(db, slug).id) for slug in told])
+    db.flush()
     return f
+
+
+def show(db, f, slug, *days, today=DAY):
+    db.add_all([
+        Showtime(film_id=f.id, cinema_id=at(db, slug).id, date=today + timedelta(days=n), time=time(21, 0), source_url="")
+        for n in days
+    ])
+    db.flush()
+
+
+def news(payload, hidden=()):
+    """The new films an account is told about, when it does not follow the cinemas ``hidden``."""
+    return [(f["title"], f.get("today", False)) for f in push.for_account(payload, set(hidden)).get("films", [])]
+
+
+def last_days(payload, hidden=()):
+    return [(f["title"], f["last_day"]) for f in push.for_account(payload, set(hidden)).get("last_days", [])]
 
 
 def test_prepare_notifies_each_new_film_once(db):
     hope = film(db, "HOPE", tmdb_id=1, tmdb_title="Hope", tmdb_match_status="abbinato")
     clay = film(db, "Clayface")
-    film(db, "Gia notificato", pushed=True)
-    film(db, "Presto", status="in_uscita")
+    film(db, "Gia notificato", told=["garden"])
+    film(db, "Presto", status="in_uscita", shows={"garden": [5]})
     db.commit()
 
-    payload = push.prepare(db)
-    assert payload == {
-        "films": [{"id": clay.id, "title": "Clayface"}, {"id": hope.id, "title": "Hope"}],
-        "ids": [clay.id, hope.id],
-    }
-    assert not hope.in_sala_pushed and not clay.in_sala_pushed  # marked only once the news went out
-    assert push.prepare(db) == payload  # a night that failed announces them again
-    assert push.mark_notified(db, payload["ids"]) == 2
-    assert hope.in_sala_pushed and clay.in_sala_pushed
-    assert push.prepare(db) == {}  # nothing new the next night
-    assert push.prepare(db, test=True)["title"] == "CNV"  # manual run with "prova"
+    payload = push.prepare(db, today=DAY)
+    assert news(payload) == [("Clayface", True), ("Hope", True)]
+    assert not hope.announced and not clay.announced  # marked only once the news went out
+    assert push.prepare(db, today=DAY) == payload  # a night that failed announces them again
+    assert push.mark_notified(db, payload["announced"]) == 2
+    assert push.mark_notified(db, payload["announced"]) == 0  # sent twice by mistake: no double row
+    assert push.prepare(db, today=DAY) == {}  # nothing new the next night
+    assert push.prepare(db, test=True, today=DAY)["title"] == "CNV"  # manual run with "prova"
 
 
 def test_prepare_marks_the_films_out_today(db):
-    garden = Cinema(slug="garden", name="Garden", url="https://garden.example")
-    db.add(garden)
-    out_today, back = film(db, "Esce oggi"), film(db, "Ritorna")
-    db.flush()
-    db.add_all([
-        Showtime(film_id=out_today.id, cinema_id=garden.id, date=date(2026, 11, 16), time=time(21, 0), source_url=""),
-        Showtime(film_id=back.id, cinema_id=garden.id, date=date(2026, 5, 2), time=time(21, 0), source_url=""),  # shown in May
-        Showtime(film_id=back.id, cinema_id=garden.id, date=date(2026, 11, 16), time=time(18, 0), source_url=""),
-    ])
+    film(db, "Esce oggi")
+    film(db, "Ritorna", shows={"garden": [-200, 0]})
     db.commit()
-    payload = push.prepare(db, today=date(2026, 11, 16))
-    assert payload["releases"] == {str(out_today.id): "2026-11-16"}
-    assert payload["films"] == [
-        {"id": out_today.id, "title": "Esce oggi", "today": True},
-        {"id": back.id, "title": "Ritorna"},
-    ]
+    payload = push.prepare(db, today=DAY)
+    assert news(payload) == [("Esce oggi", True), ("Ritorna", False)]
+    assert set(push.for_account(payload, set())["releases"].values()) == {"2026-11-26"}
+
+
+def test_each_account_is_told_when_a_film_reaches_its_cinemas(db):
+    dune = film(db, "Dune", shows={"andromeda": [0, 1], "garden": [7, 8]})
+    db.commit()
+    first = push.prepare(db, today=DAY)
+    assert news(first) == [("Dune", True)] == news(first, ["garden"])
+    assert news(first, ["andromeda"]) == []  # not at the Garden yet
+    push.mark_notified(db, first["announced"])
+    assert push.prepare(db, today=DAY + timedelta(days=1)) == {}
+
+    show(db, dune, "andromeda", 6, 7)
+    db.commit()
+    later = push.prepare(db, today=DAY + timedelta(days=7))
+    assert news(later, ["andromeda"]) == [("Dune", True)]  # out today, for who follows only the Garden
+    assert news(later) == [] == news(later, ["garden"])  # they know since a week ago
+    push.mark_notified(db, later["announced"])
+    assert push.prepare(db, today=DAY + timedelta(days=7)) == {}
+
+
+def test_a_film_shown_long_ago_at_a_followed_cinema_is_not_out_today(db):
+    film(db, "Ritorna", shows={"andromeda": [0], "garden": [-90, 0], "citrigno": [-90]})
+    db.commit()
+    payload = push.prepare(db, today=DAY)
+    assert news(payload, ["garden", "citrigno"]) == [("Ritorna", True)]
+    assert news(payload, ["andromeda"]) == [("Ritorna", False)]
+    assert news(payload, ["andromeda", "garden"]) == []  # the Citrigno had it three months ago
+
+
+def test_the_test_message_reaches_who_has_no_news(db):
+    film(db, "Dune", told=["andromeda"], shows={"andromeda": [-7, 0], "garden": [0]})
+    db.commit()
+    payload = push.prepare(db, test=True, today=DAY)
+    assert push.notification_for(push.for_account(payload, set()), {}, "all")[0] == "CNV"
+    assert push.notification_for(push.for_account(payload, {"andromeda"}), {}, "all")[0] == "🎬 Esce oggi: Dune"
 
 
 def test_notification_says_out_today_for_a_single_film():
@@ -67,31 +123,30 @@ def test_notification_says_out_today_for_a_single_film():
 
 
 def test_a_v_film_after_the_tenth_is_announced(db):
-    films = [film(db, f"Film {i:02d}") for i in range(push.MAX_FILMS + 3)]
+    films = [film(db, f"Film {i:02d}", shows={"garden": [-1, 0]}) for i in range(push.MAX_FILMS + 3)]
     db.commit()
-    payload = push.prepare(db)
+    payload = push.for_account(push.prepare(db, today=DAY), set())
     last = films[-1]
     assert push.notification_for(payload, {str(last.id): "V"}, "v") == (f"🎬 In sala: {last.raw_title}", last.raw_title)
-    assert len(payload["ids"]) == push.MAX_FILMS + 3  # all of them get marked
+    assert len(payload["announced"]) == push.MAX_FILMS + 3  # all of them get marked
 
 
 def test_the_text_lists_ten_films_and_counts_the_rest(db):
     for i in range(push.MAX_FILMS + 3):
         film(db, f"Film {i:02d}")
     db.commit()
-    title, body = push.notification_for(push.prepare(db), {}, "all")
+    title, body = push.notification_for(push.for_account(push.prepare(db, today=DAY), set()), {}, "all")
     assert title == f"🎬 {push.MAX_FILMS + 3} film nuovi in sala"
     assert body.count("Film") == push.MAX_FILMS and body.endswith(" e altri 3")
 
 
 def test_a_v_film_in_its_last_days_after_the_tenth_is_announced(db):
-    from app.db.models import LastDays
-
-    today = date(2026, 11, 26)
-    films = [film(db, f"Film {i:02d}", pushed=True) for i in range(push.MAX_FILMS + 1)]
-    db.add_all([LastDays(film_id=f.id, last_day=today, found_on=today) for f in films])
+    n = push.MAX_FILMS + 1
+    films = [film(db, f"Film {i:02d}", told=["garden"]) for i in range(n)]
+    for i in range(n):  # as many stay, so tomorrow's programme counts as published
+        film(db, f"Resta {i:02d}", told=["garden"], shows={"garden": [0, 1]})
     db.commit()
-    payload = push.prepare(db, today=today)
+    payload = push.for_account(push.prepare(db, today=DAY), set())
     title, _ = push.last_days_notification(payload, {str(films[-1].id): "V"}, True)
     assert title == f"⏳ Ultimo giorno: {films[-1].raw_title}"
 
@@ -202,7 +257,7 @@ def test_esce_oggi_solo_sul_telefono_senza_avviso_locale():
     fake = FakeFirebase()
     fake.phones["capo"] = [("vecchio", "tok-vivo"), ("nuovo", "tok-altro")]
     fake.local_releases["nuovo"] = {"2": "2026-11-16"}
-    payload = {"films": [{"id": 2, "title": "Hope", "today": True}], "releases": {"2": "2026-11-16"}}
+    payload = {"films": [{"id": 2, "title": "Hope", "today": True}], "today": "2026-11-16"}
     counts = push.send_fcm(payload, fake)
     assert fake.sent == [(["tok-vivo"], "🎬 Esce oggi: Hope", "Hope")]
     assert counts == {"accounts": 1, "phones": 1, "sent": 1, "removed": 0, "errors": 0}
@@ -316,9 +371,40 @@ def test_cleanup_command_without_firebase_secret(monkeypatch, capsys):
     assert "manca il segreto FIREBASE_SERVICE_ACCOUNT" in capsys.readouterr().out
 
 
-def test_prepare_command_lists_the_last_days_and_the_check_command_runs(tmp_path, monkeypatch, capsys):
-    from datetime import timedelta
+def test_send_fcm_leaves_out_the_cinemas_an_account_does_not_follow():
+    fake = FakeFirebase()
+    fake.phones = {"capo": [("a1", "tok-vivo")], "amico": [("b1", "tok-vivo")], "zitto": [("c1", "tok-vivo")]}
+    votes = {"votes": {"1": "V"}, "notify": "v", "lastDays": True}
+    fake.docs = {
+        "capo": {**votes, "hiddenCinemas": ["garden"]},
+        "amico": {**votes, "hiddenCinemas": ["andromeda"]},
+        "zitto": {**votes, "hiddenCinemas": "garden"},  # written badly: all followed
+    }
+    payload = {
+        "today": "2026-11-26",
+        "films": [{"id": 1, "title": "Hope", "cinemas": {"andromeda": "2026-11-19", "garden": "2026-11-26"},
+                   "new": ["garden"], "told": ["andromeda"]}],
+        "last_days": [{"id": 1, "title": "Hope", "cinemas": {"andromeda": "2026-11-27", "garden": None}, "before": []}],
+    }
+    push.send_fcm(payload, fake, today=DAY)
+    assert fake.sent == [
+        (["tok-vivo"], "⏳ Ultimi giorni: Hope", "In sala fino a domani."),  # only Andromeda
+        (["tok-vivo"], "🎬 Esce oggi: Hope", "Hope"),  # only the Garden
+    ]
 
+
+def test_the_midnight_notice_of_the_phone_counts_for_the_cinemas_of_its_account():
+    fake = FakeFirebase()
+    fake.phones = {"capo": [("a1", "tok-vivo")]}
+    fake.docs = {"capo": {"votes": {}, "notify": "all", "hiddenCinemas": ["andromeda"]}}
+    fake.local_releases["a1"] = {"1": "2026-11-26"}
+    payload = {"today": "2026-11-26", "films": [{"id": 1, "title": "Hope", "new": ["garden"], "told": ["andromeda"],
+                                                "cinemas": {"andromeda": "2026-11-19", "garden": "2026-11-26"}}]}
+    push.send_fcm(payload, fake, today=DAY)
+    assert fake.sent == []  # the phone already said "esce oggi" at midnight
+
+
+def test_prepare_command_lists_the_last_days_and_the_check_command_runs(tmp_path, monkeypatch, capsys):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
@@ -329,13 +415,8 @@ def test_prepare_command_lists_the_last_days_and_the_check_command_runs(tmp_path
     make_session = sessionmaker(bind=engine)
     today = date.today()
     with make_session() as db:
-        cinema = Cinema(slug="garden", name="Garden", url="https://garden.example")
-        db.add(cinema)
-        stays, leaves = film(db, "Resta", pushed=True), film(db, "Se ne va", pushed=True)
-        for f, days in ((stays, (0, 1, 2)), (leaves, (0, 1))):
-            for n in days:
-                db.add(Showtime(film_id=f.id, cinema_id=cinema.id, date=today + timedelta(days=n), time=time(21, 0),
-                                source_url=""))
+        film(db, "Resta", told=["garden"], today=today, shows={"garden": [0, 1, 2]})
+        film(db, "Se ne va", told=["garden"], today=today, shows={"garden": [0, 1]})
         db.commit()
     monkeypatch.setattr(push, "SessionLocal", make_session)
     monkeypatch.setattr(push, "init_db", lambda: None)
@@ -376,33 +457,33 @@ def _session_with_new_film(tmp_path, monkeypatch):
         film_id = new.id
     monkeypatch.setattr(push, "SessionLocal", make_session)
     monkeypatch.setattr(push, "init_db", lambda: None)
-    return engine, make_session, film_id
+    return engine, make_session, [film_id, 1]  # with its cinema
 
 
 def test_send_command_failure_fails_the_step_and_keeps_films_unmarked(tmp_path, monkeypatch, capsys):
-    engine, make_session, film_id = _session_with_new_film(tmp_path, monkeypatch)
+    engine, make_session, hope = _session_with_new_film(tmp_path, monkeypatch)
     message = tmp_path / "notifica.json"
-    message.write_text(json.dumps({**NEWS, "ids": [film_id]}), encoding="utf-8")
+    message.write_text(json.dumps({**NEWS, "announced": [hope]}), encoding="utf-8")
     monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "{non valido")
     monkeypatch.setattr(push, "FirebaseClient", lambda secret: (_ for _ in ()).throw(ValueError("chiave non valida")))
     monkeypatch.setattr(sys, "argv", ["app.push", "send", str(message)])
     assert push.main() == 1
     assert "::error::Notifiche dell'app non inviate (riprovo al prossimo giro): chiave non valida" in capsys.readouterr().out
     with make_session() as db:
-        assert db.get(Film, film_id).in_sala_pushed is False  # announced again next time
+        assert db.query(FilmAnnounced).count() == 0  # announced again next time
     engine.dispose()
 
 
 def test_send_command_marks_the_films_once_sent(tmp_path, monkeypatch, capsys):
-    engine, make_session, film_id = _session_with_new_film(tmp_path, monkeypatch)
+    engine, make_session, hope = _session_with_new_film(tmp_path, monkeypatch)
     message = tmp_path / "notifica.json"
-    message.write_text(json.dumps({**NEWS, "ids": [film_id]}), encoding="utf-8")
+    message.write_text(json.dumps({**NEWS, "announced": [hope]}), encoding="utf-8")
     monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "{}")
     monkeypatch.setattr(push, "FirebaseClient", lambda secret: FakeFirebase())
     monkeypatch.setattr(sys, "argv", ["app.push", "send", str(message)])
     assert push.main() == 0
     with make_session() as db:
-        assert db.get(Film, film_id).in_sala_pushed is True
+        assert [[a.film_id, a.cinema_id] for a in db.query(FilmAnnounced)] == [hope]
     engine.dispose()
 
 
@@ -412,7 +493,6 @@ LEAVING = {
     "last_days": [{"id": 1, "title": "Clayface", "last_day": "2026-11-26"},
                   {"id": 2, "title": "Hope", "last_day": "2026-11-27"},
                   {"id": 3, "title": "Dune", "last_day": "2026-11-29"}],
-    "last_day_ids": [10, 11, 12],
     "today": "2026-11-26",
 }
 
@@ -448,66 +528,108 @@ def test_send_fcm_sends_the_last_days_apart_to_who_asked():
 
 
 def test_prepare_announces_each_leaving_film_once(db):
-    from datetime import timedelta
-
-    from app.db.models import LastDays
-
-    today = date(2026, 11, 26)
-    hope = film(db, "Hope", pushed=True)
-    clay = film(db, "Clayface", pushed=True)
-    event = film(db, "Concerto", pushed=True, is_event=True)
-    gone = film(db, "Uscito", status="uscito", pushed=True)
-    told = film(db, "Gia detto", pushed=True)
-    db.add_all([
-        LastDays(film_id=hope.id, last_day=today + timedelta(days=1), found_on=today - timedelta(days=1)),
-        LastDays(film_id=hope.id, last_day=today + timedelta(days=2), found_on=today),  # the latest guess counts
-        LastDays(film_id=clay.id, last_day=today, found_on=today),
-        LastDays(film_id=clay.id, last_day=today - timedelta(days=3), found_on=today - timedelta(days=4)),  # past
-        LastDays(film_id=event.id, last_day=today, found_on=today),
-        LastDays(film_id=gone.id, last_day=today, found_on=today),
-        LastDays(film_id=told.id, last_day=today + timedelta(days=1), found_on=today - timedelta(days=2), notified=True),
-        LastDays(film_id=told.id, last_day=today + timedelta(days=3), found_on=today),  # told 2 days ago: not again
-    ])
+    film(db, "Resta", told=["garden"], shows={"garden": [0, 1, 2, 3]})
+    film(db, "Resta 2", told=["garden"], shows={"garden": [0, 1, 2, 3]})
+    film(db, "Resta 3", told=["garden"], shows={"garden": [0, 1, 2, 3]})
+    film(db, "Hope", told=["garden"], shows={"garden": [0, 1]})
+    film(db, "Clayface", told=["garden"])
+    film(db, "Concerto", told=["garden"], is_event=True)
     db.commit()
-    payload = push.prepare(db, today=today)
-    assert payload["last_days"] == [
-        {"id": clay.id, "title": "Clayface", "last_day": "2026-11-26"},
-        {"id": hope.id, "title": "Hope", "last_day": "2026-11-28"},
-    ]
+    payload = push.prepare(db, today=DAY)
+    assert last_days(payload) == [("Clayface", "2026-11-26"), ("Hope", "2026-11-27")]
     assert payload["today"] == "2026-11-26"
     assert "films" not in payload
-    assert push.mark_last_days(db, payload["last_day_ids"]) == 2
-    assert push.prepare(db, today=today) == {}  # the second run of the night: nothing new
+    assert push.prepare(db, today=DAY) == payload  # the night failed: again
+    assert push.mark_last_days(db, payload["last_day_batches"]) == 2
+    assert push.prepare(db, today=DAY) == {}  # the second run of the night: nothing new
+
+
+def test_a_film_that_stays_one_more_day_is_not_announced_again_within_a_week(db):
+    for n in range(2):
+        film(db, f"Resta {n}", told=["garden"], shows={"garden": list(range(12))})
+    hope = film(db, "Hope", told=["garden"], shows={"garden": [0, 1]})
+    db.commit()
+    push.mark_last_days(db, push.prepare(db, today=DAY)["last_day_batches"])
+    show(db, hope, "garden", 2)
+    db.commit()
+    again = push.prepare(db, today=DAY + timedelta(days=1))
+    assert last_days(again) == []
+    push.mark_last_days(db, again["last_day_batches"])
+    show(db, hope, "garden", 9)
+    db.commit()
+    assert last_days(push.prepare(db, today=DAY + timedelta(days=9))) == [("Hope", "2026-12-05")]
+
+
+def test_last_days_follow_the_cinemas_of_each_account(db):
+    """It leaves the Garden on day 1 and Andromeda on day 8: who follows both is told for day 8."""
+    for slug in ("garden", "andromeda"):
+        for n in range(2):
+            film(db, f"Resta {slug} {n}", told=[slug], shows={slug: list(range(12))})
+    hope = film(db, "Hope", told=["garden", "andromeda"], shows={"garden": [0, 1], "andromeda": list(range(12))})
+    db.commit()
+    first = push.prepare(db, today=DAY)
+    assert last_days(first, ["andromeda"]) == [("Hope", "2026-11-27")]
+    assert last_days(first) == [] == last_days(first, ["garden"])
+    push.mark_last_days(db, first["last_day_batches"])
+
+    for s in list(hope.showtimes):  # Andromeda now publishes days without it
+        if s.date > DAY + timedelta(days=8):
+            db.delete(s)
+    db.commit()
+    db.expire_all()
+    later = push.prepare(db, today=DAY + timedelta(days=5))
+    assert last_days(later) == [("Hope", "2026-12-04")] == last_days(later, ["garden"])
+    assert last_days(later, ["andromeda"]) == []  # over there, for them
+
+
+def test_last_days_when_the_other_cinema_just_stops_showing_it(db):
+    """Andromeda's last day is known first; the Garden drops the film from its new programme."""
+    for slug in ("garden", "andromeda"):
+        for n in range(2):
+            film(db, f"Resta {slug} {n}", told=[slug], shows={slug: [0, 1, 2, 3, 4, 5]})
+    film(db, "Hope", told=["garden", "andromeda"], shows={"garden": [0, 5], "andromeda": [0, 1, 2, 3]})
+    db.commit()
+    first = push.prepare(db, today=DAY)
+    assert last_days(first, ["garden"]) == [("Hope", "2026-11-29")]
+    assert last_days(first) == []  # the Garden still has it on its last published day
+    push.mark_last_days(db, first["last_day_batches"])
+
+    garden = at(db, "garden")
+    hope = db.query(Film).filter_by(raw_title="Hope").one()
+    for s in list(hope.showtimes):
+        if s.cinema_id == garden.id and s.date > DAY:
+            db.delete(s)
+    db.commit()
+    db.expire_all()
+    later = push.prepare(db, today=DAY + timedelta(days=1))
+    assert last_days(later) == [("Hope", "2026-11-29")]
+    assert last_days(later, ["garden"]) == []  # already told
 
 
 def test_send_command_marks_the_last_days_once_sent(tmp_path, monkeypatch, capsys):
-    from app.db.models import LastDays
-
-    engine, make_session, film_id = _session_with_new_film(tmp_path, monkeypatch)
+    engine, make_session, hope = _session_with_new_film(tmp_path, monkeypatch)
     with make_session() as db:
-        row = LastDays(film_id=film_id, last_day=date(2026, 11, 27), found_on=date(2026, 11, 26))
-        db.add(row)
+        db.add(LeavingGuess(film_id=hope[0], cinema_id=hope[1], batch=7, last_day=date(2026, 11, 27), found_on=DAY))
         db.commit()
-        row_id = row.id
     message = tmp_path / "notifica.json"
-    message.write_text(json.dumps({**LEAVING, "last_day_ids": [row_id]}), encoding="utf-8")
+    message.write_text(json.dumps({**LEAVING, "last_day_batches": [7]}), encoding="utf-8")
     monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "{}")
     monkeypatch.setattr(push, "FirebaseClient", lambda secret: FakeFirebase())
     monkeypatch.setattr(sys, "argv", ["app.push", "send", str(message)])
     assert push.main() == 0
     assert "Ultimi giorni segnati come annunciati: 1" in capsys.readouterr().out
     with make_session() as db:
-        assert db.get(LastDays, row_id).notified is True
+        assert db.query(LeavingGuess).one().notified is True
     engine.dispose()
 
 
 def test_send_command_without_secret_still_marks_the_films(tmp_path, monkeypatch, capsys):
-    engine, make_session, film_id = _session_with_new_film(tmp_path, monkeypatch)
+    engine, make_session, hope = _session_with_new_film(tmp_path, monkeypatch)
     message = tmp_path / "notifica.json"
-    message.write_text(json.dumps({**NEWS, "ids": [film_id]}), encoding="utf-8")
+    message.write_text(json.dumps({**NEWS, "announced": [hope]}), encoding="utf-8")
     monkeypatch.delenv("FIREBASE_SERVICE_ACCOUNT", raising=False)
     monkeypatch.setattr(sys, "argv", ["app.push", "send", str(message)])
     assert push.main() == 0  # turning notifications on later must not bring old news
     with make_session() as db:
-        assert db.get(Film, film_id).in_sala_pushed is True
+        assert [[a.film_id, a.cinema_id] for a in db.query(FilmAnnounced)] == [hope]
     engine.dispose()

@@ -18,6 +18,32 @@ LEGACY_FILM_COLUMNS = (
 )
 
 
+def _split_notices_by_cinema(conn) -> None:
+    """The notices were one per film; now they are one per film and cinema. What was already
+    announced is carried over, or the phones would get all of it again."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(conn)
+    if "in_sala_pushed" in {col["name"] for col in inspector.get_columns("films")}:
+        # Announced where it had shows up to the last sync: a cinema it reaches later is news
+        conn.execute(text("""
+            INSERT OR IGNORE INTO film_announced (film_id, cinema_id)
+            SELECT DISTINCT f.id, s.cinema_id
+            FROM films f JOIN showtimes s ON s.film_id = f.id
+            WHERE f.in_sala_pushed = 1
+              AND s.date <= COALESCE((SELECT MAX(sync_date) FROM daily_snapshots), DATE('now', 'localtime'))
+        """))
+        conn.execute(text("ALTER TABLE films DROP COLUMN in_sala_pushed"))
+    if "last_days" in inspector.get_table_names():
+        conn.execute(text("""
+            INSERT OR IGNORE INTO leaving_guesses (film_id, cinema_id, batch, found_on, last_day, notified)
+            SELECT l.film_id, s.cinema_id, l.id, l.found_on, MAX(s.date), l.notified
+            FROM last_days l JOIN showtimes s ON s.film_id = l.film_id AND s.date BETWEEN l.found_on AND l.last_day
+            GROUP BY l.id, s.cinema_id
+        """))
+        conn.execute(text("DROP TABLE last_days"))
+
+
 def init_db() -> None:
     """Create all database tables if they do not exist and ensure new columns are added."""
     from app.db.models import Base
@@ -28,6 +54,7 @@ def init_db() -> None:
     # Lightweight SQLite schema migration for columns added during development
     with engine.connect() as conn:
         inspector = inspect(conn)
+        _split_notices_by_cinema(conn)
 
         if "films" in inspector.get_table_names():
             columns = {col["name"] for col in inspector.get_columns("films")}
@@ -53,10 +80,6 @@ def init_db() -> None:
                 conn.execute(text("ALTER TABLE films ADD COLUMN genre VARCHAR(50)"))
             if "details_tmdb_id" not in columns:
                 conn.execute(text("ALTER TABLE films ADD COLUMN details_tmdb_id INTEGER"))
-            if "in_sala_pushed" not in columns:
-                conn.execute(text("ALTER TABLE films ADD COLUMN in_sala_pushed BOOLEAN DEFAULT 0"))
-                # Films already in sala are not news: only the next arrivals are notified
-                conn.execute(text("UPDATE films SET in_sala_pushed = 1 WHERE status = 'in_sala'"))
             for name, kind in (
                 ("overview", "TEXT"),
                 ("director", "VARCHAR(300)"),
