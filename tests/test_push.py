@@ -105,6 +105,16 @@ def test_a_film_shown_long_ago_at_a_followed_cinema_is_not_out_today(db):
     assert news(payload, ["andromeda", "garden"]) == []  # the Citrigno had it three months ago
 
 
+def test_who_follows_only_a_cinema_gone_from_cnv_gets_everything(db):
+    """As in the app, which shows every cinema when none of the ones left is followed."""
+    film(db, "Dune")
+    film(db, "Resta", told=["garden"], shows={"garden": [0, 1]})
+    db.commit()
+    payload = push.prepare(db, today=DAY)
+    assert news(payload, ["garden"]) == [("Dune", True)]
+    assert last_days(payload, ["garden"]) == [("Dune", "2026-11-26")]
+
+
 def test_the_test_message_reaches_who_has_no_news(db):
     film(db, "Dune", told=["andromeda"], shows={"andromeda": [-7, 0], "garden": [0]})
     db.commit()

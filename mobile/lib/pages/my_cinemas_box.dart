@@ -94,7 +94,7 @@ class _MyCinemasSheetState extends State<_MyCinemasSheet> {
             Text('I MIEI CINEMA', semanticsLabel: 'I miei cinema', style: CnvText.filmTitle),
             const SizedBox(height: 10),
             Text(
-              'Dei cinema spenti non vedi spettacoli e annunci. I tuoi voti restano. Almeno uno deve essere acceso.',
+              'Dei cinema spenti non vedi spettacoli e annunci, e non ricevi notifiche. I tuoi voti restano. Almeno uno deve essere acceso.',
               style: CnvText.body.copyWith(color: CnvColors.textMuted),
             ),
             const SizedBox(height: 8),

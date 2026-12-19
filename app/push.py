@@ -114,6 +114,7 @@ def prepare(db: Session, test: bool = False, today: date | None = None, leaving:
         payload.update({"last_days": last_days, "last_day_batches": [lf.batch for lf in leaving if not lf.notified]})
     if payload:
         payload["today"] = today.isoformat()
+        payload["every_cinema"] = sorted(slug for (slug,) in db.query(Cinema.slug))
     if test:  # for the accounts without news
         payload.update(title="CNV", body="Le notifiche funzionano: ti scrivo quando un film nuovo arriva in sala.")
     return payload
@@ -138,8 +139,12 @@ def for_account(payload: dict, hidden: set[str]) -> dict:
     A film is new when it reached one of its cinemas and was not announced yet at another of
     them, and "today" when none of them ever had it before today. A film is in its last days
     when all its cinemas that show it are about to stop. An entry without "cinemas" is for
-    everyone.
+    everyone. Who follows none of the cinemas left (its only one is gone from CNV) gets the
+    news of all of them, as the app does.
     """
+    every = set(payload.get("every_cinema") or [])
+    if every and every <= hidden:
+        hidden = set()
     today = payload.get("today")
     mine = {k: v for k, v in payload.items() if k not in ("films", "last_days")}
     films = []
