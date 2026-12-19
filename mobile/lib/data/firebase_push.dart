@@ -25,6 +25,10 @@ class FirebasePushBackend implements PushBackend {
 
   @override
   // ignore: deprecated_member_use
+  Future<void> deleteToken() => _messaging.deleteToken();
+
+  @override
+  // ignore: deprecated_member_use
   Stream<String> tokenRefresh() => _messaging.onTokenRefresh;
 
   @override

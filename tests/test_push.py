@@ -28,7 +28,6 @@ def test_prepare_notifies_each_new_film_once(db):
     payload = push.prepare(db)
     assert payload == {
         "films": [{"id": clay.id, "title": "Clayface"}, {"id": hope.id, "title": "Hope"}],
-        "more": 0,
         "ids": [clay.id, hope.id],
     }
     assert not hope.in_sala_pushed and not clay.in_sala_pushed  # marked only once the news went out
@@ -59,27 +58,47 @@ def test_prepare_marks_the_films_out_today(db):
 
 
 def test_notification_says_out_today_for_a_single_film():
-    payload = {"films": [{"id": 1, "title": "Hope", "today": True}], "more": 0}
+    payload = {"films": [{"id": 1, "title": "Hope", "today": True}]}
     assert push.notification_for(payload, {"1": "V"}, "v") == ("🎬 Esce oggi: Hope", "Hope")
     assert push.notification_for(payload, {}, "all") == ("🎬 Esce oggi: Hope", "Hope")
-    back = {"films": [{"id": 1, "title": "Hope"}], "more": 0}
+    back = {"films": [{"id": 1, "title": "Hope"}]}
     assert push.notification_for(back, {"1": "V"}, "v")[0] == "🎬 In sala: Hope"
     assert push.notification_for(back, {}, "all")[0] == "🎬 Nuovo in sala: Hope"
 
 
-def test_prepare_keeps_the_message_small(db):
+def test_a_v_film_after_the_tenth_is_announced(db):
+    films = [film(db, f"Film {i:02d}") for i in range(push.MAX_FILMS + 3)]
+    db.commit()
+    payload = push.prepare(db)
+    last = films[-1]
+    assert push.notification_for(payload, {str(last.id): "V"}, "v") == (f"🎬 In sala: {last.raw_title}", last.raw_title)
+    assert len(payload["ids"]) == push.MAX_FILMS + 3  # all of them get marked
+
+
+def test_the_text_lists_ten_films_and_counts_the_rest(db):
     for i in range(push.MAX_FILMS + 3):
         film(db, f"Film {i:02d}")
     db.commit()
-    payload = push.prepare(db)
-    assert len(payload["films"]) == push.MAX_FILMS and payload["more"] == 3
-    assert len(payload["ids"]) == push.MAX_FILMS + 3  # all of them get marked, not only the listed ones
-    assert len(json.dumps(payload).encode()) < 3000
+    title, body = push.notification_for(push.prepare(db), {}, "all")
+    assert title == f"🎬 {push.MAX_FILMS + 3} film nuovi in sala"
+    assert body.count("Film") == push.MAX_FILMS and body.endswith(" e altri 3")
+
+
+def test_a_v_film_in_its_last_days_after_the_tenth_is_announced(db):
+    from app.db.models import LastDays
+
+    today = date(2026, 11, 26)
+    films = [film(db, f"Film {i:02d}", pushed=True) for i in range(push.MAX_FILMS + 1)]
+    db.add_all([LastDays(film_id=f.id, last_day=today, found_on=today) for f in films])
+    db.commit()
+    payload = push.prepare(db, today=today)
+    title, _ = push.last_days_notification(payload, {str(films[-1].id): "V"}, True)
+    assert title == f"⏳ Ultimo giorno: {films[-1].raw_title}"
 
 
 # ---------------------------------------------------------------------- Android app (FCM)
 
-NEWS = {"films": [{"id": 1, "title": "Clayface"}, {"id": 2, "title": "Hope"}, {"id": 3, "title": "Dune"}], "more": 0}
+NEWS = {"films": [{"id": 1, "title": "Clayface"}, {"id": 2, "title": "Hope"}, {"id": 3, "title": "Dune"}]}
 
 
 def test_notification_puts_my_v_films_first():
@@ -92,8 +111,7 @@ def test_notification_puts_my_v_films_first():
 
 def test_notification_without_v_films():
     assert push.notification_for(NEWS, {}, "all") == ("🎬 3 film nuovi in sala", "Clayface, Hope, Dune")
-    assert push.notification_for({"films": [{"id": 1, "title": "Hope"}], "more": 0}, {}, "all") == ("🎬 Nuovo in sala: Hope", "Hope")
-    assert push.notification_for({**NEWS, "more": 4}, {}, "all") == ("🎬 7 film nuovi in sala", "Clayface, Hope, Dune e altri 4")
+    assert push.notification_for({"films": [{"id": 1, "title": "Hope"}]}, {}, "all") == ("🎬 Nuovo in sala: Hope", "Hope")
     assert push.notification_for(NEWS, {"1": "?"}, "v") is None  # only my V, and none of them
 
 
@@ -106,7 +124,7 @@ def test_notification_needs_to_be_asked_for():
 
 
 def test_notification_text_stays_short():
-    many = {"films": [{"id": i, "title": f"Un titolo molto lungo numero {i}"} for i in range(20)], "more": 0}
+    many = {"films": [{"id": i, "title": f"Un titolo molto lungo numero {i}"} for i in range(20)]}
     _, body = push.notification_for(many, {}, "all")
     assert len(body) <= push.MAX_BODY and body.endswith("…")
 
@@ -131,6 +149,7 @@ class FakeFirebase:
                        "nuovo": [("n1", "tok-n")]}
         self.local_releases = {}
         self.sent, self.removed, self.tags = [], [], []
+        self.kept, self.broken = {}, True  # "tok-guasto" fails while broken
 
     def accounts(self):
         return iter(self.docs.items())
@@ -158,7 +177,17 @@ class FakeFirebase:
     def send(self, tokens, title, body, tag="cnv-novita"):
         self.sent.append((tokens, title, body))
         self.tags.append(tag)
-        return [None if t == "tok-vivo" else "gone" for t in tokens]
+        outcomes = {"tok-vivo": None, "tok-guasto": "UNAVAILABLE" if self.broken else None}
+        return [outcomes.get(t, "gone") for t in tokens]
+
+    def keep_for_later(self, uid, device, tag, notice):
+        self.kept[uid, f"k{len(self.kept)}"] = {"device": device, "tag": tag, **notice}
+
+    def kept_for_later(self):
+        return [(uid, key, notice) for (uid, key), notice in self.kept.items()]
+
+    def forget_kept(self, uid, key):
+        self.kept.pop((uid, key), None)
 
 
 def test_send_fcm_to_admitted_accounts_that_asked():
@@ -204,16 +233,70 @@ def test_uscita_locale_non_esclude_altre_date_ritorni_e_ultimi_giorni():
     assert not fake.sent
 
 
-def test_le_uscite_locali_non_contano_nemmeno_tra_gli_altri_film():
+def test_le_uscite_locali_non_contano_nemmeno_oltre_i_dieci_titoli():
     day = "2026-11-26"
+    n = push.MAX_FILMS + 2
     payload = {
-        "films": [{"id": 1, "title": "Hope", "today": True}],
-        "more": 1,
-        "releases": {"1": day, "2": day},
+        "films": [{"id": i, "title": f"Film {i}", "today": True} for i in range(n)],
+        "releases": {str(i): day for i in range(n)},
     }
-    assert push.notification_for(payload, {}, "all", {"2": day}) == ("🎬 Esce oggi: Hope", "Hope")
-    assert push.notification_for(payload, {}, "all", {"1": day, "2": day}) is None
-    assert push.notification_for(payload, {}, "all", {"1": day})[0] == "Un altro film in sala"
+    assert push.notification_for(payload, {}, "all", {str(n - 1): day})[1].endswith(" e altri 1")
+    assert push.notification_for(payload, {}, "all", {str(i): day for i in range(n)}) is None
+
+
+def test_una_notifica_fallita_si_rimanda_solo_a_quel_telefono():
+    fake = FakeFirebase()
+    fake.phones["capo"] = [("a1", "tok-vivo"), ("a2", "tok-guasto")]
+    day = date(2026, 11, 26)
+    assert push.send_fcm(NEWS, fake, today=day)["errors"] == 1
+    fake.sent.clear()
+    assert push.send_kept(fake, day) == {"sent": 0, "expired": 0, "errors": 1}  # still down: kept
+    fake.broken = False
+    fake.sent.clear()
+    assert push.send_kept(fake, day) == {"sent": 1, "expired": 0, "errors": 0}
+    assert fake.sent == [(["tok-guasto"], "🎬 In sala: Hope", "Hope · e anche: Clayface, Dune")]
+    assert push.send_kept(fake, day) == {"sent": 0, "expired": 0, "errors": 0}
+
+
+def test_due_notifiche_fallite_lo_stesso_giorno_arrivano_tutte_e_due():
+    fake = FakeFirebase()
+    fake.phones["capo"] = [("a2", "tok-guasto")]
+    day = date(2026, 11, 26)
+    push.send_fcm(NEWS, fake, today=day)
+    push.send_fcm({"films": [{"id": 9, "title": "Dopo"}]}, fake, today=day)
+    fake.broken = False
+    fake.sent.clear()
+    fake.tags.clear()
+    assert push.send_kept(fake, day)["sent"] == 2
+    assert [title for _, title, _ in fake.sent] == ["🎬 In sala: Hope", "🎬 Nuovo in sala: Dopo"]
+    assert len({*fake.tags, "cnv-novita"}) == 3  # none takes the place of another on the screen
+
+
+def test_una_notifica_fallita_non_arriva_il_giorno_dopo_ne_a_chi_e_uscito():
+    day = date(2026, 11, 26)
+    for later, phones in ((date(2026, 11, 27), [("a2", "tok-guasto")]), (day, [])):
+        fake = FakeFirebase()
+        fake.phones["capo"] = [("a2", "tok-guasto")]
+        push.send_fcm(NEWS, fake, today=day)
+        fake.broken, fake.phones["capo"] = False, phones
+        fake.sent.clear()
+        assert push.send_kept(fake, later) == {"sent": 0, "expired": 1, "errors": 0}
+        assert not fake.sent and not fake.kept
+
+
+def test_le_notifiche_rimaste_partono_anche_senza_film_nuovi(tmp_path, monkeypatch, capsys):
+    fake = FakeFirebase()
+    fake.phones["capo"] = [("a2", "tok-guasto")]
+    push.send_fcm(NEWS, fake)
+    fake.broken = False
+    message = tmp_path / "notifica.json"
+    message.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "{}")
+    monkeypatch.setattr(push, "FirebaseClient", lambda secret: fake)
+    monkeypatch.setattr(sys, "argv", ["app.push", "send", str(message)])
+    assert push.main() == 0
+    out = capsys.readouterr().out
+    assert "1 consegnate" in out and "Nessuna notifica da inviare" in out
 
 
 def test_cleanup_deletes_only_the_data_of_accounts_that_are_gone():

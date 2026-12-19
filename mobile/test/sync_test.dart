@@ -49,6 +49,7 @@ class FakeRemote implements PersonalRemote {
   FakeRemote(this.cloud, this.uid);
 
   final FakeCloud cloud;
+  @override
   final String uid;
   final _queued = <List<PersonalChange>>[];
   StreamController<RemoteSnapshot>? _out;

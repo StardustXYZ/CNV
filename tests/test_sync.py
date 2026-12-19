@@ -813,6 +813,20 @@ async def test_release_date_in_title_only_applies_to_its_cinema(db):
     assert db.query(Film).count() == 1
 
 
+@pytest.mark.asyncio
+async def test_release_date_in_title_keeps_the_shows_already_run(db):
+    """A preview really shown on the 15th stays when the title becomes "DAL 16 DICEMBRE"."""
+    cinemas = TWO_CINEMAS[1:]
+    preview = ShowtimeData("garden", "AVENGERS: DOOMSDAY", date(2026, 12, 15), time(20, 0))
+    phantom = ShowtimeData("garden", "AVENGERS: DOOMSDAY", date(2026, 12, 17), time(20, 0))
+    await run_sync(db, as_of_date=date(2026, 12, 15), cinemas=cinemas,
+                   scraper_results={"garden": [preview, phantom]}, coming_soon=[])
+    later = [ShowtimeData("garden", "AVENGERS: DOOMSDAY - DAL 18 DICEMBRE", date(2026, 12, 18), time(21, 0))]
+    await run_sync(db, as_of_date=date(2026, 12, 16), cinemas=cinemas,
+                   scraper_results={"garden": later}, coming_soon=[])
+    assert _shows(db, "garden") == [("2026-12-15", "20:00", None), ("2026-12-18", "21:00", None)]
+
+
 # ------------------------------------------------------------------
 # Status from recent shows, events, closed or broken cinemas
 # ------------------------------------------------------------------

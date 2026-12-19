@@ -22,7 +22,8 @@ class AppRelease {
   final String notes;
 }
 
-/// "1.10.0" is newer than "1.9.2". Anything that is not a version counts as 0.
+/// "1.10.0" is newer than "1.9.2", and "1.2.0+38" than "1.2.0+37" (the build number counts
+/// only when both have one). Anything that is not a version counts as 0.
 int compareVersions(String a, String b) {
   List<int> parts(String v) => [for (final p in v.split('+').first.split('.')) int.tryParse(p) ?? 0];
   final (x, y) = (parts(a), parts(b));
@@ -30,7 +31,9 @@ int compareVersions(String a, String b) {
     final d = (i < x.length ? x[i] : 0) - (i < y.length ? y[i] : 0);
     if (d != 0) return d.sign;
   }
-  return 0;
+  int? build(String v) => v.contains('+') ? int.tryParse(v.split('+').last) : null;
+  final (m, n) = (build(a), build(b));
+  return m == null || n == null ? 0 : (m - n).sign;
 }
 
 /// The newest published version of the app in the answer of GitHub (drafts, pre-releases
@@ -79,6 +82,8 @@ class UpdateStore extends ChangeNotifier {
   /// "1.1.0 (16)" for the screen: the version with its build number.
   String get versionLabel => build == null || build!.isEmpty ? currentVersion : '$currentVersion ($build)';
 
+  String get _installed => build == null || build!.isEmpty ? currentVersion : '$currentVersion+$build';
+
   AppRelease? available; // newer than this one
   String? _dismissed;
   bool checking = false;
@@ -100,7 +105,7 @@ class UpdateStore extends ChangeNotifier {
           .timeout(const Duration(seconds: 15));
       if (resp.statusCode != 200) throw http.ClientException('GitHub ha risposto ${resp.statusCode}');
       final latest = latestRelease(jsonDecode(resp.body));
-      available = latest != null && compareVersions(latest.version, currentVersion) > 0 ? latest : null;
+      available = latest != null && compareVersions(latest.version, _installed) > 0 ? latest : null;
       checkedAt = DateTime.now();
     } catch (err) {
       debugPrint('Aggiornamenti non controllati: $err');

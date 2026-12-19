@@ -97,6 +97,14 @@ void main() {
     await tester.pumpWidget(CnvApp(store: store));
     expect(find.textContaining('Non riesco a scaricare i dati'), findsOneWidget);
 
+    // The menu works all the same: Profilo has its own things to show
+    await tester.tap(find.text('Profilo'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Non riesco a scaricare i dati'), findsNothing);
+    await tester.tap(find.text('In sala'));
+    await tester.pumpAndSettle();
+
     repository.result = LoadResult(sample(), offline: false);
     await tester.tap(find.text('Riprova'));
     await tester.pumpAndSettle();

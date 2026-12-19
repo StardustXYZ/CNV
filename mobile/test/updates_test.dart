@@ -46,6 +46,24 @@ void main() {
     expect(compareVersions('2', '1.99.99'), 1);
   });
 
+  test('the same version with a higher build number is newer, when both have one', () {
+    expect(compareVersions('1.2.0+38', '1.2.0+37'), 1);
+    expect(compareVersions('1.2.0+9', '1.2.0+10'), -1);
+    expect(compareVersions('1.2.1+1', '1.2.0+99'), 1);
+    expect(compareVersions('1.2.0', '1.2.0+37'), 0);
+  });
+
+  test('a new build of the same version is announced', () async {
+    final store = UpdateStore(
+      currentVersion: '1.2.0',
+      build: '37',
+      client: MockClient((_) async => http.Response(jsonEncode([release('app-v1.2.0+38')]), 200)),
+      storage: dismissed,
+    );
+    await store.check();
+    expect(store.available?.version, '1.2.0+38');
+  });
+
   test('the newest app release with an APK; drafts, pre-releases and other tags are skipped', () {
     final latest = latestRelease([
       release('app-v0.12.0'),

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:cnv/data/repository.dart';
+import 'package:cnv/data/storage.dart';
 import 'package:cnv/data/storage_io.dart';
 
 String json({String generatedAt = '2026-11-14T03:00+01:00', String title = 'Clayface'}) => jsonEncode({
@@ -17,6 +18,12 @@ String json({String generatedAt = '2026-11-14T03:00+01:00', String title = 'Clay
       'shows': [],
       'coming': [],
     });
+
+/// A phone with no room left: the copy already there can still be read.
+class FullStorage extends MemoryStorage {
+  @override
+  Future<void> write(String name, String text) async => throw const FileSystemException('No space left on device');
+}
 
 void main() {
   late Directory folder;
@@ -47,6 +54,14 @@ void main() {
     expect(result.data.films.single.title, 'Buono');
     final notFound = await repo(MockClient((_) async => http.Response('', 404))).load();
     expect(notFound.data.films.single.title, 'Buono');
+  });
+
+  test('fresh data is shown even when the copy cannot be saved', () async {
+    final storage = FullStorage()..texts['data.json'] = json(title: 'Vecchio');
+    final client = MockClient((_) async => http.Response(json(title: 'Nuovo'), 200));
+    final result = await DataRepository(client: client, storage: storage).load();
+    expect(result.offline, isFalse);
+    expect(result.data.films.single.title, 'Nuovo');
   });
 
   test('no connection and no copy: an error', () async {

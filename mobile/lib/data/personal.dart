@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
+import 'schedule.dart' show validDay;
 import 'storage.dart';
 import 'storage.dart' as storage_lib show oldWebVotes;
 
@@ -25,7 +26,7 @@ class SeenInfo {
   static SeenInfo? fromJson(Object? j) {
     if (j is! Map) return null;
     final (date, cinema) = (j['date'], j['cinema']);
-    return SeenInfo(date is String ? date : null, cinema is String ? cinema : null);
+    return SeenInfo(date is String ? validDay(date) : null, cinema is String ? cinema : null);
   }
 }
 
@@ -60,9 +61,15 @@ class RemoteSnapshot {
 
 /// The account copy of the votes (Firestore utenti/{uid}), behind an interface for the tests.
 abstract class PersonalRemote {
+  String get uid; // whose votes they are
   Future<Map<String, dynamic>?> fetch(); // from the server; null when there is nothing yet
   Stream<RemoteSnapshot> watch();
   Future<void> send(List<PersonalChange> changes);
+}
+
+/// The votes of the previous account could not be put aside on this phone.
+class _NoRoom implements Exception {
+  const _NoRoom();
 }
 
 enum SyncState { off, connecting, connected, error }
@@ -70,6 +77,10 @@ enum SyncState { off, connecting, connected, error }
 /// The user's own data: votes, films seen, and what already went to Letterboxd. It is kept
 /// on the phone (same shape as the "copia dei voti" of the web version, so that copy can be
 /// restored here) and, with an admitted account, also in the account, entry by entry.
+///
+/// The votes on the phone belong to the last account linked: signing in with another one puts
+/// them aside (they come back with their account) instead of giving them to it. Votes made
+/// before any account go to the first one that signs in.
 class PersonalStore extends ChangeNotifier {
   PersonalStore({TextStorage? storage, Future<String?> Function()? oldWebVotes})
       : _storage = storage ?? deviceStorage(),
@@ -89,9 +100,18 @@ class PersonalStore extends ChangeNotifier {
   PersonalRemote? _lastRemote;
   StreamSubscription<RemoteSnapshot>? _watching;
   Sections _sent = {}; // what the account has, as far as we know
+  String? _owner; // the account the votes here belong to; null before the first one
+  Sections _base = {}; // what the server had last time: the rest was changed on this phone
+  int _link = 0; // goes up at every link and unlink: an answer of an older one is ignored
   SyncState sync = SyncState.off;
   bool pending = false; // changes made here not yet on the server
   String? syncError;
+
+  Future<void> _writing = Future.value(); // one write at a time, in order
+  bool _disposed = false;
+
+  /// The last change could not be written on the phone: closing the app would lose it.
+  bool saveFailed = false;
 
   String? vote(int film) => votesById[film];
 
@@ -101,7 +121,9 @@ class PersonalStore extends ChangeNotifier {
     try {
       final saved = await _storage.read(_name);
       if (saved != null) {
-        _read(jsonDecode(saved));
+        final j = jsonDecode(saved);
+        _read(j);
+        _readLink(j);
       } else if (await _oldWebVotes() case final old?) {
         _read(jsonDecode(old));
         await persist();
@@ -120,12 +142,29 @@ class PersonalStore extends ChangeNotifier {
 
   /// Writes the data on the phone (the tests replace it).
   @protected
-  Future<void> persist() async {
-    try {
-      await _storage.write(_name, exportJson());
-    } catch (err) {
-      debugPrint('Voti non salvati: $err');
-    }
+  Future<void> persist() => _writing = _writing.then((_) async {
+        var failed = false;
+        try {
+          await _storage.write(_name, _bundle()); // the data of now, not of when it was asked
+        } catch (err) {
+          debugPrint('Voti non salvati: $err');
+          failed = true;
+        }
+        if (failed == saveFailed || _disposed) return;
+        saveFailed = failed;
+        notifyListeners();
+      });
+
+  /// The file on the phone: the copy of the votes, plus the account they belong to.
+  String _bundle() => jsonEncode({
+        ..._asSections(),
+        if (_owner != null) ...{'owner': _owner, 'base': _base},
+      });
+
+  void _readLink(Object? j) {
+    final owner = j is Map ? j['owner'] : null;
+    _owner = owner is String ? owner : null;
+    _base = _owner == null ? {} : _sectionsOf((j as Map)['base']);
   }
 
   /// Touching the current vote again removes it. Marking ✓ records [today] (after midnight,
@@ -247,9 +286,10 @@ class PersonalStore extends ChangeNotifier {
         };
     // Only V, ? and ✓: the old X ("non mi interessa") of the web version is dropped
     votesById = ids(j['votes'], (v) => v is String && votes.contains(v) ? v : null);
-    exported = ids(j['exported'], (v) => v is String ? v : null);
+    // A date that is not a day of the calendar would break the pages that show it: left out
+    exported = ids(j['exported'], (v) => v is String ? validDay(v) : null);
     seen = ids(j['seen'], SeenInfo.fromJson);
-    diary = ids(j['diary'], (v) => v is String ? v : null);
+    diary = ids(j['diary'], (v) => v is String ? validDay(v) : null);
   }
 
   Sections _asSections() => {
@@ -281,27 +321,48 @@ class PersonalStore extends ChangeNotifier {
 
   bool get linked => _remote != null;
 
-  /// Links the votes to the account: those already in the account count, and the ones only
-  /// on this phone are added to it (the first time, all of them). Then every change goes
-  /// both ways.
+  /// Links the votes to the account. The first time those already in the account count, and the
+  /// ones only on this phone are added to it. Later only what changed on this phone since the
+  /// last link is sent, removed votes included: the rest is as the account says. Then every
+  /// change goes both ways.
   Future<void> connect(PersonalRemote remote) async {
-    await disconnect();
+    final link = ++_link;
+    await _unlink();
+    if (link != _link) return; // signed out, or another account, meanwhile
     _lastRemote = remote;
     sync = SyncState.connecting;
     syncError = null;
     notifyListeners();
     try {
-      final account = _sectionsOf(await remote.fetch());
+      if (_owner != null && _owner != remote.uid) {
+        await _switchTo(remote.uid, link);
+        if (link != _link) return;
+      }
+      final doc = await remote.fetch();
+      if (link != _link) return;
+      final account = _sectionsOf(doc);
       final local = _asSections();
-      final merged = {for (final s in _sections) s: <String, Object?>{...?local[s], ...?account[s]}};
+      final Sections merged;
+      if (_owner == remote.uid) {
+        merged = {for (final s in _sections) s: <String, Object?>{...?account[s]}};
+        // No document any more: nothing to compare with, the phone fills it again
+        for (final c in diff(doc == null ? const {} : _base, local)) {
+          c.value == null ? merged[c.section]!.remove(c.key) : merged[c.section]![c.key] = c.value;
+        }
+      } else {
+        merged = {for (final s in _sections) s: <String, Object?>{...?local[s], ...?account[s]}};
+      }
       // A ✓ taken from the phone does not survive if the account says otherwise
       merged['seen']!.removeWhere((k, _) => merged['votes']![k] != 'S');
       merged['diary']!.removeWhere((k, _) => merged['votes']![k] != 'S');
       _read(merged);
+      _owner = remote.uid;
+      _base = account;
       _sent = account;
       _remote = remote;
       sync = SyncState.connected;
       await _save(); // the votes only on this phone go to the account
+      if (link != _link) return;
       // Only now: the first news from the account already includes what was just sent
       _watching = remote.watch().listen(_onRemote, onError: (Object err) {
         debugPrint('Voti dell’account non ricevuti: $err');
@@ -310,12 +371,81 @@ class PersonalStore extends ChangeNotifier {
         notifyListeners();
       });
     } catch (err) {
+      if (link != _link) return;
       debugPrint('Voti non collegati all’account: $err');
       _remote = null;
       sync = SyncState.error;
-      syncError = 'Non riesco a raggiungere l’account. Controlla la connessione e riprova.';
+      syncError = err is _NoRoom
+          ? 'Non riesco a mettere da parte i voti dell’altro account. Libera un po’ di spazio e riprova.'
+          : 'Non riesco a raggiungere l’account. Controlla la connessione e riprova.';
       notifyListeners();
     }
+  }
+
+  static String _asideName(String uid) => 'voti-$uid.json';
+
+  /// Another account on this phone: the votes of the previous one are put aside, and the ones
+  /// [uid] had left here (if any) come back.
+  Future<void> _switchTo(String uid, int link) async {
+    final saved = await _storage.read(_asideName(uid));
+    Object? next;
+    try {
+      final decoded = saved == null ? null : jsonDecode(saved);
+      if (decoded is Map) next = decoded;
+    } catch (err) {
+      debugPrint('Voti messi da parte non leggibili: $err'); // the account has them
+    }
+    String aside;
+    do {
+      if (link != _link) return;
+      aside = _bundle();
+      try {
+        await _storage.write(_asideName(_owner!), aside);
+      } catch (err) {
+        debugPrint('Voti non messi da parte: $err');
+        throw const _NoRoom();
+      }
+    } while (aside != _bundle()); // a vote given meanwhile
+    if (link != _link) return;
+    _read(next ?? const {});
+    _readLink(next);
+    if (_owner != uid) {
+      _owner = uid;
+      _base = {};
+    }
+    notifyListeners();
+    await persist();
+  }
+
+  /// Signed in with [uid] but not linked yet (no connection): the votes of another account are
+  /// put aside now, so the ones given meanwhile are not taken for its own.
+  Future<void> makeRoomFor(String uid) async {
+    if (_owner == null || _owner == uid || linked) return;
+    try {
+      await _switchTo(uid, ++_link);
+    } on _NoRoom {
+      debugPrint('Voti ancora dell’altro account: riprovo al collegamento');
+    }
+  }
+
+  /// The account may have lost its document (a deletion stopped halfway): everything on the
+  /// phone is sent again, instead of taking the missing votes for removed ones.
+  Future<void> resendAll() async {
+    final remote = _remote ?? _lastRemote;
+    await disconnect();
+    if (_owner == null) return;
+    _base = {};
+    await persist();
+    if (remote != null) await connect(remote);
+  }
+
+  /// The account was deleted: its votes stay on the phone, and go to the next account.
+  Future<void> forgetAccount() async {
+    await disconnect();
+    if (_owner == null) return;
+    _owner = null;
+    _base = {};
+    await persist();
   }
 
   /// Tries the link again after an error.
@@ -325,8 +455,13 @@ class PersonalStore extends ChangeNotifier {
   }
 
   /// Signed out: the votes stay on this phone, no longer linked.
-  Future<void> disconnect() async {
-    await _watching?.cancel();
+  Future<void> disconnect() {
+    ++_link;
+    return _unlink();
+  }
+
+  Future<void> _unlink() async {
+    final watching = _watching;
     _watching = null;
     _remote = null;
     _lastRemote = null;
@@ -337,6 +472,7 @@ class PersonalStore extends ChangeNotifier {
       syncError = null;
       notifyListeners();
     }
+    await watching?.cancel();
   }
 
   void _onRemote(RemoteSnapshot snap) {
@@ -344,11 +480,13 @@ class PersonalStore extends ChangeNotifier {
     final data = snap.data;
     if (data != null) {
       final account = _sectionsOf(data);
-      if (diff(_asSections(), account).isNotEmpty) {
-        _read(data); // changed on another phone
-        unawaited(persist());
-      }
+      final changed = diff(_asSections(), account).isNotEmpty;
+      if (changed) _read(data); // changed on another phone
       _sent = account;
+      // With changes still waiting this is not yet what the server has
+      final confirmed = !snap.pending && diff(_base, account).isNotEmpty;
+      if (confirmed) _base = account;
+      if (changed || confirmed) unawaited(persist());
     }
     if (sync == SyncState.error) {
       sync = SyncState.connected;
@@ -376,6 +514,8 @@ class PersonalStore extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    ++_link;
     _watching?.cancel();
     super.dispose();
   }

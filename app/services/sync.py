@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 import logging
 import re
 
@@ -407,11 +407,17 @@ def _store_showtimes(
             if cleaned.release_from:
                 f_existing = _find_film(db, normalize_title(cleaned))
                 if f_existing:
-                    db.query(Showtime).filter(
+                    early = db.query(Showtime).filter(
                         Showtime.film_id == f_existing.id,
                         Showtime.cinema_id == cinema.id,
+                        Showtime.date >= local_now.date() - timedelta(days=1),
                         Showtime.date < cleaned.release_from,
-                    ).delete(synchronize_session=False)
+                    )
+                    for show in early:
+                        # Quelli già iniziati (un'anteprima) ci sono stati davvero
+                        if show_datetime(show.date, show.time) >= local_now:
+                            db.delete(show)
+                    db.flush()
 
             # Scarta spettacoli precedenti a release_from
             if cleaned.release_from and item.date < cleaned.release_from:

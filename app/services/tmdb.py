@@ -90,6 +90,15 @@ class MovieDetails(Protocol):
     async def get_movie(self, tmdb_id: int) -> TmdbMovie | None: ...
 
 
+def _check(resp: httpx.Response) -> None:
+    """Like raise_for_status, whose message has the whole address: the api_key is in it, and
+    the errors go in the log and on GitHub's public pages."""
+    if not resp.is_success:
+        raise httpx.HTTPStatusError(
+            f"TMDB ha risposto {resp.status_code} a {resp.request.url.path}", request=resp.request, response=resp
+        )
+
+
 class TmdbClient:
     """Async TMDB client. Use as ``async with TmdbClient() as tmdb: ...``."""
 
@@ -120,7 +129,7 @@ class TmdbClient:
         if year:
             params["year"] = year
         resp = await self._client.get("/search/movie", params=params)
-        resp.raise_for_status()
+        _check(resp)
         return [TmdbMovie.from_api(hit) for hit in resp.json().get("results", [])]
 
     async def get_movie(self, tmdb_id: int) -> TmdbMovie | None:
@@ -132,7 +141,7 @@ class TmdbClient:
         resp = await self._client.get(f"/movie/{tmdb_id}", params=params)
         if resp.status_code == 404:
             return None
-        resp.raise_for_status()
+        _check(resp)
         movie = TmdbMovie.from_api(resp.json())
         if not movie.overview:
             english = await self._client.get(f"/movie/{tmdb_id}", params={"api_key": self.api_key, "language": "en-US"})

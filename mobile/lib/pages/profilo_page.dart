@@ -166,6 +166,10 @@ class ProfiloPage extends StatelessWidget {
       final restored = await personal.importJson(text);
       final merged = store.data?.merged;
       if (merged != null && merged.isNotEmpty) await personal.applyMerges(merged);
+      if (personal.saveFailed) {
+        if (context.mounted) say(context, 'Copia letta ma non salvata $onThisDevice: libera un po’ di spazio e ripristinala di nuovo.');
+        return;
+      }
       if (context.mounted) say(context, 'Ripristinati $restored ${restored == 1 ? 'voto' : 'voti'}.');
     } on FormatException catch (err) {
       if (context.mounted) say(context, err.message);

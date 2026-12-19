@@ -426,3 +426,17 @@ def test_manual_match_from_the_details_needs_no_later_fetch(db):
     db.flush()
     confirm_match(db, f, _details(1400837, 92, "Horror"))
     assert f.has_tmdb_details and (f.runtime, f.genre) == (92, "Horror")
+
+
+@pytest.mark.parametrize("call", [lambda t: t.search_movies("Hope"), lambda t: t.get_movie(7)])
+@pytest.mark.asyncio
+async def test_tmdb_errors_never_show_the_key(call):
+    tmdb = TmdbClient(api_key="chiave-segreta")
+    tmdb._client = httpx.AsyncClient(
+        base_url="https://tmdb.test", transport=httpx.MockTransport(lambda request: httpx.Response(401))
+    )
+    async with tmdb:
+        with pytest.raises(httpx.HTTPError) as caught:
+            await call(tmdb)
+    assert "chiave-segreta" not in str(caught.value)
+    assert "401" in str(caught.value)

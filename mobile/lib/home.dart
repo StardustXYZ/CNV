@@ -101,7 +101,10 @@ class _HomeShellState extends State<HomeShell> {
       listenable: _store,
       builder: (context, _) {
         final ready = _store.data != null;
-        const loading = LoadingMessage();
+        // Without data the pages say so, but the menu and Profilo still work
+        final waiting = _store.state == LoadState.error
+            ? NoDataMessage(onRetry: _store.refresh, retrying: _store.refreshing)
+            : const LoadingMessage();
         return Title(
           title: '${cnvPages[_current].label} · CNV',
           color: CnvColors.background,
@@ -116,19 +119,17 @@ class _HomeShellState extends State<HomeShell> {
               children: [
                 const UpdateBanner(),
                 Expanded(
-                  child: _store.state == LoadState.error
-                      ? NoDataMessage(onRetry: _store.refresh, retrying: _store.refreshing)
-                      : PageView(
-                          controller: _pager,
-                          onPageChanged: (index) => setState(() => _current = HomeShell.openPage = index),
-                          children: [
-                            if (ready) InSalaPage(store: _store, scroll: _scrollers[0], onOpenComing: () => _goTo(1)) else loading,
-                            if (ready) InUscitaPage(store: _store, scroll: _scrollers[1]) else loading,
-                            if (ready) WatchlistPage(store: _store, scroll: _scrollers[2]) else loading,
-                            if (ready) VistiPage(store: _store, scroll: _scrollers[3]) else loading,
-                            ProfiloPage(store: _store, scroll: _scrollers[4]),
-                          ],
-                        ),
+                  child: PageView(
+                    controller: _pager,
+                    onPageChanged: (index) => setState(() => _current = HomeShell.openPage = index),
+                    children: [
+                      if (ready) InSalaPage(store: _store, scroll: _scrollers[0], onOpenComing: () => _goTo(1)) else waiting,
+                      if (ready) InUscitaPage(store: _store, scroll: _scrollers[1]) else waiting,
+                      if (ready) WatchlistPage(store: _store, scroll: _scrollers[2]) else waiting,
+                      if (ready) VistiPage(store: _store, scroll: _scrollers[3]) else waiting,
+                      ProfiloPage(store: _store, scroll: _scrollers[4]),
+                    ],
+                  ),
                 ),
               ],
             ),

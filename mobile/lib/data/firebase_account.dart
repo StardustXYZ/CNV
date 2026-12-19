@@ -188,6 +188,11 @@ class FirebaseAccountBackend implements AccountBackend {
   Future<void> deleteAccount() async {
     final user = _auth.currentUser;
     if (user == null) return;
+    final reauth = ReauthNeeded(google: user.providerData.any((p) => p.providerId == 'google.com'));
+    await _guard(() async {
+      final token = await user.getIdTokenResult(true);
+      if (needsFreshSignIn(signedIn: token.authTime, issued: token.issuedAtTime)) throw reauth;
+    });
     try {
       // The data first, while the rules still let this account in. What cannot be deleted here
       // (an e-mail never confirmed has no data anyway) is removed by the nightly cleanup on GitHub
@@ -205,7 +210,7 @@ class FirebaseAccountBackend implements AccountBackend {
       await user.delete();
     } on FirebaseAuthException catch (err) {
       if (err.code == 'requires-recent-login') {
-        throw ReauthNeeded(google: user.providerData.any((p) => p.providerId == 'google.com'));
+        throw reauth;
       }
       throw AccountError(_authMessage(err));
     }
@@ -244,6 +249,9 @@ class FirebasePersonalRemote implements PersonalRemote {
   FirebasePersonalRemote(this._doc);
 
   final DocumentReference<Map<String, dynamic>> _doc;
+
+  @override
+  String get uid => _doc.id;
 
   @override
   Future<Map<String, dynamic>?> fetch() async {

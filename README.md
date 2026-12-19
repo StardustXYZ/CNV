@@ -158,7 +158,7 @@ python -m app.export_static --out site
 
 La cartella `site/` va servita all'indirizzo `/CNV/` (es. una cartella `CNV` dentro quella servita da `python -m http.server`).
 
-L'APK è in `mobile/build/app/outputs/flutter-apk/app-release.apk`. Per pubblicarlo: GitHub → **Releases** → **Draft a new release**, tag `app-v` più la versione di `pubspec.yaml` (es. `app-v0.11.0`), allega l'APK rinominato `CNV-0.11.0.apk` e pubblica. L'app controlla le release con quel tag e avvisa chi ha una versione più vecchia.
+L'APK è in `mobile/build/app/outputs/flutter-apk/app-release.apk`. Per pubblicarlo: GitHub → **Releases** → **Draft a new release**, tag `app-v` più la versione di `pubspec.yaml` (es. `app-v0.11.0`; se cambia solo il numero di build, scrivi anche quello: `app-v0.11.0+12`), allega l'APK rinominato `CNV-0.11.0.apk` e pubblica. L'app controlla le release con quel tag e avvisa chi ha una versione più vecchia.
 
 Le regole di accesso di Firestore sono in `firebase/firestore.rules`, con i test sull'emulatore (`cd firebase && npm test`, serve Java). Si pubblicano con il workflow **Regole Firebase** o incollandole in Firebase → Firestore → Regole.
 

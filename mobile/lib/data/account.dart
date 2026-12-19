@@ -45,6 +45,12 @@ class ReauthNeeded extends AccountError {
   final bool google; // signed in with Google (else e-mail and password)
 }
 
+/// Firebase deletes an account only within 5 minutes from the sign-in. It is checked before
+/// touching the data, on the server's times ([issued] is when it gave the token): otherwise
+/// the data would be gone and the account still there.
+bool needsFreshSignIn({required DateTime? signedIn, required DateTime? issued}) =>
+    signedIn == null || issued == null || issued.difference(signedIn) > const Duration(minutes: 4);
+
 /// Firebase behind an interface, so the tests can do without it.
 abstract class AccountBackend {
   Stream<AccountUser?> userChanges();
@@ -79,7 +85,7 @@ abstract class AccountBackend {
   Future<void> removePhone(String uid, String phone);
 
   /// Deletes the account's data in Firestore (votes, phones) and the account itself.
-  /// Throws [ReauthNeeded] when Firebase wants a recent sign-in first.
+  /// Throws [ReauthNeeded], with nothing deleted yet, when Firebase wants a recent sign-in first.
   Future<void> deleteAccount();
 }
 
@@ -101,6 +107,12 @@ class AccountStore extends ChangeNotifier {
 
   /// Run before signing out, while still signed in (e.g. to unregister this phone).
   final beforeSignOut = <Future<void> Function()>[];
+
+  /// Run once the account has been deleted.
+  final afterDelete = <Future<void> Function()>[];
+
+  /// Run when the deletion failed: the data may be gone with the account still there.
+  final afterFailedDelete = <Future<void> Function()>[];
 
   /// Where the votes of [uid] are kept in the account (null without Firebase).
   PersonalRemote? remoteFor(String uid) => _backend?.personalRemote(uid);
@@ -166,7 +178,21 @@ class AccountStore extends ChangeNotifier {
       });
 
   /// "Elimina l'account": its data in Firebase and the account; the votes on the phone stay.
-  Future<void> deleteAccount() => _run((b) => b.deleteAccount());
+  Future<void> deleteAccount() => _run((b) async {
+        try {
+          await b.deleteAccount();
+        } on ReauthNeeded {
+          rethrow; // asked before touching the data
+        } catch (_) {
+          for (final hook in [...afterFailedDelete]) {
+            await hook();
+          }
+          rethrow;
+        }
+        for (final hook in [...afterDelete]) {
+          await hook();
+        }
+      });
 
   /// Signs in again before deleting the account, when Firebase asks for it.
   Future<void> reauthenticate({String? password}) => _run((b) => b.reauthenticate(password: password));

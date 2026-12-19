@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'account.dart';
 import 'personal.dart';
 
@@ -6,6 +8,8 @@ import 'personal.dart';
 class VoteSync {
   VoteSync(this.account, this.personal) {
     account.addListener(_update);
+    account.afterDelete.add(personal.forgetAccount);
+    account.afterFailedDelete.add(personal.resendAll);
     _update();
   }
 
@@ -17,7 +21,10 @@ class VoteSync {
     final user = account.user;
     final wanted = user != null && account.admission == Admission.admitted ? user.uid : null;
     // A failed check (no connection) does not unlink: the votes keep waiting for the account
-    if (user != null && wanted == null && account.admission != Admission.notAdmitted) return;
+    if (user != null && wanted == null && account.admission != Admission.notAdmitted) {
+      if (account.admission == Admission.error) unawaited(personal.makeRoomFor(user.uid));
+      return;
+    }
     if (wanted == _linkedUid) return;
     _linkedUid = wanted;
     final remote = wanted == null ? null : account.remoteFor(wanted);
@@ -28,5 +35,9 @@ class VoteSync {
     }
   }
 
-  void dispose() => account.removeListener(_update);
+  void dispose() {
+    account.removeListener(_update);
+    account.afterDelete.remove(personal.forgetAccount);
+    account.afterFailedDelete.remove(personal.resendAll);
+  }
 }

@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'data/account.dart';
 import 'data/android_releases.dart';
+import 'data/device_words.dart';
 import 'data/firebase_account.dart';
 import 'data/firebase_push.dart';
 import 'data/firebase_web.dart';
@@ -114,6 +115,7 @@ class _CnvAppState extends State<CnvApp> {
     _lifecycle = AppLifecycleListener(onResume: _refreshTime);
     _waitForMidnight();
     _store.addListener(_applyMerges);
+    _personal.addListener(_checkSaved);
     _theme.addListener(_themeChanged);
     HomeShell.openPage = 0; // a new start opens In sala
     if (widget.personal == null) {
@@ -158,6 +160,15 @@ class _CnvAppState extends State<CnvApp> {
     setState(() => _notice = text);
   }
 
+  bool _saveFailed = false;
+
+  /// A vote that could not be written would be gone at the next start: better to know now.
+  void _checkSaved() {
+    if (_personal.saveFailed == _saveFailed) return;
+    _saveFailed = _personal.saveFailed;
+    if (_saveFailed) _showNotice('Voti non salvati $onThisDevice\nLibera un po’ di spazio, poi cambia di nuovo un voto.');
+  }
+
   /// Votes given to a duplicate that the sync merged move to the film that absorbed it.
   void _applyMerges() {
     final merged = _store.data?.merged;
@@ -169,6 +180,7 @@ class _CnvAppState extends State<CnvApp> {
     _lifecycle.dispose();
     _midnight?.cancel();
     _store.removeListener(_applyMerges);
+    _personal.removeListener(_checkSaved);
     _theme.removeListener(_themeChanged);
     widget.notifications?.stopWatchingReleases();
     _sync?.dispose();

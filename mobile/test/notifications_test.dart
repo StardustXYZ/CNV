@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cnv/data/account.dart';
 import 'package:cnv/data/notifications.dart';
 import 'package:cnv/data/repository.dart';
+import 'package:cnv/data/storage.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/widgets/page_parts.dart';
 
@@ -36,6 +37,16 @@ class FakePush implements PushBackend {
   @override
   Future<String?> token() async => currentToken;
 
+  bool offline = false;
+  int dropped = 0;
+
+  @override
+  Future<void> deleteToken() async {
+    if (offline) throw Exception('SERVICE_NOT_AVAILABLE');
+    dropped++;
+    currentToken = 'tok-nuovo-$dropped';
+  }
+
   @override
   Stream<String> tokenRefresh() => refresh.stream;
 
@@ -51,7 +62,7 @@ Future<void> settle() async {
 
 Future<(AccountStore, NotificationStore)> signedIn(FakeBackend backend, FakePush push) async {
   final account = AccountStore(backend);
-  final store = NotificationStore(account, backend, push, phoneId: () async => 'telefono-prova');
+  final store = NotificationStore(account, backend, push, phoneId: () async => 'telefono-prova', storage: MemoryStorage());
   await account.signInWithGoogle(); // "capo", admitted
   await settle();
   return (account, store);
@@ -125,6 +136,58 @@ void main() {
     expect(store.ready, isFalse);
   });
 
+  test('signing out without connection: the token is cancelled as soon as possible', () async {
+    final backend = FakeBackend(), push = FakePush(), storage = MemoryStorage();
+    Future<String> id() async => 'telefono-prova';
+    final account = AccountStore(backend);
+    final store = NotificationStore(account, backend, push, phoneId: id, storage: storage);
+    await account.signInWithGoogle();
+    await settle();
+    await store.setMode('v');
+
+    backend.offline = push.offline = true;
+    await account.signOut();
+    await settle();
+    expect(account.user, isNull);
+    expect(push.dropped, 0);
+    store.dispose();
+
+    // The app opens again with the connection: the old token no longer works
+    push.offline = backend.offline = false;
+    NotificationStore(AccountStore(backend), backend, push, phoneId: id, storage: storage);
+    await settle();
+    expect(push.dropped, 1);
+    NotificationStore(AccountStore(backend), backend, push, phoneId: id, storage: storage);
+    await settle();
+    expect(push.dropped, 1); // once is enough
+  });
+
+  test('signing out when the account was never reached: the phone is taken off anyway', () async {
+    final backend = FakeBackend()..offline = true;
+    backend.phones['capo'] = {'telefono-prova': 'tok-1'}; // registered the day before
+    final push = FakePush();
+    final (account, _) = await signedIn(backend, push);
+    expect(account.admission, Admission.error);
+    backend.offline = false;
+    await account.signOut();
+    expect(backend.phones['capo'], isEmpty);
+  });
+
+  test('nobody else registers with a token still to cancel', () async {
+    final backend = FakeBackend(), push = FakePush()..offline = true;
+    final storage = MemoryStorage()..texts['codice-da-annullare.txt'] = 'si';
+    final account = AccountStore(backend);
+    final store = NotificationStore(account, backend, push, phoneId: () async => 'telefono-prova', storage: storage);
+    await account.signInWithGoogle();
+    await settle();
+    await store.setMode('v');
+    expect(store.problem, contains('connessione'));
+    expect(backend.phones['capo'], isNull);
+    push.offline = false;
+    await store.setMode('v');
+    expect(backend.phones['capo'], {'telefono-prova': 'tok-nuovo-1'});
+  });
+
   test('"Ultimi giorni" alone keeps the phone registered; it goes only when both are off', () async {
     final backend = FakeBackend(), push = FakePush();
     final (_, store) = await signedIn(backend, push);
@@ -172,7 +235,7 @@ void main() {
   test('e-mail not verified yet: nothing to choose', () async {
     final backend = FakeBackend()..accounts['estraneo@example.com'] = 'password';
     final account = AccountStore(backend);
-    final store = NotificationStore(account, backend, FakePush(), phoneId: () async => 'telefono-prova');
+    final store = NotificationStore(account, backend, FakePush(), phoneId: () async => 'telefono-prova', storage: MemoryStorage());
     await account.signInWithEmail('estraneo@example.com', 'password');
     await settle();
     expect(store.ready, isFalse);
@@ -190,7 +253,7 @@ void main() {
       store: await storeWith(LoadResult(sample(), offline: false)),
       personal: MemoryPersonal(),
       account: account,
-      notifications: NotificationStore(account, backend, push, phoneId: () async => 'telefono-prova'),
+      notifications: NotificationStore(account, backend, push, phoneId: () async => 'telefono-prova', storage: MemoryStorage()),
       foreground: push.messages.stream,
     ));
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));

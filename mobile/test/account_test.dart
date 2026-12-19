@@ -24,6 +24,7 @@ class FakeBackend implements AccountBackend {
   bool offline = false;
   bool needsRecentLogin = false; // Firebase asks for a fresh sign-in before deleting
   final reauths = <String>[];
+  bool failsHalfway = false; // the data is deleted, the account is not
 
   void _set(AccountUser? u) {
     _current = u;
@@ -120,6 +121,7 @@ class FakeBackend implements AccountBackend {
 
   @override
   Future<void> removePhone(String uid, String phone) async {
+    if (offline) throw Exception('unavailable');
     phones[uid]?.remove(phone);
     localReleases.remove(phone);
   }
@@ -130,6 +132,10 @@ class FakeBackend implements AccountBackend {
   Future<void> deleteAccount() async {
     if (needsRecentLogin) throw ReauthNeeded(google: _current!.google);
     final uid = _current!.uid;
+    if (failsHalfway) {
+      cloud.docs.remove(uid);
+      throw const AccountError('Senza connessione: riprova quando sei online.');
+    }
     phones.remove(uid);
     notify.remove(uid);
     lastDaysOn.remove(uid);
@@ -194,6 +200,14 @@ void main() {
       final store = AccountStore(null);
       expect(store.available, isFalse);
       await expectLater(store.signInWithGoogle(), throwsA(isA<AccountError>()));
+    });
+
+    test('deleting wants a sign-in of the last minutes, checked before touching the data', () {
+      final issued = DateTime.utc(2026, 12, 19, 10);
+      bool needs(int minutes) => needsFreshSignIn(signedIn: issued.subtract(Duration(minutes: minutes)), issued: issued);
+      expect(needs(1), isFalse);
+      expect(needs(5), isTrue);
+      expect(needsFreshSignIn(signedIn: null, issued: issued), isTrue);
     });
 
     test('e-mail addresses', () {

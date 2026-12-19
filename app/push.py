@@ -37,7 +37,7 @@ from app.db.engine import SessionLocal, init_db
 from app.db.models import Film, LastDays, Showtime
 from app.services.last_days import check_guesses, record_leaving
 
-MAX_FILMS = 10  # enough for a notification; the rest is counted ("e altri 3")
+MAX_FILMS = 10  # titles in the text of a notification; the rest is counted ("e altri 3")
 LAST_DAYS_REPEAT = timedelta(days=7)  # a film announced as leaving is not announced again within a week
 WEEKDAYS = ("lun", "mar", "mer", "gio", "ven", "sab", "dom")
 
@@ -86,9 +86,9 @@ def prepare(db: Session, test: bool = False, today: date | None = None) -> dict:
     nothing to say).
 
     Does not mark them: ``send`` does, once the news has really gone out (``mark_notified``,
-    ``mark_last_days``), so a failed night does not swallow them. "ids" lists all the new
-    films, also the ones the message only counts. Films shown for the first time today get
-    "today".
+    ``mark_last_days``), so a failed night does not swallow them. All the films are there:
+    each account has its own V ones, and the text is shortened only once they are chosen.
+    Films shown for the first time today get "today".
     """
     today = today or date.today()
     payload: dict = {}
@@ -102,12 +102,10 @@ def prepare(db: Session, test: bool = False, today: date | None = None) -> dict:
         payload.update({
             "films": [
                 {"id": f.id, "title": _title(f), **({"today": True} if first_day.get(f.id) == today else {})}
-                for f in films[:MAX_FILMS]
+                for f in films
             ],
-            "more": max(0, len(films) - MAX_FILMS),
             "ids": [f.id for f in films],
         })
-        # Conta anche le uscite oltre i primi dieci titoli ("e altri N").
         releases = {str(fid): day.isoformat() for fid, day in first_day.items() if day == today}
         if releases:
             payload["releases"] = releases
@@ -115,7 +113,7 @@ def prepare(db: Session, test: bool = False, today: date | None = None) -> dict:
     if leaving:
         payload.update({
             "last_days": [{"id": r.film_id, "title": _title(r.film), "last_day": r.last_day.isoformat()}
-                          for r in leaving[:MAX_FILMS]],
+                          for r in leaving],
             "last_day_ids": [r.id for r in leaving],
             "today": today.isoformat(),
         })
@@ -153,6 +151,7 @@ def mark_last_days(db: Session, ids: list[int]) -> int:
 MODES = ("all", "v", "off")  # utenti/{uid}.notify: every new film, only my V ones, none
 TTL_FCM = timedelta(hours=12)  # a phone switched off for longer gets nothing: by then the news is old
 MAX_BODY = 300
+RETRY = "da_rimandare"  # utenti/{uid}/da_rimandare: the notices a phone did not get
 
 
 def _join(titles: list[str]) -> str:
@@ -172,20 +171,17 @@ def notification_for(
     if "body" in payload:  # the test message
         return payload.get("title", "CNV"), payload.get("body", "")
     films = payload.get("films") or []
-    more = payload.get("more", 0)
     if local_releases:
         # Un rinvio o un ritorno in sala deve ancora arrivare via Firebase.
         skipped = {fid for fid, day in payload.get("releases", {}).items() if local_releases.get(fid) == day}
-        hidden = skipped.difference(str(f["id"]) for f in films)
-        more = max(0, more - len(hidden))
         films = [f for f in films if str(f["id"]) not in skipped]
     if not films:
-        if more and mode == "all":
-            title = "Un altro film in sala" if more == 1 else f"Altri {more} film in sala"
-            return title, "Guarda gli spettacoli di oggi."
         return None
     wanted = [f["title"] for f in films if votes.get(str(f["id"])) == "V"]
     others = [f["title"] for f in films if votes.get(str(f["id"])) != "V"]
+    listed = others[: max(0, MAX_FILMS - len(wanted))]
+    more = len(others) - len(listed)
+    rest = (f" e altri {more}" if listed else f"altri {more}") if more else ""
     out_today = {f["title"] for f in films if f.get("today")}
 
     def one(title: str, new: bool) -> str:
@@ -194,13 +190,13 @@ def notification_for(
     if wanted:
         title = one(wanted[0], new=False) if len(wanted) == 1 else f"🎬 In sala {len(wanted)} film che volevi vedere"
         body = _join(wanted)
-        if mode == "all" and (others or more):
-            body += f" · e anche: {_join(others)}" + (f" e altri {more}" if more else "")
+        if mode == "all" and others:
+            body += f" · e anche: {_join(listed)}{rest}"
     elif mode == "v":
         return None
     else:
-        title = one(others[0], new=True) if len(films) == 1 and not more else f"🎬 {len(films) + more} film nuovi in sala"
-        body = _join(others) + (f" e altri {more}" if more else "")
+        title = one(others[0], new=True) if len(films) == 1 else f"🎬 {len(films)} film nuovi in sala"
+        body = _join(listed) + rest
     if len(body) > MAX_BODY:
         body = body[: MAX_BODY - 1].rstrip(", ") + "…"
     return title, body
@@ -272,9 +268,10 @@ class FirebaseClient:
         return True
 
     def delete_account_data(self, uid: str) -> None:
-        """The phones first, then the document: nothing of the account is left."""
-        for ref in self._db.collection(f"utenti/{uid}/telefoni").list_documents():
-            ref.delete()
+        """The phones and the notices to send again first, then the document: nothing is left."""
+        for name in ("telefoni", RETRY):
+            for ref in self._db.collection(f"utenti/{uid}/{name}").list_documents():
+                ref.delete()
         self._db.document(f"utenti/{uid}").delete()
 
     def email_of(self, uid: str) -> tuple[str | None, bool]:
@@ -295,6 +292,19 @@ class FirebaseClient:
 
     def remove_device(self, uid: str, device: str) -> None:
         self._db.document(f"utenti/{uid}/telefoni/{device}").delete()
+
+    # The notices a phone did not get, kept next to the account's phones: the app cannot read
+    # them (the rules do not list them). Nothing about the account goes in the database, which
+    # is public.
+    def keep_for_later(self, uid: str, device: str, tag: str, notice: dict) -> None:
+        self._db.collection(f"utenti/{uid}/{RETRY}").add({"device": device, "tag": tag, **notice})
+
+    def kept_for_later(self) -> list[tuple[str, str, dict]]:
+        return [(snap.reference.parent.parent.id, snap.id, snap.to_dict() or {})
+                for snap in self._db.collection_group(RETRY).stream()]
+
+    def forget_kept(self, uid: str, key: str) -> None:
+        self._db.document(f"utenti/{uid}/{RETRY}/{key}").delete()
 
     def send(self, tokens: list[str], title: str, body: str, tag: str = "cnv-novita") -> list[str | None]:
         """Send to each phone; for each one None if delivered, "gone" if the phone is no
@@ -327,9 +337,36 @@ class FirebaseClient:
         return outcome
 
 
-def send_fcm(payload: dict, client) -> dict:
+def send_kept(client, today: date) -> dict:
+    """Tries again, only on the phones that did not get them, the notices of the last run: the
+    same day, because "esce oggi" and "ultimo giorno" are wrong the day after. Each one is
+    tried until it arrives or the day ends."""
+    counts = {"sent": 0, "expired": 0, "errors": 0}
+    for uid, key, notice in client.kept_for_later():
+        device, tag = notice.get("device", ""), notice.get("tag", "")
+        token = next((t for d, t, _ in client.devices(uid) if d == device), "")
+        if notice.get("day") != today.isoformat() or not token:  # too late, or signed out
+            client.forget_kept(uid, key)
+            counts["expired"] += 1
+            continue
+        # A tag of its own: with the usual one, tonight's news would take its place on the screen
+        outcome = client.send([token], notice["title"], notice["body"], tag=f"{tag}-{key}")[0]
+        if outcome not in (None, "gone"):
+            counts["errors"] += 1
+            continue
+        client.forget_kept(uid, key)
+        if outcome is None:
+            counts["sent"] += 1
+        else:
+            client.remove_device(uid, device)
+    return counts
+
+
+def send_fcm(payload: dict, client, today: date | None = None) -> dict:
     """Send the news to every account with a verified e-mail, as each one asked; forget the
-    phones that are gone. Returns the counts, without names or e-mails (the log is public)."""
+    phones that are gone, and keep for the next run what a phone did not get. Returns the
+    counts, without names or e-mails (the log is public)."""
+    day = (today or date.today()).isoformat()
     counts = {"accounts": 0, "phones": 0, "sent": 0, "removed": 0, "errors": 0}
     for uid, doc in client.accounts():
         votes = doc.get("votes") or {}
@@ -369,6 +406,7 @@ def send_fcm(payload: dict, client) -> dict:
                     counts["removed"] += 1
                 else:
                     counts["errors"] += 1
+                    client.keep_for_later(uid, device, tag, {"title": title, "body": body, "day": day})
                     print(f"::warning::Notifica non consegnata a un telefono: {outcome}")
     return counts
 
@@ -437,17 +475,30 @@ def main() -> int:
         return 0
 
     payload = json.loads(args.file.read_text(encoding="utf-8")) if args.file.exists() else {}
+    service_account = os.getenv("FIREBASE_SERVICE_ACCOUNT", "")
+    client = None
+    if service_account:
+        try:
+            client = FirebaseClient(service_account)
+            kept = send_kept(client, date.today())
+            if any(kept.values()):
+                print(f"Notifiche rimaste dal giro prima: {kept['sent']} consegnate, {kept['errors']} ancora da "
+                      f"rimandare, {kept['expired']} scadute")
+        except Exception as err:
+            if client is None:
+                print(f"::error::Notifiche dell'app non inviate (riprovo al prossimo giro): {err}")
+                return 1
+            print(f"::warning::Notifiche rimaste dal giro prima non inviate: {err}")
     if not payload:
         print("Nessuna notifica da inviare")
         return 0
 
-    service_account = os.getenv("FIREBASE_SERVICE_ACCOUNT", "")
     if not service_account:
         # Marked anyway: turning notifications on later must not bring a flood of old news
         print("App Android: notifiche non attive, manca il segreto FIREBASE_SERVICE_ACCOUNT")
     else:
         try:
-            counts = send_fcm(payload, FirebaseClient(service_account))
+            counts = send_fcm(payload, client)
         except Exception as err:
             # The films stay unmarked: the next night announces them again. The site is
             # already published, but the step fails so that the problem is seen.

@@ -16,6 +16,13 @@ DateTime parseDay(String iso) {
   return DateTime(parts[0], parts[1], parts[2]);
 }
 
+/// The day written at the start of [text] ("2026-11-02", also with a time after it), or null
+/// when it is not a day of the calendar.
+String? validDay(String text) {
+  final day = RegExp(r'^\d{4}-\d{2}-\d{2}(?!\d)').stringMatch(text);
+  return day != null && isoDate(parseDay(day)) == day ? day : null;
+}
+
 String addDays(String iso, int days) {
   final d = parseDay(iso);
   return isoDate(DateTime(d.year, d.month, d.day + days));

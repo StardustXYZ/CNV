@@ -18,6 +18,7 @@ abstract class PushBackend {
   Future<bool> requestPermission(); // asks Android (13+) the first time
   Future<bool> hasPermission();
   Future<String?> token();
+  Future<void> deleteToken(); // what was sent to the old token no longer arrives here
   Stream<String> tokenRefresh();
   Stream<String> foreground(); // the text of a notification arrived with the app open
 }
@@ -27,12 +28,14 @@ abstract class PushBackend {
 /// films) and this phone is registered there (utenti/{uid}/telefoni) while at least one is
 /// on, so the nightly job of GitHub knows where to send them. Off until the user turns them on.
 class NotificationStore extends ChangeNotifier {
-  NotificationStore(this.account, this._backend, this._push, {Future<String> Function()? phoneId, ReleaseAlarms? alarms})
+  NotificationStore(this.account, this._backend, this._push, {Future<String> Function()? phoneId, ReleaseAlarms? alarms, TextStorage? storage})
       : _phoneId = phoneId ?? _savedPhoneId,
-        _alarms = alarms {
+        _alarms = alarms,
+        _storage = storage ?? deviceStorage() {
     account.addListener(_update);
     account.beforeSignOut.add(_forgetPhone);
     _refresh = _push.tokenRefresh().listen(_onToken);
+    unawaited(_dropToken());
     _update();
   }
 
@@ -41,6 +44,11 @@ class NotificationStore extends ChangeNotifier {
   final PushBackend _push;
   final Future<String> Function() _phoneId;
   final ReleaseAlarms? _alarms;
+  final TextStorage _storage;
+  static const _dropName = 'codice-da-annullare.txt';
+  bool? _mustDrop; // the phone may still be registered in an account that signed out
+  Future<void>? _dropping;
+  bool _registered = true; // in this account, as far as we know (until read, it may be)
   Listenable? _releaseChanges;
   VoidCallback? _onReleaseChange;
   Future<void> _releaseWork = Future.value();
@@ -64,7 +72,9 @@ class NotificationStore extends ChangeNotifier {
     final uid = user != null && account.admission == Admission.admitted ? user.uid : null;
     if (uid == _uid) return;
     _uid = uid;
+    _registered = true;
     _savedDates = null;
+    unawaited(_dropToken());
     mode = 'off';
     lastDays = false;
     problem = null;
@@ -79,6 +89,7 @@ class NotificationStore extends ChangeNotifier {
     if (alarms == null) return;
     stopWatchingReleases();
     void update() {
+      unawaited(_dropToken()); // the connection may be back
       _releaseWork = _releaseWork.then((_) async {
         if (_releaseChanges == null || loading || busy) return;
         if (account.admission == Admission.checking || account.admission == Admission.error) return;
@@ -129,6 +140,8 @@ class NotificationStore extends ChangeNotifier {
           lastDays = false;
           problem = 'Su questo telefono le notifiche non sono ancora attive: scegli di nuovo quali vuoi.';
         }
+      } else {
+        _registered = false;
       }
     } catch (err) {
       debugPrint('Notifiche non lette: $err');
@@ -139,8 +152,11 @@ class NotificationStore extends ChangeNotifier {
   }
 
   Future<void> _register(String uid) async {
+    await _dropToken();
+    if (_mustDrop ?? false) throw const AccountError('Non riesco ad attivare le notifiche. Controlla la connessione e riprova.');
     final token = await _push.token();
     if (token == null || token.isEmpty) throw const AccountError('Il telefono non ha dato il codice per le notifiche.');
+    _registered = true;
     await _backend.savePhone(uid, await _phoneId(), token);
     _savedDates = null; // Il telefono potrebbe essere stato rimosso e registrato di nuovo.
   }
@@ -218,7 +234,6 @@ class NotificationStore extends ChangeNotifier {
   /// Before signing out: this phone stops getting the account's notifications (the choice
   /// stays in the account, for when it signs in again).
   Future<void> _forgetPhone() async {
-    final uid = _uid;
     final alarms = _alarms;
     if (alarms != null) {
       try {
@@ -228,11 +243,38 @@ class NotificationStore extends ChangeNotifier {
         debugPrint('Avvisi di uscita non cancellati: $err');
       }
     }
-    if (uid == null || !anyOn) return;
+    // Without connection at the start the account is not checked: the phone may be registered
+    final user = account.user;
+    if (user == null || !user.verified || !_registered) return;
     try {
-      await _backend.removePhone(uid, await _phoneId());
+      // Offline Firestore would wait for the connection, and the account would never sign out
+      await _backend.removePhone(user.uid, await _phoneId()).timeout(const Duration(seconds: 5));
     } catch (err) {
       debugPrint('Telefono non tolto: $err');
+      _mustDrop = true;
+      try {
+        await _storage.write(_dropName, 'si');
+      } catch (err) {
+        debugPrint('Codice da annullare non segnato: $err');
+      }
+      await _dropToken();
+    }
+  }
+
+  /// The phone could not be taken off an account that signed out: its token is cancelled, so
+  /// the notifications of that account no longer arrive here. Tried until it works; GitHub
+  /// then removes the phone that does not answer.
+  Future<void> _dropToken() => _dropping ??= _tryDrop().whenComplete(() => _dropping = null);
+
+  Future<void> _tryDrop() async {
+    try {
+      _mustDrop ??= (await _storage.read(_dropName))?.trim() == 'si';
+      if (!_mustDrop!) return;
+      await _push.deleteToken().timeout(const Duration(seconds: 5));
+      _mustDrop = false;
+      await _storage.write(_dropName, 'no');
+    } catch (err) {
+      debugPrint('Codice notifiche non annullato: $err');
     }
   }
 

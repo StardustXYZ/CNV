@@ -9,8 +9,8 @@ plugins {
 }
 
 // The release key (cnv-firma.jks) and its passwords are in android/key.properties, which stays
-// on the PC and out of git (see key.properties.example). Without it the APK is signed with the
-// debug key, as the test versions were.
+// on the PC and out of git (see key.properties.example). Without it a release stops: signed with
+// the debug key it would not install over the published app, and the Play Store refuses it.
 val releaseKey = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -50,8 +50,15 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val release = allTasks.any { it.project == project && it.name in listOf("packageRelease", "bundleRelease") }
+    if (release && !hasReleaseKey) {
+        throw GradleException("Manca la chiave di firma: completa android/key.properties (vedi key.properties.example).")
     }
 }
 

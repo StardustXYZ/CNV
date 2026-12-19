@@ -44,7 +44,7 @@ Future<void> _signOut(BuildContext context, AccountStore account) async {
     context,
     title: 'Uscire dall’account?',
     text: 'I voti restano $onThisDevice e nell’account. Le modifiche fatte da ora in poi restano solo '
-        '$onDevice, finché non rientri.',
+        '$onDevice, finché non rientri. Se entra un altro account, i tuoi voti vengono messi da parte per te.',
     confirm: 'Esci',
   );
   if (ok && context.mounted) await _attempt(context, account.signOut);
