@@ -18,6 +18,7 @@ from app.services.matching import (
     decide,
     match_pending_films,
     score_candidates,
+    search_candidates,
 )
 from app.services.sync import run_sync
 from app.services.tmdb import TmdbClient, TmdbMovie
@@ -74,6 +75,12 @@ def show(cinema: str, title: str, day: date, hour: int = 20) -> ShowtimeData:
         ("TRAINSPOTTING 30° ANNIVERSARIO", ["TRAINSPOTTING"], 1996, True),
         ("FAST & FURIOUS – 25TH ANNIVERSARY", ["FAST & FURIOUS"], 2001, True),
         ("TRAINSPOTTING (RIED.)", ["TRAINSPOTTING"], None, True),
+        ("SHREK 25ESIMO ANNIVERSARIO", ["SHREK"], 2001, True),
+        ("SHREK (25esimo Anniversario)", ["SHREK"], 2001, True),
+        ("SHREK 25ESIMO", ["SHREK 25ESIMO"], None, False),
+        ("SE DOMANI NON TORNO - OGGI SOSPESO", ["SE DOMANI NON TORNO"], None, False),
+        ("SE DOMANI NON TORNO (oggi sospeso)", ["SE DOMANI NON TORNO"], None, False),
+        ("IL SOSPESO", ["IL SOSPESO"], None, False),
         ("SHEEP IN THE BOX - V. O.", ["SHEEP IN THE BOX"], None, False),
         ("mammina (other mommy)", ["mammina", "other mommy"], None, False),
         ("DUNE – PARTE TRE", ["DUNE – PARTE TRE"], None, False),
@@ -100,6 +107,32 @@ def test_same_title_prefers_the_film_released_now():
     decision = _decide("RAGIONE E SENTIMENTO", [RAGIONE_1996, RAGIONE_2026])
     assert decision.status == STATUS_MATCHED
     assert decision.best.movie.id == RAGIONE_2026.id
+
+
+@pytest.mark.parametrize("title", ["PESCIOLINO E SUPERVERME", "PESCIOLINO & SUPERVERME"])
+@pytest.mark.parametrize("on_tmdb", ["Pesciolino & Superverme", "Pesciolino e Superverme"])
+def test_e_and_ampersand_are_the_same_word(title, on_tmdb):
+    decision = _decide(title, [TmdbMovie(1, on_tmdb, "Superworm", TODAY, 5.0)])
+    assert decision.status == STATUS_MATCHED
+    assert decision.best.similarity == 1.0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("title", "on_tmdb"),
+    [("PESCIOLINO E SUPERVERME", "pesciolino & superverme"), ("PESCIOLINO & SUPERVERME", "pesciolino e superverme")],
+)
+async def test_search_tries_e_and_ampersand(title, on_tmdb):
+    movie = TmdbMovie(1826483, "Pesciolino & Superverme", "Superworm", TODAY, 5.0)
+    found = await search_candidates(FakeTmdb({on_tmdb: [movie]}), build_search_query(title, reference_date=TODAY))
+    assert found == [movie]
+
+
+@pytest.mark.asyncio
+async def test_search_does_not_ask_twice_when_the_title_is_found():
+    tmdb = FakeTmdb({"ragione e sentimento": [RAGIONE_2026]})
+    await search_candidates(tmdb, build_search_query("RAGIONE E SENTIMENTO", reference_date=TODAY))
+    assert tmdb.calls == [("RAGIONE E SENTIMENTO", None)]
 
 
 def test_anniversary_prefers_the_original_year():

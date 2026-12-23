@@ -43,6 +43,10 @@ PLACEHOLDER_TITLES = re.compile(
     r"^(?:rassegna|prima visione|film a sorpresa|titolo da definire|da definire)\b", flags=re.IGNORECASE
 )
 
+# A "prossimamente" page that answers without films is more likely broken than empty: its
+# announcements stay for this many days after the page last listed them
+EMPTY_PAGE_GRACE_DAYS = 3
+
 
 @dataclass
 class ComingSoonBatch:
@@ -64,6 +68,16 @@ def is_placeholder_title(raw_title: str) -> bool:
     """
     title = raw_title.strip().lstrip("#")
     return not title or bool(PLACEHOLDER_TITLES.match(title))
+
+
+def _is_placeholder_show(raw_title: str, cleaned: str) -> bool:
+    """Like is_placeholder_title, for a show: "PRIMA VISIONE - DUNE" is Dune with a label in front."""
+    if not cleaned:
+        return True
+    after_label, labels = re.subn(r"^\s*#?\s*prima visione\b[\s:–—-]*", "", raw_title, flags=re.IGNORECASE)
+    if labels and after_label.strip().isdigit():  # "PRIMA VISIONE 2"; without the label "1917" is a film
+        return True
+    return is_placeholder_title(after_label)
 
 
 def _resolve_cinema(name: str, configs: list[CinemaConfig], cinema_map: dict[str, Cinema]) -> Cinema | None:
@@ -211,6 +225,9 @@ def _apply_coming_soon(
 ) -> tuple[list[Film], dict[str, int]]:
     """Save announced films per cinema; drop announcements a page no longer lists.
 
+    A page without a single film keeps its announcements for EMPTY_PAGE_GRACE_DAYS, except
+    those whose release date is past.
+
     Returns the films created from announcements and the number of entries per source.
     """
     new_films: list[Film] = []
@@ -259,7 +276,7 @@ def _apply_coming_soon(
                 entry.release_date = release
             entry.tags = ", ".join(item.tags)[:200] or None
             entry.source_url = item.source_url or ""
-            entry.last_seen = now
+            entry.last_seen = datetime.combine(today, now.time())  # the day of the sync: the grace days count from it
             film.last_announced_date = today
             db.flush()
             kept.add(entry.id)
@@ -267,8 +284,16 @@ def _apply_coming_soon(
         stale = db.query(ComingSoon).filter(ComingSoon.source == batch.source)
         if kept:
             stale = stale.filter(ComingSoon.id.notin_(kept))
+        waiting = 0
         for entry in stale.all():
+            listed_recently = (today - entry.last_seen.date()).days < EMPTY_PAGE_GRACE_DAYS
+            release_past = entry.release_date is not None and entry.release_date < today
+            if not kept and listed_recently and not release_past:
+                waiting += 1
+                continue
             db.delete(entry)
+        if waiting:
+            logger.warning("Pagina 'prossimamente' di %s vuota: tengo per ora i suoi %d annunci", batch.source, waiting)
         counts[batch.source] = len(kept)
     db.flush()
     return new_films, counts
@@ -400,6 +425,9 @@ def _store_showtimes(
 
         for item in items:
             cleaned = clean_title(item.raw_title, reference_date=today)
+            if _is_placeholder_show(item.raw_title, cleaned):
+                logger.debug("Scartato segnaposto '%s' al cinema %s", item.raw_title, slug)
+                continue
 
             # Purge eventuali spettacoli salvati in precedenza prima di release_from.
             # Solo per questo cinema: la data "DAL ..." scritta da un cinema non vale per gli

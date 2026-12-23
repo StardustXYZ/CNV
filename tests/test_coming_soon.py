@@ -161,6 +161,60 @@ async def test_sync_drops_announcements_no_longer_listed(db):
 
 
 @pytest.mark.asyncio
+async def test_empty_page_keeps_its_announcements_for_a_few_days(db):
+    first = ComingSoonBatch("cosenzacinema", [item("Ice Cream Man", "Citrigno"), item("Dracula", "Cinema Sale Unical")])
+    other = ComingSoonBatch("citrigno", [item("Dune")], cinema_slug="citrigno")
+    await sync(db, coming=[first, other])
+
+    # The page answers without a single film: more likely broken than really empty
+    empty = ComingSoonBatch("cosenzacinema", [])
+    for days in (1, 2):
+        await sync(db, day=TODAY + timedelta(days=days), coming=[empty, other])
+        assert db.query(ComingSoon).filter_by(source="cosenzacinema").count() == 2
+
+    # Still empty on the third day: it is true, and only this page is affected
+    await sync(db, day=TODAY + timedelta(days=3), coming=[empty, other])
+    assert [e.film.raw_title for e in db.query(ComingSoon).all()] == ["Dune"]
+
+
+@pytest.mark.asyncio
+async def test_page_with_only_placeholders_counts_as_empty(db):
+    await sync(db, coming=[ComingSoonBatch("cosenzacinema", [item("Ice Cream Man", "Citrigno")])])
+    slots = ComingSoonBatch("cosenzacinema", [item("RASSEGNA ALTRI SGUARDI", "Citrigno")])
+    await sync(db, day=TODAY + timedelta(days=1), coming=[slots])
+    assert db.query(ComingSoon).count() == 1
+
+
+@pytest.mark.asyncio
+async def test_empty_page_does_not_keep_releases_already_past(db):
+    first = ComingSoonBatch("citrigno", [
+        item("DRACULA", release=TODAY), item("DUNE", release=TODAY + timedelta(days=1)),
+    ], cinema_slug="citrigno")
+    await sync(db, coming=[first])
+    await sync(db, day=TODAY + timedelta(days=1), coming=[ComingSoonBatch("citrigno", [], cinema_slug="citrigno")])
+    assert [e.film.raw_title for e in db.query(ComingSoon).all()] == ["DUNE"]
+
+
+@pytest.mark.asyncio
+async def test_page_back_after_being_empty_starts_the_count_again(db):
+    full = ComingSoonBatch("citrigno", [item("DUNE")], cinema_slug="citrigno")
+    empty = ComingSoonBatch("citrigno", [], cinema_slug="citrigno")
+    for days, batch in ((0, full), (2, empty), (3, full), (5, empty)):
+        await sync(db, day=TODAY + timedelta(days=days), coming=[batch])
+    assert db.query(ComingSoon).count() == 1
+
+
+@pytest.mark.asyncio
+async def test_placeholder_shows_do_not_become_films(db):
+    titles = ["RASSEGNA ALTRI SGUARDI", "PRIMA VISIONE 2", "#Prima visione", "FILM A SORPRESA", "PRIMA VISIONE - DUNE", "1917"]
+    shows = [ShowtimeData("citrigno", t, TODAY, time(15 + i, 0)) for i, t in enumerate(titles)]
+    res = await sync(db, shows={"citrigno": shows})
+    # "PRIMA VISIONE" before a title is only a label: that film is real
+    assert {f.raw_title for f in db.query(Film).all()} == {"DUNE", "1917"}
+    assert res.showtimes == 2
+
+
+@pytest.mark.asyncio
 async def test_failed_coming_soon_page_is_reported_and_kept(db, monkeypatch):
     await sync(db, coming=[ComingSoonBatch("andromeda-river", [item("IT ENDS")], cinema_slug="andromeda-river")])
 

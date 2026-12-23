@@ -40,7 +40,7 @@ MAX_RESULTS_PER_QUERY = 10
 MAX_CONSECUTIVE_API_ERRORS = 3
 
 _ANNIVERSARY = re.compile(
-    r"\b(?P<years>\d{1,3})\s*(?:°|º|th|st|nd|rd)?\s*anniversar(?:io|y)\b",
+    r"\b(?P<years>\d{1,3})\s*(?:°|º|th|st|nd|rd|esimo)?\s*anniversar(?:io|y)\b",
     flags=re.IGNORECASE,
 )
 
@@ -65,6 +65,7 @@ _NOISE_MARKERS = [
     r"\b[23]d\b",
     r"\bimax\b",
     r"\binfinity\s+vision\b",
+    r"\boggi\s+sospes[oa]\b",
 ]
 # A trailing year ("GODZILLA MINUS ZERO IMAX 2026") is a hint, not part of the title
 _TRAILING_YEAR = re.compile(r"\s(?P<year>(?:19|20)\d{2})\s*$")
@@ -156,8 +157,24 @@ def build_search_query(title: str, reference_date: date) -> SearchQuery:
     if not queries:
         queries.append(title)
 
-    compare = [normalize_title(q) for q in queries]
+    compare = [_comparable(q) for q in queries]
     return SearchQuery(queries=queries, compare_titles=compare, year_hint=year_hint, is_reissue=is_reissue)
+
+
+def _comparable(title: str) -> str:
+    """Normalized title where "&" and "e" are the same word (normalize_title drops the "&").
+
+    Only for comparing: normalize_title is the key of the films in the database and must not change.
+    """
+    return normalize_title(title.replace("&", " e "))
+
+
+def _swap_ampersand(query: str) -> str | None:
+    """The same query with "&" for "e", or "e" for "&"; None when it has neither."""
+    if "&" in query:
+        return _tidy(query.replace("&", " e "))
+    swapped = re.sub(r"(?<=\s)e(?=\s)", "&", query, flags=re.IGNORECASE)
+    return swapped if swapped != query else None
 
 
 def _similarity(a: str, b: str) -> float:
@@ -186,7 +203,7 @@ def score_candidates(movies: list[TmdbMovie], sq: SearchQuery, reference_date: d
     max_pop = max((m.popularity for m in movies), default=0.0) or 1.0
     scored = []
     for movie in movies:
-        names = [normalize_title(movie.title), normalize_title(movie.original_title)]
+        names = [_comparable(movie.title), _comparable(movie.original_title)]
         sim = max(_similarity(q, n) for q in sq.compare_titles for n in names)
         score = 0.7 * sim + 0.2 * _date_score(movie, sq, reference_date) + 0.1 * (movie.popularity / max_pop)
         scored.append(ScoredCandidate(movie=movie, similarity=sim, score=score))
@@ -210,14 +227,21 @@ def decide(candidates: list[ScoredCandidate]) -> MatchDecision:
 
 
 async def search_candidates(searcher: MovieSearcher, sq: SearchQuery) -> list[TmdbMovie]:
-    """Collect unique candidates for all queries (with the year hint first, when present)."""
+    """Collect unique candidates for all queries (with the year hint first, when present).
+
+    TMDB does not find "Pesciolino & Superverme" when asked for "Pesciolino e Superverme": a
+    query without results is tried again with the other spelling.
+    """
     found: dict[int, TmdbMovie] = {}
     for query in sq.queries:
         results: list[TmdbMovie] = []
-        if sq.year_hint:
-            results = await searcher.search_movies(query, year=sq.year_hint)
-        if not results:
-            results = await searcher.search_movies(query)
+        for spelling in (query, _swap_ampersand(query)):
+            if spelling is None or results:
+                continue
+            if sq.year_hint:
+                results = await searcher.search_movies(spelling, year=sq.year_hint)
+            if not results:
+                results = await searcher.search_movies(spelling)
         for movie in results[:MAX_RESULTS_PER_QUERY]:
             found.setdefault(movie.id, movie)
     return list(found.values())
