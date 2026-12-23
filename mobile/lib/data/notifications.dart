@@ -11,7 +11,8 @@ import 'storage.dart';
 
 /// Which notifications the account wants: every film new in theaters, only its V ones, none.
 const notifyModes = ['all', 'v', 'off'];
-const notifyLabels = {'all': 'Tutti i film nuovi', 'v': 'Solo i miei V', 'off': 'Nessuna'};
+// {V}: the bookmark of "Voglio vederlo", drawn by TextWithBookmark
+const notifyLabels = {'all': 'Tutti i film nuovi', 'v': 'Solo i miei {V}', 'off': 'Nessuna'};
 
 /// Firebase Cloud Messaging behind an interface, so the tests can do without it.
 abstract class PushBackend {

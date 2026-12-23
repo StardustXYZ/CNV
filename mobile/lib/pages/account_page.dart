@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/bottom_padding.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/letterboxd_widgets.dart' show say;
+import '../widgets/vote_buttons.dart';
 import '../data/device_words.dart';
 
 /// Gives the pages the account (and rebuilds them when it changes).
@@ -612,8 +613,8 @@ class NotificationsBox extends StatelessWidget {
         const SectionTitle('Notifiche', margin: EdgeInsets.only(top: 22, bottom: 16)),
         CnvCard(
           children: [
-            const Text(
-              'Quando arrivano film nuovi nei cinema che segui. Con “Solo i miei V” solo quelli che hai segnato V.',
+            const TextWithBookmark(
+              'Quando arrivano film nuovi nei cinema che segui. Con “Solo i miei {V}” solo quelli segnati {V}.',
               style: CnvText.body,
             ),
             SegmentedButton<String>(
@@ -626,7 +627,7 @@ class NotificationsBox extends StatelessWidget {
                 for (final m in notifyModes)
                   ButtonSegment(
                     value: m,
-                    label: Text(notifyLabels[m]!, textAlign: TextAlign.center),
+                    label: TextWithBookmark(notifyLabels[m]!, textAlign: TextAlign.center),
                   ),
               ],
               selected: {store.mode},
@@ -642,10 +643,10 @@ class NotificationsBox extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Ultimi giorni dei miei V', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                          TextWithBookmark('Ultimi giorni dei miei {V}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
                           SizedBox(height: 2),
-                          Text(
-                            'Un avviso quando un film che hai segnato V sta per lasciare tutti i cinema.',
+                          TextWithBookmark(
+                            'Un avviso quando un film segnato {V} sta per lasciare tutti i cinema.',
                             style: CnvText.secondary,
                           ),
                         ],

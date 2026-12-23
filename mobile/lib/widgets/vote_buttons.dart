@@ -38,6 +38,10 @@ class VoteButtons extends StatelessWidget {
     final personal = PersonalScope.of(context);
     final current = personal.vote(film.id);
     final seen = current == 'S' ? personal.seen[film.id] : null;
+    final seenWords = [
+      if (seen?.date case final date?) longDate(date, today),
+      if (seen?.cinema case final cinema?) data.cinemasBySlug[cinema]?.name ?? cinema,
+    ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -50,30 +54,40 @@ class VoteButtons extends StatelessWidget {
                 flex: look == VoteLook.squares ? 0 : 1,
                 child: Tooltip(
                   message: current == v ? 'Togli il voto' : voteTitles[v]!,
-                  child: _VoteButton(
-                    icon: (current == v ? _activeIcons : voteIcons)[v]!,
-                    active: current == v,
-                    look: look,
-                    color: _activeColors[v]!,
-                    onTap: () async {
-                      HapticFeedback.lightImpact();
-                      final nowSeen = v == 'S' && current != 'S';
-                      await personal.toggleVote(film.id, v, today: today);
-                      if (nowSeen && context.mounted) {
-                        await askWhereSeen(context, film, data, personal, today: today, hidden: hidden);
-                      }
-                    },
+                  excludeFromSemantics: true, // a screen reader hears which vote it is, and if it is on
+                  child: MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      selected: current == v,
+                      label: voteTitles[v],
+                      child: _VoteButton(
+                        icon: (current == v ? _activeIcons : voteIcons)[v]!,
+                        active: current == v,
+                        look: look,
+                        color: _activeColors[v]!,
+                        onTap: () async {
+                          HapticFeedback.lightImpact();
+                          final nowSeen = v == 'S' && current != 'S';
+                          await personal.toggleVote(film.id, v, today: today);
+                          if (nowSeen && context.mounted) {
+                            await askWhereSeen(context, film, data, personal, today: today, hidden: hidden);
+                          }
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
             ],
           ],
         ),
-        if (seen != null)
+        // Only when and where: the eye above already says "visto"
+        if (seenWords.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 5),
             child: Text(
-              'Visto${seen.date != null ? ' il ${longDate(seen.date!, today)}' : ''}${seen.cinema != null ? ' · ${data.cinemasBySlug[seen.cinema]?.name ?? seen.cinema}' : ''}',
+              seenWords,
+              semanticsLabel: seen?.date != null ? 'Visto il $seenWords' : 'Visto · $seenWords',
               style: TextStyle(fontSize: 12, color: CnvColors.accent),
             ),
           ),
@@ -82,7 +96,7 @@ class VoteButtons extends StatelessWidget {
   }
 }
 
-/// A vote in words, for the lists where it is only read.
+/// The symbol of a vote, for the lists where it is only read.
 class VoteBadge extends StatelessWidget {
   const VoteBadge(this.vote, {super.key});
 
@@ -94,17 +108,37 @@ class VoteBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(voteIcons[vote], size: 15, color: color),
-          const SizedBox(width: 6),
-          Text(
-            voteTitles[vote]!,
-            style: CnvText.small.copyWith(fontWeight: FontWeight.w600, color: color),
-          ),
+      child: Icon(voteIcons[vote], size: 18, color: color, semanticLabel: voteTitles[vote]),
+    );
+  }
+}
+
+/// A text where "{V}" is drawn as the bookmark of "Voglio vederlo", and read with those words.
+class TextWithBookmark extends StatelessWidget {
+  const TextWithBookmark(this.text, {super.key, this.style, this.textAlign});
+
+  final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = text.split('{V}');
+    return Text.rich(
+      TextSpan(children: [
+        for (final (i, part) in parts.indexed) ...[
+          // A character of the icon font: it takes the colour and the size of the words around it
+          if (i > 0)
+            TextSpan(
+              text: String.fromCharCode(Icons.bookmark.codePoint),
+              style: TextStyle(fontFamily: Icons.bookmark.fontFamily),
+            ),
+          TextSpan(text: part),
         ],
-      ),
+      ]),
+      semanticsLabel: text.replaceAll('{V}', voteTitles['V']!.toLowerCase()),
+      style: style,
+      textAlign: textAlign,
     );
   }
 }
@@ -173,9 +207,6 @@ Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, Persona
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('SEGNATO COME VISTO',
-                style: CnvText.small.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.6, color: CnvColors.green)),
-            const SizedBox(height: 6),
             Text("DOVE L'HAI VISTO?", semanticsLabel: "Dove hai visto ${film.title}?", style: CnvText.filmTitle),
             const SizedBox(height: 12),
             const Text('Tocca il cinema: lo salvo con la data di oggi. Puoi correggere tutto in Visti.', style: CnvText.body),

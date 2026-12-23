@@ -223,11 +223,11 @@ class _InSalaPageState extends State<InSalaPage> {
   }
 
   Widget _filters(BuildContext context, CnvData data, List<String> genres, int count, {bool wide = false}) {
-    Widget chips<T>(List<(T, String)> options, T current, ValueChanged<T> choose) => Wrap(
+    Widget chips<T>(List<(T, String)> options, T current, ValueChanged<T> choose, {Map<String, IconData> icons = const {}}) => Wrap(
           spacing: 8,
           children: [
             for (final (value, label) in options)
-              _FilterChoice(label: label, selected: current == value, onTap: () => setState(() => choose(value))),
+              _FilterChoice(label: label, icon: icons[value], selected: current == value, onTap: () => setState(() => choose(value))),
           ],
         );
     return Material(
@@ -248,9 +248,10 @@ class _InSalaPageState extends State<InSalaPage> {
             Text('Voto', style: CnvText.secondary),
             const SizedBox(height: 4),
             chips<String?>(
-              const [(null, 'Tutti'), ('', 'Da votare'), ('V', 'Voglio vederlo'), ('?', 'Indeciso')],
+              [(null, 'Tutti'), ('', 'Da votare'), for (final v in const ['V', '?']) (v, voteTitles[v]!)],
               _vote,
               (v) => _vote = v,
+              icons: voteIcons,
             ),
             const SizedBox(height: 8),
             Text('Orario', style: CnvText.secondary),
@@ -352,16 +353,18 @@ class _PageHeading extends StatelessWidget {
 }
 
 class _FilterChoice extends StatelessWidget {
-  const _FilterChoice({required this.label, required this.selected, required this.onTap});
+  const _FilterChoice({required this.label, this.icon, required this.selected, required this.onTap});
 
   final String label;
+  final IconData? icon; // drawn instead of the label, which stays for screen readers and a long press
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(label),
+    final color = selected ? CnvColors.background : CnvColors.text;
+    final chip = ChoiceChip(
+      label: icon == null ? Text(label) : Icon(icon, size: 20, color: color, semanticLabel: label),
       selected: selected,
       showCheckmark: false,
       shape: const StadiumBorder(),
@@ -372,11 +375,12 @@ class _FilterChoice extends StatelessWidget {
         fontFamily: 'Inter',
         fontSize: 15,
         fontWeight: FontWeight.w600,
-        color: selected ? CnvColors.background : CnvColors.text,
+        color: color,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
       onSelected: (_) => onTap(),
     );
+    return icon == null ? chip : Tooltip(message: label, excludeFromSemantics: true, child: chip);
   }
 }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:cnv/widgets/vote_buttons.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cnv/data/account.dart';
@@ -263,13 +264,13 @@ void main() {
     await tester.tap(find.text('Accedi con Google'));
     await tester.pumpAndSettle();
     expect(find.text('NOTIFICHE'), findsOneWidget);
-    await tester.tap(find.text('Solo i miei V'));
+    await tester.tap(find.bySemanticsLabel('Solo i miei voglio vederlo'));
     await tester.pumpAndSettle();
     expect(backend.notify['capo'], 'v');
     expect(backend.phones['capo'], {'telefono-prova': 'tok-1'});
 
-    await tester.scrollUntilVisible(find.text('Ultimi giorni dei miei V'), 200, scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.text('Ultimi giorni dei miei V'));
+    await tester.scrollUntilVisible(find.byWidgetPredicate((w) => w is TextWithBookmark && w.text == 'Ultimi giorni dei miei {V}'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.byWidgetPredicate((w) => w is TextWithBookmark && w.text == 'Ultimi giorni dei miei {V}'));
     await tester.pumpAndSettle();
     expect(backend.lastDaysOn['capo'], isTrue);
 

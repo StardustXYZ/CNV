@@ -143,7 +143,7 @@ void main() {
       final page = find.byType(WatchlistPage);
       expect(find.descendant(of: page, matching: find.text('DA ESPORTARE')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('OLD, "THE" FILM')), findsOneWidget);
-      expect(find.descendant(of: page, matching: find.text('Voglio vederlo')), findsOneWidget);
+      expect(find.descendant(of: page, matching: find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == 'Voglio vederlo')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.textContaining('1 film senza abbinamento TMDB')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('Già esportati (1)')), findsOneWidget);
 

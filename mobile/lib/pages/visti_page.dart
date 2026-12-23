@@ -11,7 +11,6 @@ import '../widgets/film_widgets.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
-import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'film_page.dart';
 
@@ -223,8 +222,6 @@ class _SeenCard extends StatelessWidget {
                       onTap: () => _open(context),
                       child: Text(film.title.toUpperCase(), semanticsLabel: film.title, style: CnvText.section),
                     ),
-                    const SizedBox(height: 6),
-                    const VoteBadge('S'),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 6,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cnv/pages/film_page.dart';
@@ -38,7 +39,8 @@ List<String> titles(WidgetTester tester) =>
 Future<void> filterByVote(WidgetTester tester, String label) async {
   await tester.tap(find.text('Filtri'));
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(ChoiceChip, label));
+  // "Voglio vederlo" and "Indeciso" are only symbols: found by the words a screen reader says
+  await tester.tap(find.ancestor(of: find.bySemanticsLabel(label), matching: find.byType(ChoiceChip)).first);
   await tester.pumpAndSettle();
   await tester.tap(find.textContaining('Mostra '));
   await tester.pumpAndSettle();
@@ -60,6 +62,19 @@ void main() {
     expect(personal.vote(2), isNull);
   });
 
+  testWidgets('a screen reader hears which vote a button is, and if it is on', (tester) async {
+    final handle = tester.ensureSemantics();
+    await openApp(tester, votes: {2: 'V'});
+    await tester.ensureVisible(find.descendant(of: votesOf('Hope'), matching: find.byIcon(Icons.bookmark)));
+    await tester.pumpAndSettle();
+    SemanticsNode node(String words) =>
+        tester.getSemantics(find.descendant(of: votesOf('Hope'), matching: find.bySemanticsLabel(words)).first);
+    expect(node('Voglio vederlo'),
+        containsSemantics(label: 'Voglio vederlo', isButton: true, isSelected: true, hasTapAction: true));
+    expect(node('Indeciso'), containsSemantics(label: 'Indeciso', isButton: true, isSelected: false, hasTapAction: true));
+    handle.dispose();
+  });
+
   testWidgets('✓ asks where it was seen, among the cinemas that show it', (tester) async {
     final personal = await openApp(tester);
     await tester.ensureVisible(button('Hope', 'S'));
@@ -75,7 +90,8 @@ void main() {
     expect(personal.vote(2), 'S');
     expect(personal.seen[2]!.date, '2026-11-14');
     expect(personal.seen[2]!.cinema, 'garden');
-    expect(find.text('Visto il 14 novembre · Cinema Garden'), findsOneWidget);
+    expect(find.text('14 novembre · Cinema Garden'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Visto il 14 novembre · Cinema Garden')), findsWidgets);
   });
 
   testWidgets('"Salta" keeps the ✓ without a cinema', (tester) async {
@@ -88,7 +104,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(personal.vote(1), 'S');
     expect(personal.seen[1]!.cinema, isNull);
-    expect(find.text('Visto il 14 novembre'), findsOneWidget);
+    expect(find.text('14 novembre'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Visto il 14 novembre')), findsWidgets);
   });
 
   testWidgets('In sala filters the films by vote', (tester) async {

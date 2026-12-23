@@ -205,20 +205,7 @@ class _CountTicket extends StatelessWidget {
           children: [
             Text('$count', style: CnvText.number.copyWith(fontSize: 32, color: color)),
             const SizedBox(height: 2),
-            Row(
-              children: [
-                Icon(voteIcons[vote], size: 14, color: CnvColors.text),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    voteTitles[vote]!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: CnvText.small.copyWith(color: CnvColors.text),
-                  ),
-                ),
-              ],
-            ),
+            Icon(voteIcons[vote], size: 22, color: CnvColors.text),
           ],
         ),
       ),
