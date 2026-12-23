@@ -11,6 +11,13 @@ const releasesUrl = 'https://api.github.com/repos/StardustXYZ/CNV/releases?per_p
 const releasesPage = 'https://github.com/StardustXYZ/CNV/releases';
 const _tagPrefix = 'app-v';
 
+/// Built for a store, with `--dart-define=CNV_STORE=true`: Google Play does not allow an app to
+/// update itself from elsewhere.
+const storeBuild = bool.fromEnvironment('CNV_STORE');
+
+/// Only the APK passed by hand looks for new versions on GitHub: not the stores, iPhone or web.
+bool get updatesFromGitHub => !kIsWeb && !storeBuild && defaultTargetPlatform == TargetPlatform.android;
+
 /// A published version of the app.
 @immutable
 class AppRelease {

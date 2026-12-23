@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/updates.dart';
 import '../theme.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/letterboxd_widgets.dart' show say;
+import '../widgets/spring_sheet.dart';
+import 'account_page.dart' show AccountScope;
 import 'privacy_page.dart';
 
 /// Gives the pages the update check (null in the tests).
@@ -67,47 +70,93 @@ class UpdateBanner extends StatelessWidget {
   }
 }
 
-/// At the bottom of the Profilo page: the version, the check for a new one, and the privacy note.
-class AppInfoBox extends StatelessWidget {
-  const AppInfoBox({super.key});
+/// "Informazioni" in Profilo: the new version if there is one, the privacy note, and CNV itself.
+class AppInfoRows extends StatelessWidget {
+  const AppInfoRows({super.key});
 
   @override
   Widget build(BuildContext context) {
     final store = UpdateScope.of(context);
     final release = store?.available;
-    final rows = <Widget>[];
-    if (store != null) {
-      rows.add(
-        release != null
-            ? ProfileRow(
-                icon: Icons.download,
-                title: 'Scarica la versione ${release.version}',
-                subtitle: 'Hai la versione ${store.versionLabel}',
-                onTap: () => downloadUpdate(context, release),
-              )
-            : ProfileRow(
-                icon: Icons.refresh,
-                title: store.checking ? 'Controllo…' : 'Controlla se c’è una versione nuova',
-                subtitle: store.checkedAt != null
-                    ? 'Versione ${store.versionLabel}, l’ultima uscita'
-                    : 'Versione ${store.versionLabel}',
-                onTap: store.checking ? null : store.check,
-              ),
-      );
-    }
-    rows.add(
-      ProfileRow(
-        icon: Icons.shield_outlined,
-        title: 'Privacy: quali dati usa CNV',
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyPage())),
-      ),
+    return RowGroup(
+      title: 'Informazioni',
+      rows: [
+        if (release != null)
+          ProfileRow(
+            icon: Icons.download,
+            title: 'Scarica la versione ${release.version}',
+            onTap: () => downloadUpdate(context, release),
+          ),
+        ProfileRow(
+          icon: Icons.shield_outlined,
+          title: 'Privacy',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyPage())),
+        ),
+        ProfileRow(
+          icon: Icons.info_outline,
+          title: store == null ? 'CNV' : 'CNV ${store.versionLabel}',
+          subtitle: 'TMDB, siti dei cinema, licenze',
+          onTap: () => showSpringBottomSheet<void>(context: context, builder: (_) => const _AboutSheet()),
+        ),
+      ],
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  }
+}
+
+/// Where the data comes from, the check for a new version, the licences and the user code.
+class _AboutSheet extends StatelessWidget {
+  const _AboutSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = UpdateScope.of(context);
+    final user = AccountScope.of(context).user;
+    return SheetBody(
+      title: 'CNV',
       children: [
-        const SectionTitle('App', margin: EdgeInsets.only(top: 6, bottom: 16)),
-        CnvCard(padding: const EdgeInsets.symmetric(vertical: 6), gap: 0, children: rows),
-        if (store?.problem case final p?) ...[const SizedBox(height: 8), StatusNote(p, tone: NoteTone.warn)],
+        // The sentence TMDB asks for, in its own words
+        const Text(
+          'Locandine, trame e cast vengono da TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
+          style: CnvText.body,
+        ),
+        const Text(
+          'Gli orari vengono dai siti dei cinema: prima di uscire controllali lì.',
+          style: CnvText.body,
+        ),
+        if (store != null) ...[
+          Text(
+            store.checkedAt != null && store.available == null
+                ? 'Versione ${store.versionLabel}, l’ultima uscita'
+                : 'Versione ${store.versionLabel}',
+            style: CnvText.secondary,
+          ),
+          OutlinedButton.icon(
+            onPressed: store.checking ? null : store.check,
+            icon: const Icon(Icons.refresh, size: 20),
+            label: Text(store.checking ? 'Controllo…' : 'Controlla se c’è una versione nuova'),
+          ),
+          if (store.problem case final p?) StatusNote(p, tone: NoteTone.warn),
+        ],
+        OutlinedButton(
+          onPressed: () => showLicensePage(context: context, applicationName: 'CNV'),
+          child: const Text('Licenze'),
+        ),
+        if (user != null)
+          Row(
+            children: [
+              Expanded(
+                child: Text('Codice utente: ${user.uid}', overflow: TextOverflow.ellipsis, style: CnvText.secondary),
+              ),
+              IconButton(
+                tooltip: 'Copia il codice utente',
+                icon: const Icon(Icons.copy, size: 20),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: user.uid));
+                  if (context.mounted) say(context, 'Codice utente copiato.');
+                },
+              ),
+            ],
+          ),
       ],
     );
   }

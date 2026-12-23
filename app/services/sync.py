@@ -19,7 +19,7 @@ from app.scrapers.eighteen_tickets import EighteenTicketsScraper
 from app.scrapers.garden import CinemaGardenScraper
 from app.scrapers.stub import StubScraper
 from app.services.film_status import SyncChange, films_kept_by_failed_cinemas, has_event_keyword, update_statuses
-from app.services.matching import MatchReport, fill_film_details, match_pending_films
+from app.services.matching import MatchReport, fill_film_details, match_pending_films, merge_same_titles
 from app.services.overrides import apply_overrides
 from app.services.schedule import show_datetime
 from app.services.tmdb import MovieSearcher
@@ -672,6 +672,8 @@ async def run_sync(
         db.commit()
         match_report = await match_pending_films(db, matcher, today=today)
         await apply_overrides(db, matcher, report=match_report)  # matches chosen by hand (config/abbinamenti.yaml)
+        merge_same_titles(db, today, match_report)  # after the hand-made matches: they may settle a doubt
+        db.commit()
         if hasattr(matcher, "get_movie"):
             # Runtime and genre, for the end time of the shows
             match_report.details_filled = await fill_film_details(db, matcher, match_report)

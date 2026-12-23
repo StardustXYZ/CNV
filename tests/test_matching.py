@@ -14,14 +14,17 @@ from app.services.matching import (
     STATUS_MATCHED,
     STATUS_NOT_FOUND,
     STATUS_REVIEW,
+    MatchReport,
     build_search_query,
     decide,
     match_pending_films,
+    merge_same_titles,
     score_candidates,
     search_candidates,
 )
 from app.services.sync import run_sync
 from app.services.tmdb import TmdbClient, TmdbMovie
+from app.services.titles import normalize_title
 
 TODAY = date(2026, 10, 23)
 
@@ -495,3 +498,67 @@ def test_merge_keeps_what_was_already_announced(db):
     db.commit()
     assert sorted(a.cinema.slug for a in old.announced) == ["andromeda", "garden"]
     assert [g.film_id for g in db.query(LeavingGuess)] == [old.id]
+
+
+# ------------------------------------------------------------------
+# The same film under two titles
+# ------------------------------------------------------------------
+
+
+def _film(db, id: int, title: str, status: str = STATUS_NOT_FOUND, tmdb_id: int | None = None, state: str = "in_uscita") -> Film:
+    film = Film(id=id, raw_title=title, normalized_title=normalize_title(title), status=state, tmdb_id=tmdb_id,
+                tmdb_title=title if tmdb_id else None, tmdb_match_status=status)
+    db.add(film)
+    db.flush()
+    return film
+
+
+@pytest.mark.parametrize(
+    ("unsure", "sure"),
+    [
+        ("JUMANJI: OPEN WORD", "Jumanji: Open World"),  # typing mistake of the cinema
+        ("I DIAVOLI (THE DEVILS)", "I Diavoli"),  # original title in brackets
+        ("IL GATTO & LA VOLPE", "Il gatto e la volpe"),
+    ],
+)
+@pytest.mark.parametrize("unsure_first", [True, False])
+def test_same_film_under_two_titles_is_merged(db, unsure, sure, unsure_first):
+    copy = _film(db, 1 if unsure_first else 2, unsure)
+    good = _film(db, 2 if unsure_first else 1, sure, STATUS_MATCHED, tmdb_id=99)
+    copy_id, good_id = copy.id, good.id
+    report = MatchReport()
+    merge_same_titles(db, TODAY, report)
+    assert [f.id for f in db.query(Film)] == [good_id]  # the one TMDB knows stays
+    assert report.merges == {copy_id: good_id}
+    assert db.query(FilmMerge).filter_by(old_id=copy_id).one().new_id == good_id
+    # Tomorrow the wrong title lands on the right film
+    assert db.query(FilmAlias).filter_by(normalized_title=normalize_title(unsure)).one().film_id == good_id
+
+
+@pytest.mark.parametrize(
+    ("unsure", "sure"),
+    [
+        ("TOY STORY 4", "Toy Story 5"),
+        ("KILL BILL VOLUME II", "Kill Bill Volume III"),
+        ("DUNE PARTE UNO", "Dune Parte Due"),
+        ("ALIENS", "Alien"),
+        ("IL CASO MARTA", "Il caso Marco"),
+        ("HUNGER", "Hunger Games"),
+        ("UNA NOTTE A ROMA", "Una notte a Como"),
+    ],
+)
+def test_different_films_with_close_titles_stay_apart(db, unsure, sure):
+    _film(db, 1, unsure)
+    _film(db, 2, sure, STATUS_MATCHED, tmdb_id=99)
+    merge_same_titles(db, TODAY, MatchReport())
+    assert db.query(Film).count() == 2
+
+
+def test_same_title_is_not_merged_when_in_doubt(db):
+    _film(db, 1, "I DIAVOLI (THE DEVILS)")
+    _film(db, 2, "I Diavoli", STATUS_MATCHED, tmdb_id=99)
+    _film(db, 3, "The Devils", STATUS_MATCHED, tmdb_id=100)  # two candidates
+    _film(db, 4, "NOSFERATU (RIED.)")
+    _film(db, 5, "Nosferatu", STATUS_MATCHED, tmdb_id=101, state="uscito")  # gone: may be another version
+    merge_same_titles(db, TODAY, MatchReport())
+    assert db.query(Film).count() == 5

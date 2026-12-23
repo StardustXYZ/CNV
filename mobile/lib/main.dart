@@ -45,7 +45,7 @@ Future<void> main() async {
   final account = AccountStore(backend);
   UpdateStore? updates;
   // In the browser the page is always the latest version, and notifications arrive on the phone
-  if (!kIsWeb) {
+  if (updatesFromGitHub) {
     try {
       final info = await PackageInfo.fromPlatform();
       updates = UpdateStore(currentVersion: info.version, build: info.buildNumber);

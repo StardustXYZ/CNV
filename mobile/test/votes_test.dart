@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cnv/pages/film_page.dart';
@@ -7,6 +11,7 @@ import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/theme.dart';
 import 'package:cnv/pages/in_sala_page.dart';
+import 'package:cnv/data/theme_choice.dart';
 import 'package:cnv/pages/profilo_page.dart';
 import 'package:cnv/widgets/spring_sheet.dart';
 import 'package:cnv/widgets/vote_buttons.dart';
@@ -144,21 +149,29 @@ void main() {
     expect(find.descendant(of: page, matching: find.text('2')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('0')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('1')), findsOneWidget);
+    // The same colours as the vote buttons
+    expect(tester.widget<Text>(find.descendant(of: page, matching: find.text('2'))).style!.color, voteColors['V']);
+    expect(tester.widget<Text>(find.descendant(of: page, matching: find.text('1'))).style!.color, voteColors['S']);
+
+    await tester.ensureVisible(find.text('Copia dei voti'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copia dei voti'));
+    await tester.pumpAndSettle();
     expect(find.text('Salva'), findsOneWidget);
     expect(find.text('Ripristina'), findsOneWidget);
   });
 
-  testWidgets('Profilo on a PC: the votes and the copy on the left, the app on the right', (tester) async {
+  testWidgets('Profilo on a PC: the ticket on the left, the settings on the right', (tester) async {
     await openApp(tester, votes: {1: 'V'});
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     await tester.pumpAndSettle();
     await tester.tap(find.text('Profilo'));
     await tester.pumpAndSettle();
-    final copy = tester.getCenter(find.text('Salva'));
-    final app = tester.getCenter(find.text('APP'));
-    expect(copy.dx, lessThan(app.dx));
-    expect(find.text('Privacy: quali dati usa CNV'), findsOneWidget);
+    final ticket = tester.getCenter(find.text('SENZA ACCOUNT'));
+    final app = tester.getCenter(find.text('App'));
+    expect(ticket.dx, lessThan(app.dx));
+    expect(find.text('Privacy'), findsOneWidget);
   });
 
   testWidgets('the film page on a PC: the film on the left, the shows on the right', (tester) async {
@@ -181,11 +194,31 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
     expect(CnvColors.palette.id, 'sipario');
+    await tester.ensureVisible(find.text('Colori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Colori'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.bySemanticsLabel('Tema Notte'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Tema Notte'));
     await tester.pumpAndSettle();
     expect(CnvColors.accent, cnvPalettes.firstWhere((p) => p.id == 'notte').accent);
+    expect(find.text('COLORI'), findsNothing); // the sheet is closed
+    expect(find.text('Notte'), findsOneWidget);
+
+    // The longest names fit whole on a narrow phone (in the real font: the one of the tests is twice as wide)
+    final font = File('assets/fonts/Inter-400.ttf').readAsBytesSync();
+    await tester.runAsync((FontLoader('Inter')..addFont(Future.value(ByteData.sublistView(font)))).load);
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpAndSettle();
+    for (final p in cnvPalettes) {
+      unawaited(ThemeScope.of(tester.element(find.byType(ProfiloPage))).choose(p.id)); // no Android here to answer
+      await tester.pumpAndSettle();
+      final name = tester.renderObject<RenderParagraph>(find.descendant(of: find.text(p.name), matching: find.byType(RichText)));
+      expect(name.didExceedMaxLines, isFalse, reason: p.name);
+      expect(name.size.width, greaterThanOrEqualTo(name.getMaxIntrinsicWidth(double.infinity)), reason: p.name);
+    }
     expect(find.byType(ProfiloPage), findsOneWidget);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.theme!.scaffoldBackgroundColor, CnvColors.background);

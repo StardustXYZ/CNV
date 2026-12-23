@@ -36,7 +36,7 @@ class PrivacyPage extends StatelessWidget {
           'del primo spettacolo. Per evitare doppioni salva su Firebase, per ogni telefono, i codici '
           'dei film e le date degli avvisi programmati. Il programma su GitHub legge questi dati, le tue '
           'scelte, i tuoi voti e i codici dei telefoni. Ti manda le altre novità e, se li hai chiesti, '
-          'gli ultimi giorni dei tuoi V. Non salva questi dati altrove e non scrive nel registro né '
+          'gli ultimi giorni dei film che vuoi vedere. Non salva questi dati altrove e non scrive nel registro né '
           'la tua email né i tuoi voti.'
     ),
     (

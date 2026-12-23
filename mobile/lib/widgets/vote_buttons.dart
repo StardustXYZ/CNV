@@ -11,7 +11,7 @@ import 'spring_sheet.dart';
 const voteIcons = {'V': Icons.bookmark_outline, '?': Icons.question_mark, 'S': Icons.visibility_outlined};
 const _activeIcons = {'V': Icons.bookmark, '?': Icons.question_mark, 'S': Icons.visibility};
 // A getter: the colours of the theme chosen now
-Map<String, Color> get _activeColors => {'V': CnvColors.green, '?': CnvColors.yellow, 'S': CnvColors.accent};
+Map<String, Color> get voteColors => {'V': CnvColors.accent, '?': CnvColors.yellow, 'S': CnvColors.green};
 
 /// How the votes look: buttons as wide as the card, small squares, or wide and tall.
 enum VoteLook { wide, squares, tall }
@@ -64,7 +64,7 @@ class VoteButtons extends StatelessWidget {
                         icon: (current == v ? _activeIcons : voteIcons)[v]!,
                         active: current == v,
                         look: look,
-                        color: _activeColors[v]!,
+                        color: voteColors[v]!,
                         onTap: () async {
                           HapticFeedback.lightImpact();
                           final nowSeen = v == 'S' && current != 'S';
@@ -88,7 +88,7 @@ class VoteButtons extends StatelessWidget {
             child: Text(
               seenWords,
               semanticsLabel: seen?.date != null ? 'Visto il $seenWords' : 'Visto · $seenWords',
-              style: TextStyle(fontSize: 12, color: CnvColors.accent),
+              style: TextStyle(fontSize: 12, color: CnvColors.green),
             ),
           ),
       ],
@@ -104,7 +104,7 @@ class VoteBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _activeColors[vote]!;
+    final color = voteColors[vote]!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)),
@@ -157,7 +157,7 @@ class _VoteButton extends StatelessWidget {
     final wide = look == VoteLook.wide;
     final square = look == VoteLook.squares;
     final radius = BorderRadius.circular(wide ? 6 : 10);
-    final iconColor = active ? (color == CnvColors.green ? Colors.white : Colors.black) : CnvColors.text;
+    final iconColor = active ? CnvColors.background : CnvColors.text;
     return Material(
       color: active ? color : (wide ? Colors.transparent : CnvColors.surface2),
       shape: RoundedRectangleBorder(

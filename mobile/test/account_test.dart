@@ -9,6 +9,7 @@ import 'package:cnv/data/personal.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/account_page.dart';
+import 'package:cnv/widgets/page_parts.dart';
 
 import 'cinema_sync_test.dart' show FakeCinemaCloud, FakeCinemaRemote;
 import 'personal_test.dart' show MemoryPersonal;
@@ -249,26 +250,39 @@ void main() {
 
     testWidgets('Google: admitted, signs out', (tester) async {
       await openProfilo(tester);
+      await tester.tap(find.text('Accedi'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
       expect(find.text('CAPO'), findsOneWidget);
       expect(find.text('capo@gmail.com'), findsOneWidget);
-      expect(find.textContaining('salvati anche nell’account'), findsOneWidget);
+      expect(find.byType(StatusNote), findsNothing); // all is well: nothing to say
+      await tester.ensureVisible(find.text('TMDB, siti dei cinema, licenze'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('TMDB, siti dei cinema, licenze'));
+      await tester.pumpAndSettle();
       expect(find.text('Codice utente: capo'), findsOneWidget);
+      expect(find.textContaining('not endorsed or certified by TMDB'), findsOneWidget);
+      await tester.tapAt(const Offset(200, 5)); // closes the sheet
+      await tester.pumpAndSettle();
+      expect(find.text('Codice utente: capo'), findsNothing);
       expect(find.textContaining('ammessi'), findsNothing);
 
-      await tester.ensureVisible(find.text('Esci dall’account'));
+      await tester.ensureVisible(find.text('Esci'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Esci dall’account'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('I voti restano su questo telefono'), findsOneWidget);
       await tester.tap(find.text('Esci'));
       await tester.pumpAndSettle();
-      expect(find.text('Accedi con Google'), findsOneWidget);
+      expect(find.textContaining('I voti restano su questo telefono'), findsOneWidget);
+      await tester.tap(find.text('Esci').last); // the button of the window
+      await tester.pumpAndSettle();
+      expect(find.text('SENZA ACCOUNT'), findsOneWidget);
+      expect(find.text('Accedi'), findsOneWidget);
     });
 
     testWidgets('a new e-mail account: the form checks it, then the confirmation', (tester) async {
       final backend = await openProfilo(tester);
+      await tester.tap(find.text('Accedi'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Accedi con email e password'));
       await tester.pumpAndSettle();
       expect(find.byType(EmailLoginPage), findsOneWidget);
@@ -298,11 +312,13 @@ void main() {
       backend.verifiedEmails.add('nuovo@example.com'); // confirmed: in at once, no list
       await tester.tap(find.text('Ho confermato'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('salvati anche nell’account'), findsOneWidget);
+      expect(find.byType(StatusNote), findsNothing); // all is well: nothing to say
     });
 
     testWidgets('deleting the account: confirmed, data gone, the votes on the phone stay', (tester) async {
       final backend = await openProfilo(tester);
+      await tester.tap(find.text('Accedi'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
       backend.cloud.docs['capo'] = {'votes': {'1': 'V'}};
@@ -332,11 +348,13 @@ void main() {
       expect(backend.deleted, ['capo']);
       expect(backend.cloud.docs['capo'], isNull);
       expect(find.text('Account eliminato.'), findsOneWidget);
-      expect(find.text('Accedi con Google'), findsOneWidget);
+      expect(find.text('Accedi'), findsOneWidget);
     });
 
     testWidgets('deleting asks to sign in again when Firebase wants it: Google', (tester) async {
       final backend = await openProfilo(tester);
+      await tester.tap(find.text('Accedi'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
       backend.needsRecentLogin = true;
@@ -353,6 +371,8 @@ void main() {
 
     testWidgets('deleting an e-mail account asks for the password again; closing it deletes nothing', (tester) async {
       final backend = await openProfilo(tester);
+      await tester.tap(find.text('Accedi'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Accedi con email e password'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('email')), 'amico@example.com');
@@ -389,6 +409,8 @@ void main() {
 
     testWidgets('wrong password and the forgotten one', (tester) async {
       final backend = await openProfilo(tester);
+      await tester.tap(find.text('Accedi'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Accedi con email e password'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Password dimenticata?'));
@@ -409,7 +431,7 @@ void main() {
       await tester.tap(find.text('Accedi'));
       await tester.pumpAndSettle();
       expect(find.text('amico@example.com'), findsOneWidget);
-      expect(find.textContaining('salvati anche nell’account'), findsOneWidget);
+      expect(find.byType(StatusNote), findsNothing); // all is well: nothing to say
     });
   });
 }

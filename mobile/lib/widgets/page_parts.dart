@@ -171,15 +171,23 @@ class StatusNote extends StatelessWidget {
 
 /// A row of a list in a card: icon, title, maybe a line under it, and the arrow on the right.
 class ProfileRow extends StatelessWidget {
-  const ProfileRow({super.key, required this.icon, required this.title, this.subtitle, this.onTap});
+  const ProfileRow({super.key, required this.icon, required this.title, this.subtitle, this.value, this.onTap});
 
   final IconData icon;
   final String title;
   final String? subtitle;
+  final Widget? value; // the choice made, before the arrow
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: CnvText.body.copyWith(fontWeight: FontWeight.w500)),
+        if (subtitle case final s?) Text(s, style: CnvText.secondary),
+      ],
+    );
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
@@ -191,15 +199,20 @@ class ProfileRow extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: onTap == null ? CnvColors.textMuted : CnvColors.text),
               const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: CnvText.body.copyWith(fontWeight: FontWeight.w500)),
-                    if (subtitle case final s?) Text(s, style: CnvText.secondary),
-                  ],
+              // A short title leaves the rest of the line to the value
+              if (value != null && subtitle == null) words else Expanded(child: words),
+              if (value case final v?) ...[
+                const SizedBox(width: 10),
+                // It fills the space left, so the arrow is at the edge as in the other rows
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    heightFactor: 1,
+                    child: DefaultTextStyle.merge(style: CnvText.secondary, textAlign: TextAlign.end, child: v),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 6),
+              ],
               Icon(Icons.chevron_right, size: 18, color: CnvColors.textMuted),
             ],
           ),
@@ -355,6 +368,69 @@ class NotificationNotice extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A group of rows in Profilo, with its small name above.
+class RowGroup extends StatelessWidget {
+  const RowGroup({super.key, required this.title, required this.rows});
+
+  final String title;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 8),
+          child: Semantics(
+            header: true,
+            child: Text(title, style: CnvText.secondary.copyWith(fontWeight: FontWeight.w600)),
+          ),
+        ),
+        Material(
+          color: CnvColors.surface,
+          borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final (i, r) in rows.indexed) ...[
+                if (i > 0) Divider(height: 1, color: CnvColors.surface2),
+                r,
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What a sheet of Profilo holds: the big title and the content under it.
+class SheetBody extends StatelessWidget {
+  const SheetBody({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false, // the sheet never gets to the status bar
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 20, CnvSizes.pageMargin, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title.toUpperCase(), semanticsLabel: title, style: CnvText.filmTitle),
+            for (final c in children) ...[const SizedBox(height: 14), c],
+          ],
         ),
       ),
     );

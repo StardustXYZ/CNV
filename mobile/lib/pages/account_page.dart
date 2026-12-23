@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../data/account.dart';
 import '../data/notifications.dart';
@@ -8,6 +7,7 @@ import '../data/personal.dart';
 import '../theme.dart';
 import '../widgets/bottom_padding.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/spring_sheet.dart';
 import '../widgets/letterboxd_widgets.dart' show say;
 import '../widgets/vote_buttons.dart';
 import '../data/device_words.dart';
@@ -136,76 +136,207 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   }
 }
 
-/// The top of the Profilo page: sign in (title and a card with the buttons), or who is signed in
-/// with the confirmation of the e-mail and how the votes stand with the account.
-class AccountHeader extends StatelessWidget {
-  const AccountHeader({super.key});
+/// The top of the Profilo page, a cinema ticket: who is signed in and, under the tear line, how
+/// many films have each vote.
+class AccountTicket extends StatelessWidget {
+  const AccountTicket({super.key});
+
+  static const _headHeight = 80.0;
 
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
+    final personal = PersonalScope.of(context);
     final user = account.user;
-    final children = <Widget>[];
-
-    if (!account.available || user == null) {
-      children.add(Text('PROFILO', semanticsLabel: 'Profilo', style: CnvText.pageTitle));
-      final card = <Widget>[];
-      if (!account.available) {
-        card.add(const Text("L'accesso non è disponibile $onThisDevice. CNV funziona lo stesso.", style: CnvText.body));
-      } else {
-        card.addAll([
-          Text(
-            '${kIsWeb ? "Con l'account i tuoi voti si salvano anche online e sono gli stessi dell’app sul telefono." : "Con l'account i tuoi voti si salvano anche online e li ritrovi su un altro telefono, e puoi ricevere le notifiche dei film nuovi in sala."} '
-            'CNV funziona anche senza.',
-            style: CnvText.body,
-          ),
-          FilledButton.icon(
-            onPressed: account.busy ? null : () => _attempt(context, account.signInWithGoogle),
-            icon: const Icon(Icons.person_outline),
-            label: const Text('Accedi con Google'),
-          ),
-          OutlinedButton.icon(
-            onPressed: account.busy
-                ? null
-                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EmailLoginPage(account: account))),
-            icon: const Icon(Icons.mail_outline),
-            label: const Text('Accedi con email e password'),
-          ),
-        ]);
-      }
-      children.add(CnvCard(children: card));
-    } else {
-      final name = user.name ?? '';
-      children.add(
-        Row(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(color: CnvColors.accent.withValues(alpha: 0.16), shape: BoxShape.circle),
-              child: Icon(Icons.person_outline, size: 26, color: CnvColors.accent),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final name = user?.name ?? '';
+    // Without a name (an account made with the e-mail) the e-mail is enough
+    final title = user == null ? 'Senza account' : name;
+    final subtitle = user?.email ?? (account.available ? 'I voti restano $onThisDevice' : "L'accesso non è disponibile $onThisDevice.");
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: CnvColors.surface,
+        shape: _TearTicketBorder(tear: _headHeight, side: BorderSide(color: CnvColors.border)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: _headHeight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
                 children: [
-                  if (name.isNotEmpty)
-                    Text(
-                      name.toUpperCase(),
-                      semanticsLabel: name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: CnvText.number.copyWith(fontSize: 28),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: CnvColors.accent.withValues(alpha: 0.16), shape: BoxShape.circle),
+                    child: name.isEmpty
+                        ? Icon(Icons.person_outline, size: 26, color: CnvColors.accent)
+                        : ExcludeSemantics(
+                            child: Text(
+                              name.characters.first.toUpperCase(),
+                              style: CnvText.number.copyWith(fontSize: 26, color: CnvColors.accent),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (title.isNotEmpty)
+                          Text(
+                            title.toUpperCase(),
+                            semanticsLabel: title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: CnvText.number.copyWith(fontSize: 26),
+                          ),
+                        Text(subtitle, maxLines: title.isEmpty ? 2 : 1, overflow: TextOverflow.ellipsis, style: CnvText.secondary),
+                      ],
                     ),
-                  if (name.isNotEmpty) const SizedBox(height: 3),
-                  Text(user.email, style: CnvText.body),
+                  ),
                 ],
               ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+            child: Row(
+              children: [
+                for (final v in votes)
+                  Expanded(
+                    child: _VoteCount(vote: v, count: personal.votesById.values.where((x) => x == v).length),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How many films have a vote, in the colour of the vote.
+class _VoteCount extends StatelessWidget {
+  const _VoteCount({required this.vote, required this.count});
+
+  final String vote;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = voteColors[vote]!;
+    return Semantics(
+      label: '$count ${voteTitles[vote]}',
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('$count', style: CnvText.number.copyWith(fontSize: 34, color: color)),
+            const SizedBox(width: 8),
+            Icon(voteIcons[vote], size: 22, color: color),
           ],
         ),
-      );
+      ),
+    );
+  }
+}
+
+/// A ticket with a notch on each side at the tear line, which is dashed.
+class _TearTicketBorder extends ShapeBorder {
+  const _TearTicketBorder({required this.tear, required this.side});
+
+  static const _notch = 8.0;
+  final double tear; // from the top
+  final BorderSide side;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final notches = Path()
+      ..addOval(Rect.fromCircle(center: Offset(rect.left, rect.top + tear), radius: _notch))
+      ..addOval(Rect.fromCircle(center: Offset(rect.right, rect.top + tear), radius: _notch));
+    final card = Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(CnvSizes.cardRadius)));
+    return Path.combine(PathOperation.difference, card, notches);
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final line = side.toPaint();
+    canvas.drawPath(getOuterPath(rect), line);
+    final y = rect.top + tear;
+    for (var x = rect.left + _notch + 6; x < rect.right - _notch - 6; x += 9) {
+      canvas.drawLine(Offset(x, y), Offset(x + 5, y), line);
+    }
+  }
+
+  @override
+  ShapeBorder scale(double t) => _TearTicketBorder(tear: tear * t, side: side.scale(t));
+}
+
+/// The two ways to sign in, from "Accedi" and from "Notifiche" without an account.
+Future<void> openSignIn(BuildContext context) async {
+  final account = AccountScope.of(context);
+  final google = await showSpringBottomSheet<bool>(
+    context: context,
+    builder: (sheet) => SheetBody(
+      title: 'Accedi',
+      children: [
+        const Text(
+          '${kIsWeb ? "Con l'account i tuoi voti si salvano anche online e sono gli stessi dell’app sul telefono." : "Con l'account i tuoi voti si salvano anche online e li ritrovi su un altro telefono, e puoi ricevere le notifiche dei film nuovi in sala."} '
+          'CNV funziona anche senza.',
+          style: CnvText.body,
+        ),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(sheet).pop(true),
+          icon: const Icon(Icons.person_outline),
+          label: const Text('Accedi con Google'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(sheet).pop(false),
+          icon: const Icon(Icons.mail_outline),
+          label: const Text('Accedi con email e password'),
+        ),
+      ],
+    ),
+  );
+  if (google == null || !context.mounted) return;
+  if (google) {
+    await _attempt(context, account.signInWithGoogle);
+  } else {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EmailLoginPage(account: account)));
+  }
+}
+
+/// Under the ticket: "Accedi", or what the account still needs (the e-mail to confirm, votes that
+/// do not get there). Nothing when all is well.
+class AccountStatus extends StatelessWidget {
+  const AccountStatus({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountScope.of(context);
+    final personal = PersonalScope.of(context);
+    final user = account.user;
+    final children = <Widget>[];
+
+    if (user == null) {
+      if (account.available) {
+        children.add(
+          FilledButton(onPressed: account.busy ? null : () => openSignIn(context), child: const Text('Accedi')),
+        );
+      }
+    } else {
       if (!user.verified) {
         children.addAll([
           StatusNote(
@@ -239,7 +370,9 @@ class AccountHeader extends StatelessWidget {
           case Admission.none:
             children.add(const StatusNote('Controllo l’account…'));
           case Admission.admitted:
-            children.add(const SyncStatus());
+            if (personal.sync == SyncState.error || (personal.sync == SyncState.connected && personal.pending)) {
+              children.add(const SyncStatus());
+            }
           case Admission.notAdmitted:
             children.add(
               const StatusNote(
@@ -266,67 +399,44 @@ class AccountHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 16), c],
+        for (final c in children) ...[const SizedBox(height: 12), c],
       ],
     );
   }
 }
 
-/// The bottom of the Profilo page: the user code, sign out and delete the account.
+/// The bottom of the Profilo page: sign out and delete the account.
 class AccountActions extends StatelessWidget {
   const AccountActions({super.key});
 
   @override
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
-    final user = account.user;
-    if (!account.available || user == null) return const SizedBox();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionTitle('Account', margin: EdgeInsets.only(top: 22, bottom: 16)),
-        CnvCard(
-          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Codice utente: ${user.uid}', overflow: TextOverflow.ellipsis, style: CnvText.secondary),
-                ),
-                IconButton(
-                  tooltip: 'Copia il codice utente',
-                  icon: const Icon(Icons.copy, size: 20),
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: user.uid));
-                    if (context.mounted) say(context, 'Codice utente copiato.');
-                  },
-                ),
-              ],
+    if (!account.available || account.user == null) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: CnvColors.text,
+              minimumSize: const Size(0, CnvSizes.touchTarget),
             ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        CnvCard(
-          padding: EdgeInsets.zero,
-          children: [
-            ProfileRow(
-              icon: Icons.logout,
-              title: 'Esci dall’account',
-              onTap: account.busy ? null : () => _signOut(context, account),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: CnvColors.text,
-            side: BorderSide(color: CnvColors.red, width: 1.5),
+            onPressed: account.busy ? null : () => _signOut(context, account),
+            icon: const Icon(Icons.logout, size: 18),
+            label: const Text('Esci'),
           ),
-          onPressed: account.busy ? null : () => _deleteAccount(context, account),
-          icon: Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.red),
-          label: const Text('Elimina l’account'),
-        ),
-      ],
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: CnvColors.red,
+              minimumSize: const Size(0, CnvSizes.touchTarget),
+            ),
+            onPressed: account.busy ? null : () => _deleteAccount(context, account),
+            child: const Text('Elimina l’account'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -596,73 +706,98 @@ class SyncStatus extends StatelessWidget {
   }
 }
 
-/// "Notifiche": every film new in theaters, only the ones marked V, or none; and the last days.
-class NotificationsBox extends StatelessWidget {
-  const NotificationsBox({super.key});
+/// The row "Notifiche" of Profilo: the choice made, and the sheet to change it.
+class NotificationsRow extends StatelessWidget {
+  const NotificationsRow({super.key});
+
+  /// The row is there only where notifications can arrive (not in the browser).
+  static bool shown(BuildContext context) =>
+      NotificationScope.of(context) != null && AccountScope.of(context).available;
 
   @override
   Widget build(BuildContext context) {
-    final store = NotificationScope.of(context);
+    final store = NotificationScope.of(context)!;
     final account = AccountScope.of(context);
     final signedIn = (account.user?.verified ?? false) && account.admission == Admission.admitted;
-    if (store == null || !signedIn) return const SizedBox();
+    return ProfileRow(
+      icon: Icons.notifications_none,
+      title: 'Notifiche',
+      value: !signedIn
+          ? const Text('Serve l’account')
+          : store.problem != null
+          ? Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.yellow, semanticLabel: 'C’è un problema')
+          : TextWithBookmark(notifyLabels[store.mode]!, textAlign: TextAlign.end),
+      onTap: signedIn
+          ? () => showSpringBottomSheet<void>(context: context, builder: (_) => const _NotificationsSheet())
+          : account.user == null
+          ? () => openSignIn(context)
+          : null, // signed in but not confirmed yet: the note under the ticket says what to do
+    );
+  }
+}
+
+/// Every film new in theaters, only the ones marked V, or none; and the last days.
+class _NotificationsSheet extends StatelessWidget {
+  const _NotificationsSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = NotificationScope.of(context)!;
     final enabled = store.ready && !store.busy;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionTitle('Notifiche', margin: EdgeInsets.only(top: 22, bottom: 16)),
-        CnvCard(
-          children: [
-            const TextWithBookmark(
-              'Quando arrivano film nuovi nei cinema che segui. Con “Solo i miei {V}” solo quelli segnati {V}.',
-              style: CnvText.body,
-            ),
-            SegmentedButton<String>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                minimumSize: const Size(0, CnvSizes.touchTarget),
-                textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-              segments: [
-                for (final m in notifyModes)
-                  ButtonSegment(
-                    value: m,
-                    label: TextWithBookmark(notifyLabels[m]!, textAlign: TextAlign.center),
-                  ),
-              ],
-              selected: {store.mode},
-              onSelectionChanged: enabled ? (s) => store.setMode(s.first) : null,
-            ),
-            const Divider(height: 1),
-            MergeSemantics(
-              child: InkWell(
-                onTap: enabled ? () => store.setLastDays(!store.lastDays) : null,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          TextWithBookmark('Ultimi giorni dei miei {V}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                          SizedBox(height: 2),
-                          TextWithBookmark(
-                            'Un avviso quando un film segnato {V} sta per lasciare tutti i cinema.',
-                            style: CnvText.secondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Switch(value: store.lastDays, onChanged: enabled ? store.setLastDays : null),
-                  ],
-                ),
-              ),
-            ),
-            if (store.loading || store.busy) const LinearProgressIndicator(minHeight: 2),
-            if (store.problem case final p?) StatusNote(p, tone: NoteTone.warn),
-          ],
+    return Material(
+      type: MaterialType.transparency,
+      child: SheetBody(
+        title: 'Notifiche',
+        children: [
+        const TextWithBookmark(
+          'Quando arrivano film nuovi nei cinema che segui. Con “Solo i miei {V}” solo quelli segnati {V}.',
+          style: CnvText.body,
         ),
-      ],
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            minimumSize: const Size(0, CnvSizes.touchTarget),
+            textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          segments: [
+            for (final m in notifyModes)
+              ButtonSegment(
+                value: m,
+                label: TextWithBookmark(notifyLabels[m]!, textAlign: TextAlign.center),
+              ),
+          ],
+          selected: {store.mode},
+          onSelectionChanged: enabled ? (s) => store.setMode(s.first) : null,
+        ),
+        const Divider(height: 1),
+        MergeSemantics(
+          child: InkWell(
+            onTap: enabled ? () => store.setLastDays(!store.lastDays) : null,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextWithBookmark('Ultimi giorni dei miei {V}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                      SizedBox(height: 2),
+                      TextWithBookmark(
+                        'Un avviso quando un film segnato {V} sta per lasciare tutti i cinema.',
+                        style: CnvText.secondary,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Switch(value: store.lastDays, onChanged: enabled ? store.setLastDays : null),
+              ],
+            ),
+          ),
+        ),
+        if (store.loading || store.busy) const LinearProgressIndicator(minHeight: 2),
+        if (store.problem case final p?) StatusNote(p, tone: NoteTone.warn),
+        ],
+      ),
     );
   }
 }

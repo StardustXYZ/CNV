@@ -585,3 +585,74 @@ async def match_pending_films(db: Session, searcher: MovieSearcher, today: date 
         consecutive_errors = 0
 
     return report
+
+
+# ------------------------------------------------------------------
+# The same film under two titles
+# ------------------------------------------------------------------
+
+
+def _one_letter_apart(a: str, b: str) -> bool:
+    """One letter missing, added or changed."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    start = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), len(a))
+    return a[start:] == b[start + 1 :] or a[start + 1 :] == b[start + 1 :]
+
+
+def _is_typo(a: str, b: str) -> bool:
+    """"jumanji open word" and "jumanji open world": one long word has a letter missing or added.
+
+    A changed letter is not enough ("a roma" / "a como", "marta" / "marco"), and neither are
+    numbers and sequels ("ii" / "iii"): those are different films.
+    """
+    x, y = a.split(), b.split()
+    if len(x) != len(y) or len(x) < 3:
+        return False
+    different = [(v, w) for v, w in zip(x, y) if v != w]
+    if len(different) != 1:
+        return False
+    v, w = different[0]
+    return min(len(v), len(w)) >= 4 and len(v) != len(w) and (v + w).isalpha() and _one_letter_apart(v, w)
+
+
+def merge_same_titles(db: Session, today: date, report: MatchReport) -> int:
+    """Merge the films TMDB did not confirm into a current film with the same title.
+
+    A cinema that writes "JUMANJI: OPEN WORD", or adds the original title in brackets, would
+    otherwise make a second film with its own shows and votes. Only one possible film, sure
+    on TMDB and not gone from theaters, is accepted. Returns how many were merged.
+    """
+    active = db.query(Film).filter(Film.status != "uscito").order_by(Film.id).all()
+    sure = [f for f in active if f.tmdb_id and f.tmdb_match_status in (STATUS_MATCHED, STATUS_MANUAL)]
+    unsure = [f for f in active if f.tmdb_match_status in (STATUS_NOT_FOUND, STATUS_REVIEW)]
+
+    def names(film: Film) -> set[str]:
+        found = set(build_search_query(film.raw_title, reference_date=today).compare_titles)
+        if film.tmdb_title and film.tmdb_match_status != STATUS_REVIEW:  # a suggestion is not its title
+            found.add(_comparable(film.tmdb_title))
+        return found - {""}
+
+    names_by_id = {f.id: names(f) for f in sure}
+    merged = 0
+    for film in unsure:
+        mine = names(film)
+        twins = [f for f in sure if mine & names_by_id[f.id]]
+        if not twins:
+            twins = [f for f in sure if any(_is_typo(a, b) for a in mine for b in names_by_id[f.id])]
+        if len(twins) != 1:
+            continue
+        twin, old_id, old_title = twins[0], film.id, film.raw_title
+        logger.info("Stesso film con due titoli: %s -> %s", old_title, twin.raw_title)
+        for films in (report.to_review, report.not_found):
+            if film in films:
+                films.remove(film)
+        merge_films(db, twin, film)
+        db.flush()
+        report.merges = {gone: twin.id if kept == old_id else kept for gone, kept in report.merges.items()}
+        report.merges[old_id] = twin.id
+        report.merged_titles.append((old_title, twin.raw_title))
+        merged += 1
+    return merged

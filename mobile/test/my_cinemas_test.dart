@@ -201,7 +201,10 @@ void main() {
       final store = await open(tester);
       expect(find.text('HOPE'), findsOneWidget);
       await page(tester, 'Profilo');
-      await tester.tap(find.text('Li segui tutti e 2'));
+      // The arrows are in a column, with or without a value before them
+      final arrows = [for (final e in find.byIcon(Icons.chevron_right).evaluate()) tester.getCenter(find.byWidget(e.widget)).dx];
+      expect(arrows.toSet().length, 1, reason: '$arrows');
+      await tester.tap(find.text('Tutti e 2'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SwitchListTile, 'Cinema Garden'));
       await tester.pumpAndSettle();
@@ -210,10 +213,10 @@ void main() {
       // The last one stays on
       final last = tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Andromeda River'));
       expect(last.onChanged, isNull);
-      await tester.tap(find.text('Salva').last);
+      await tester.tap(find.text('Salva'));
       await tester.pumpAndSettle();
       expect(store.myCinemas.hidden, {'garden'});
-      expect(find.text('Ne segui 1 su 2'), findsOneWidget);
+      expect(find.text('1 su 2'), findsOneWidget);
 
       await page(tester, 'In sala');
       expect(find.text('CLAYFACE'), findsOneWidget);

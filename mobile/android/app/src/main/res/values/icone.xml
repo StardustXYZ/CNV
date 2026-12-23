@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icona_viola">#4B2A82</color>
+    <color name="icona_notte">#1C3F7C</color>
+    <color name="icona_neon">#921C60</color>
+    <color name="icona_smeraldo">#125C43</color>
+    <color name="icona_ghiaccio">#0E5868</color>
+    <color name="icona_ottone">#7A4C0C</color>
+    <color name="icona_pellicola">#262626</color>
+</resources>

@@ -34,7 +34,7 @@ flutter analyze
 
 ## Icona
 
-L'icona (ciak bianco sul viola della versione web) si ridisegna con:
+L'icona (biglietto color crema sul rosso di Sipario, e una copia per ogni altro tema di `lib/theme.dart`) si ridisegna con:
 
 ```bash
 python tools/crea_icone.py

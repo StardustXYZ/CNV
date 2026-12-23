@@ -259,9 +259,15 @@ void main() {
     ));
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
-    expect(find.text('NOTIFICHE'), findsNothing); // not signed in
+    expect(find.text('Serve l’account'), findsOneWidget); // not signed in: the row asks to
+    await tester.tap(find.text('Notifiche'));
+    await tester.pumpAndSettle();
+    expect(find.text('NOTIFICHE'), findsNothing);
 
     await tester.tap(find.text('Accedi con Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Serve l’account'), findsNothing);
+    await tester.tap(find.text('Notifiche'));
     await tester.pumpAndSettle();
     expect(find.text('NOTIFICHE'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Solo i miei voglio vederlo'));
@@ -269,10 +275,12 @@ void main() {
     expect(backend.notify['capo'], 'v');
     expect(backend.phones['capo'], {'telefono-prova': 'tok-1'});
 
-    await tester.scrollUntilVisible(find.byWidgetPredicate((w) => w is TextWithBookmark && w.text == 'Ultimi giorni dei miei {V}'), 200, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.byWidgetPredicate((w) => w is TextWithBookmark && w.text == 'Ultimi giorni dei miei {V}'));
     await tester.pumpAndSettle();
     expect(backend.lastDaysOn['capo'], isTrue);
+    await tester.tapAt(const Offset(200, 5)); // closes the sheet: the row shows the choice
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((w) => w is TextWithBookmark && w.text == 'Solo i miei {V}'), findsOneWidget);
 
     push.messages.add('🎬 In sala: Hope\nHope');
     await tester.pumpAndSettle(); // it slides in from the top

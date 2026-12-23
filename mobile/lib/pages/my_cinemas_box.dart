@@ -8,9 +8,9 @@ import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 
-/// "I miei cinema" in Profilo: how many are followed, and the sheet to choose them.
-class MyCinemasBox extends StatelessWidget {
-  const MyCinemasBox({super.key, required this.store});
+/// The row "I miei cinema" in Profilo: how many are followed, and the sheet to choose them.
+class MyCinemasRow extends StatelessWidget {
+  const MyCinemasRow({super.key, required this.store});
 
   final DataStore store;
 
@@ -20,37 +20,11 @@ class MyCinemasBox extends StatelessWidget {
     if (all.isEmpty) return const SizedBox.shrink(); // no data yet: no names to choose from
     final followed = store.mine!.cinemas;
     final every = followed.length == all.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionTitle('I miei cinema', margin: EdgeInsets.only(top: 6, bottom: 16)),
-        Material(
-          color: CnvColors.surface,
-          borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            leading: const Icon(Icons.theaters_outlined),
-            title: Text(
-              every ? 'Li segui tutti e ${all.length}' : 'Ne segui ${followed.length} su ${all.length}',
-              style: CnvText.body.copyWith(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              every ? 'Tocca per scegliere quali vedere nell’app.' : [for (final c in followed) c.nameOnly].join(', '),
-              style: CnvText.secondary,
-            ),
-            trailing: Icon(Icons.chevron_right, color: CnvColors.textMuted),
-            onTap: () => _choose(context),
-          ),
-        ),
-        if (store.myCinemas.notInAccount) ...[
-          const SizedBox(height: 10),
-          const StatusNote(
-            'La scelta vale $onThisDevice, ma non è arrivata al tuo account. Riprovo quando riapri l’app.',
-            tone: NoteTone.warn,
-          ),
-        ],
-      ],
+    return ProfileRow(
+      icon: Icons.theaters_outlined,
+      title: 'I miei cinema',
+      value: Text(every ? 'Tutti e ${all.length}' : '${followed.length} su ${all.length}'),
+      onTap: () => _choose(context),
     );
   }
 

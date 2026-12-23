@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -35,6 +36,14 @@ UpdateStore storeWith2(String current, List<Map<String, dynamic>> releases, Text
     );
 
 void main() {
+  test('only the APK passed by hand looks for versions on GitHub', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(updatesFromGitHub, !storeBuild); // false with --dart-define=CNV_STORE=true
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(updatesFromGitHub, isFalse);
+  });
+
   late MemoryStorage dismissed; // where "Non ora" is kept, as the app's files
 
   setUp(() => dismissed = MemoryStorage());
@@ -128,12 +137,12 @@ void main() {
 
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Privacy: quali dati usa CNV'));
+    await tester.ensureVisible(find.text('Privacy'));
     await tester.pumpAndSettle();
-    expect(find.text('Hai la versione 0.11.0'), findsOneWidget);
+    expect(find.textContaining('0.11.0'), findsOneWidget); // the one installed, on the row CNV
     expect(find.text('Scarica la versione 0.12.0'), findsOneWidget);
 
-    await tester.tap(find.text('Privacy: quali dati usa CNV'));
+    await tester.tap(find.text('Privacy'));
     await tester.pumpAndSettle();
     expect(find.byType(PrivacyPage), findsOneWidget);
     expect(find.text('CHI VEDE I TUOI DATI'), findsOneWidget);

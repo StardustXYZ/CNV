@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import 'app_icon.dart';
 import 'storage.dart';
 
 /// The theme the user picked in Profilo, kept on the device (one per phone or browser).
@@ -17,6 +18,7 @@ class ThemeChoice extends ChangeNotifier {
     try {
       final id = (await _storage.read(_name))?.trim();
       _use(id);
+      await setAppIcon(palette.id); // again at every start, in case the last change did not get there
     } catch (err) {
       debugPrint('Tema non letto: $err');
     }
@@ -26,6 +28,7 @@ class ThemeChoice extends ChangeNotifier {
     if (id == palette.id) return;
     _use(id);
     notifyListeners();
+    await setAppIcon(palette.id);
     try {
       await _storage.write(_name, palette.id);
     } catch (err) {
