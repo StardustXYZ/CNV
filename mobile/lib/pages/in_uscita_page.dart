@@ -6,6 +6,7 @@ import '../data/programme.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import '../widgets/cinema_motion.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
@@ -73,7 +74,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
     );
     // On a PC both views together: the calendar on the left, the list by date on the right
     if (isWide(context) && all.isNotEmpty) {
-      return RefreshIndicator(
+      return ClapRefresh(
         onRefresh: widget.store.refresh,
         child: WideColumns(
           controller: widget.scroll,
@@ -94,7 +95,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
         ),
       );
     }
-    return RefreshIndicator(
+    return ClapRefresh(
       onRefresh: widget.store.refresh,
       child: ListView(
         controller: widget.scroll,

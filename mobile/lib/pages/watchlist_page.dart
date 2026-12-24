@@ -7,6 +7,7 @@ import '../data/personal.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import '../widgets/cinema_motion.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
@@ -112,14 +113,14 @@ class WatchlistPage extends StatelessWidget {
       detail: 'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.',
     );
     if (isWide(context) && empty && elsewhere.isEmpty) {
-      return RefreshIndicator(
+      return ClapRefresh(
         onRefresh: store.refresh,
         child: WidePage(controller: scroll, children: [title, const SizedBox(height: 6), nothing]),
       );
     }
     // On a PC: what to do on the left, the films on the right
     if (isWide(context)) {
-      return RefreshIndicator(
+      return ClapRefresh(
         onRefresh: store.refresh,
         child: WideColumns(
           controller: scroll,
@@ -138,7 +139,7 @@ class WatchlistPage extends StatelessWidget {
       );
     }
 
-    return RefreshIndicator(
+    return ClapRefresh(
       onRefresh: store.refresh,
       child: ListView(
         controller: scroll,

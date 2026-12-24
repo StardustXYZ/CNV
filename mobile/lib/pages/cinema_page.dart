@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/programme.dart';
 import '../data/repository.dart';
 import '../theme.dart';
+import '../widgets/cinema_motion.dart';
 import '../widgets/bottom_padding.dart';
 import '../widgets/cinema_shapes.dart';
 import '../widgets/day_row.dart';
@@ -82,7 +83,7 @@ class _CinemaPageState extends State<CinemaPage> {
           color: CnvColors.background,
           child: Scaffold(
             appBar: AppBar(title: const Text('Cinema')),
-            body: RefreshIndicator(
+            body: ClapRefresh(
               onRefresh: widget.store.refresh,
               child: ListView(
                 padding: EdgeInsets.fromLTRB(0, 8, 0, BottomPadding.of(context, minimum: 24)),

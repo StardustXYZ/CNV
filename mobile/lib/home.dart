@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +11,7 @@ import 'pages/update_widgets.dart';
 import 'pages/visti_page.dart';
 import 'pages/watchlist_page.dart';
 import 'theme.dart';
+import 'widgets/cinema_motion.dart';
 import 'widgets/cinema_shapes.dart';
 import 'widgets/wide.dart';
 
@@ -193,21 +196,43 @@ class _BottomMenu extends StatelessWidget {
   }
 }
 
-/// The first download: no data yet, the reel turns.
-class LoadingMessage extends StatelessWidget {
+/// The first download: no data yet. After a second (a slow connection) the count of a film leader.
+class LoadingMessage extends StatefulWidget {
   const LoadingMessage({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilmReel(spinning: true),
-            SizedBox(height: 20),
-            Text('Scarico i dati…', style: CnvText.body),
-          ],
-        ),
-      );
+  State<LoadingMessage> createState() => _LoadingMessageState();
+}
+
+class _LoadingMessageState extends State<LoadingMessage> {
+  bool _slow = false;
+  late final _wait = Timer(const Duration(seconds: 1), () => setState(() => _slow = true));
+
+  @override
+  void initState() {
+    super.initState();
+    _wait; // it starts here
+  }
+
+  @override
+  void dispose() {
+    _wait.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => !_slow
+      ? const SizedBox.expand()
+      : Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const FilmLeader(),
+              const SizedBox(height: 22),
+              Text('Scarico gli orari dei cinema', style: CnvText.secondary),
+            ],
+          ),
+        );
 }
 
 /// The header of the app: the name, when the data was made and the refresh button.

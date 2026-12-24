@@ -26,7 +26,7 @@ void main() {
     await tester.tap(find.text('In sala'));
     await tester.pumpAndSettle();
     expect(find.text('AVENGERS'), findsOneWidget);
-    expect(find.text('In sala dal 16 dicembre'), findsOneWidget);
+    expect(find.text('Esce oggi'), findsOneWidget);
     expect(find.textContaining('SPETTACOLI: DOMANI'), findsNothing);
   });
 

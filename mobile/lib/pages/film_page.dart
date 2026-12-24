@@ -8,6 +8,8 @@ import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
 import '../widgets/bottom_padding.dart';
+import '../widgets/cinema_motion.dart';
+import '../widgets/cinema_shapes.dart';
 import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/vote_buttons.dart';
@@ -72,7 +74,7 @@ class _FilmPageState extends State<FilmPage> {
         _wide = isWide(context);
         // The film: poster, votes, credits and plot
         final about = [
-          _block(_heading(context, film, status)),
+          _block(_heading(context, film, status), top: _wide ? 8 : 26), // room for the light above the poster
           _block(VoteButtons(film: film, data: store.data!, today: today, hidden: store.myCinemas.hidden, look: VoteLook.tall)),
           if (film.director != null || film.cast != null || film.plot != null)
             _block(
@@ -155,7 +157,7 @@ class _FilmPageState extends State<FilmPage> {
                 const SizedBox(width: 8),
               ],
             ),
-            body: RefreshIndicator(
+            body: ClapRefresh(
               onRefresh: store.refresh,
               // On a PC: the film on the left, the shows on the right
               child: _wide
@@ -180,7 +182,7 @@ class _FilmPageState extends State<FilmPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Poster(url: film.poster, width: 129),
+        CustomPaint(painter: ProjectorBeam(CnvColors.text), child: Poster(url: film.poster, width: 129)),
         const SizedBox(width: 16),
         Expanded(
           child: Column(

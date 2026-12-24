@@ -55,10 +55,9 @@ class TicketBorder extends ShapeBorder {
 /// A cinema sign: the name in big letters in a frame with bulbs above and below. The bulbs light
 /// up one after the other when the page opens, then stay on (no blinking: it would tire).
 class MarqueeSign extends StatefulWidget {
-  const MarqueeSign({super.key, required this.text, this.color = const Color(0xFFD9A64E)});
+  const MarqueeSign({super.key, required this.text});
 
   final String text;
-  final Color color;
 
   @override
   State<MarqueeSign> createState() => _MarqueeSignState();
@@ -90,11 +89,11 @@ class _MarqueeSignState extends State<MarqueeSign> with SingleTickerProviderStat
       label: widget.text,
       excludeSemantics: true,
       child: CustomPaint(
-        foregroundPainter: _Bulbs(_light, widget.color),
+        foregroundPainter: _Bulbs(_light, CnvColors.yellow),
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
           decoration: BoxDecoration(
-            border: Border.all(color: widget.color, width: 2),
+            border: Border.all(color: CnvColors.yellow, width: 2),
             borderRadius: BorderRadius.circular(10),
           ),
           child: FittedBox(
@@ -102,13 +101,13 @@ class _MarqueeSignState extends State<MarqueeSign> with SingleTickerProviderStat
             alignment: Alignment.centerLeft,
             child: Text(
               widget.text.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Big Shoulders Display',
                 fontWeight: FontWeight.w800,
                 fontSize: 44,
                 height: 1,
                 letterSpacing: 1.5,
-                color: Color(0xFFF0E0C0),
+                color: CnvColors.text,
               ),
             ),
           ),
@@ -149,58 +148,64 @@ class _Bulbs extends CustomPainter {
   bool shouldRepaint(_Bulbs old) => old.color != color;
 }
 
-/// A film reel: the round case with five holes and the hub. Still on the empty pages, turning while the
-/// data is downloaded (still if the phone asks for less motion).
-class FilmReel extends StatefulWidget {
-  const FilmReel({super.key, this.size = 72, this.spinning = false, this.color});
+/// A strip of film: black, with the holes above and below. What goes on it leaves [edge] free.
+class FilmStripPainter extends CustomPainter {
+  const FilmStripPainter(this.color);
 
-  final double size;
-  final bool spinning;
-  final Color? color; // the theme's grey when not given
+  static const edge = 15.0;
+  final Color color; // of the holes
 
   @override
-  State<FilmReel> createState() => _FilmReelState();
-}
-
-class _FilmReelState extends State<FilmReel> with SingleTickerProviderStateMixin {
-  late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _update();
-  }
-
-  @override
-  void didUpdateWidget(FilmReel old) {
-    super.didUpdateWidget(old);
-    _update();
-  }
-
-  void _update() {
-    final move = widget.spinning && !MediaQuery.of(context).disableAnimations;
-    if (move && !_turn.isAnimating) {
-      _turn.repeat();
-    } else if (!move) {
-      _turn.stop();
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
+    final hole = Paint()..color = color;
+    for (var x = 7.0; x < size.width; x += 17) {
+      for (final y in [4.0, size.height - 11]) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 10, 7), const Radius.circular(1.5)), hole);
+      }
     }
   }
 
   @override
-  void dispose() {
-    _turn.dispose();
-    super.dispose();
+  bool shouldRepaint(FilmStripPainter old) => old.color != color;
+}
+
+/// The light of a projector behind the poster of a film: still, from above, and gone before the
+/// text under it. The measures are those of the approved drawing, from the corner of the poster.
+class ProjectorBeam extends CustomPainter {
+  const ProjectorBeam(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const top = -109.0, bottom = 231.0;
+    final light = Path()
+      ..addPolygon(const [Offset(84, top), Offset(108, top), Offset(192, bottom), Offset(0, bottom)], true);
+    canvas.drawPath(
+      light,
+      Paint()
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: 0.3), color.withValues(alpha: 0)],
+          stops: const [0, 0.88],
+        ).createShader(const Rect.fromLTRB(0, top, 192, bottom)),
+    );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: RotationTransition(
-        turns: _turn,
-        child: CustomPaint(size: Size.square(widget.size), painter: _ReelPainter(widget.color ?? CnvColors.textMuted)),
-      ),
-    );
-  }
+  bool shouldRepaint(ProjectorBeam old) => old.color != color;
+}
+
+/// A film reel, on the empty pages: the round case with five holes and the hub.
+class FilmReel extends StatelessWidget {
+  const FilmReel({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      ExcludeSemantics(child: CustomPaint(size: const Size.square(72), painter: _ReelPainter(CnvColors.textMuted)));
 }
 
 class _ReelPainter extends CustomPainter {

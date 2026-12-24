@@ -18,6 +18,7 @@ class CnvPalette {
     required this.green,
     required this.yellow,
     required this.red,
+    required this.velvet,
   });
 
   final String id; // saved on the device
@@ -33,6 +34,7 @@ class CnvPalette {
   final Color green; // ✓
   final Color yellow; // ?
   final Color red; // errors and delete
+  final Color velvet; // the curtain, the same as the icon of the theme (tools/crea_icone.py)
 }
 
 /// The themes to choose from; the first is the one of a new install.
@@ -53,6 +55,7 @@ const cnvPalettes = [
     green: Color(0xFF93BE98),
     yellow: Color(0xFFD9A64E),
     red: Color(0xFFFF8A7A),
+    velvet: Color(0xFF8E1B1B),
   ),
   CnvPalette(
     id: 'viola',
@@ -68,6 +71,7 @@ const cnvPalettes = [
     green: Color(0xFF4CAF50),
     yellow: Color(0xFFFF9800),
     red: Color(0xFFF44336),
+    velvet: Color(0xFF4B2A82),
   ),
   CnvPalette(
     id: 'notte',
@@ -83,6 +87,7 @@ const cnvPalettes = [
     green: Color(0xFF7CC4A0),
     yellow: Color(0xFFE0B35A),
     red: Color(0xFFFF8A7A),
+    velvet: Color(0xFF1C3F7C),
   ),
   CnvPalette(
     id: 'neon',
@@ -98,6 +103,7 @@ const cnvPalettes = [
     green: Color(0xFF8CD4A4),
     yellow: Color(0xFFF0C060),
     red: Color(0xFFFF7A5C),
+    velvet: Color(0xFF921C60),
   ),
   CnvPalette(
     id: 'smeraldo',
@@ -113,6 +119,7 @@ const cnvPalettes = [
     green: Color(0xFFB9D66B),
     yellow: Color(0xFFE3B35C),
     red: Color(0xFFFF8A7A),
+    velvet: Color(0xFF125C43),
   ),
   CnvPalette(
     id: 'ghiaccio',
@@ -128,6 +135,7 @@ const cnvPalettes = [
     green: Color(0xFF8FD18A),
     yellow: Color(0xFFE6B85C),
     red: Color(0xFFFF8A7A),
+    velvet: Color(0xFF0E5868),
   ),
   CnvPalette(
     id: 'ottone',
@@ -143,6 +151,7 @@ const cnvPalettes = [
     green: Color(0xFF93C28F),
     yellow: Color(0xFFF0905A),
     red: Color(0xFFFF8A7A),
+    velvet: Color(0xFF7A4C0C),
   ),
   CnvPalette(
     id: 'pellicola',
@@ -158,6 +167,7 @@ const cnvPalettes = [
     green: Color(0xFF93BE98),
     yellow: Color(0xFFD9A64E),
     red: Color(0xFFFF8A7A),
+    velvet: Color(0xFF262626),
   ),
 ];
 
@@ -177,6 +187,7 @@ abstract final class CnvColors {
   static Color get green => palette.green;
   static Color get yellow => palette.yellow;
   static Color get red => palette.red;
+  static Color get velvet => palette.velvet;
 }
 
 /// Corners and heights shared by every page.

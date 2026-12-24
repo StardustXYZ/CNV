@@ -9,6 +9,7 @@ import '../data/repository.dart';
 import '../data/theme_choice.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import '../widgets/cinema_motion.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
@@ -75,7 +76,7 @@ class ProfiloPage extends StatelessWidget {
 
     // On a PC: who you are and what you follow on the left, the app and the account on the right
     if (isWide(context)) {
-      return RefreshIndicator(
+      return ClapRefresh(
         onRefresh: store.refresh,
         child: WideColumns(
           controller: scroll,
@@ -86,7 +87,7 @@ class ProfiloPage extends StatelessWidget {
       );
     }
 
-    return RefreshIndicator(
+    return ClapRefresh(
       onRefresh: store.refresh,
       // A short page: all of it is built at once (a ListView would leave the bottom unbuilt)
       child: SingleChildScrollView(

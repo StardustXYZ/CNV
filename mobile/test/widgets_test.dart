@@ -3,10 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cnv/data/repository.dart';
-import 'package:cnv/home.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/theme.dart';
-import 'package:cnv/widgets/cinema_shapes.dart';
 import 'package:cnv/widgets/friendly_error_view.dart';
 import 'package:cnv/widgets/spring_sheet.dart';
 
@@ -34,24 +32,6 @@ void main() {
     await tester.pump();
     expect(copied, contains('boom'));
     await tester.pump(const Duration(seconds: 3)); // the "copied" mark goes away by itself
-  });
-
-  testWidgets('while the data is downloaded the reel turns, and stands still if the phone asks for less motion',
-      (tester) async {
-    RotationTransition reel() =>
-        tester.widget(find.descendant(of: find.byType(FilmReel), matching: find.byType(RotationTransition)));
-
-    await tester.pumpWidget(MaterialApp(theme: cnvTheme(), home: const Scaffold(body: LoadingMessage())));
-    expect(find.text('Scarico i dati…'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(reel().turns.value, greaterThan(0));
-
-    await tester.pumpWidget(MaterialApp(
-      theme: cnvTheme(),
-      home: const MediaQuery(data: MediaQueryData(disableAnimations: true), child: Scaffold(body: LoadingMessage())),
-    ));
-    await tester.pumpAndSettle(); // it would never settle if the reel kept turning
-    expect(reel().turns.value, 0);
   });
 
   group('the sheet that opens from the bottom', () {

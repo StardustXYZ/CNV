@@ -7,6 +7,7 @@ import '../data/personal.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import '../widgets/cinema_motion.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
@@ -67,21 +68,21 @@ class VistiPage extends StatelessWidget {
     );
 
     if (isWide(context) && films.isEmpty) {
-      return RefreshIndicator(
+      return ClapRefresh(
         onRefresh: store.refresh,
         child: WidePage(controller: scroll, children: [title, const SizedBox(height: 6), nothing]),
       );
     }
     // On a PC: title and statistics on the left, the diary and the films on the right
     if (isWide(context)) {
-      return RefreshIndicator(
+      return ClapRefresh(
         onRefresh: store.refresh,
         child: WideColumns(
           controller: scroll,
           sideWidth: null,
           side: [
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 6), intro]),
-            SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today)),
+            SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today), films: films),
           ],
           main: [
             if (ready.isNotEmpty) steps,
@@ -93,7 +94,7 @@ class VistiPage extends StatelessWidget {
       );
     }
 
-    return RefreshIndicator(
+    return ClapRefresh(
       onRefresh: store.refresh,
       child: ListView(
         controller: scroll,
@@ -106,7 +107,7 @@ class VistiPage extends StatelessWidget {
           else ...[
             intro,
             const SizedBox(height: 16),
-            SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today)),
+            SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today), films: films),
             const SizedBox(height: 16),
             if (ready.isNotEmpty) ...[steps, const SizedBox(height: 16)],
             if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
@@ -309,9 +310,10 @@ class _PillButton extends StatelessWidget {
 
 /// The numbers of the films seen, and bars by month, cinema and genre.
 class SeenStatsView extends StatelessWidget {
-  const SeenStatsView({super.key, required this.stats});
+  const SeenStatsView({super.key, required this.stats, required this.films});
 
   final SeenStats stats;
+  final List<Film> films; // the latest first
 
   @override
   Widget build(BuildContext context) {
@@ -320,6 +322,8 @@ class SeenStatsView extends StatelessWidget {
       children: [
         _Panel(
           children: [
+            CinemaSeats(films: [for (final f in films.reversed) f.title]),
+            const SizedBox(height: 14),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -360,6 +364,103 @@ class SeenStatsView extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The hall of the films seen: the screen, and a seat taken for each film, from the first one. A tap on
+/// a seat says which film it is. A new row is added when the last one is full.
+class CinemaSeats extends StatelessWidget {
+  const CinemaSeats({super.key, required this.films});
+
+  final List<String> films; // the titles, the first film seen first
+
+  static const perRow = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = films.length ~/ perRow + 1;
+    // The list under it has the same films with their names: nothing more for a screen reader
+    return ExcludeSemantics(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            children: [
+              FractionallySizedBox(
+                widthFactor: 0.8,
+                child: Container(
+                  height: 5,
+                  margin: const EdgeInsets.only(top: 2, bottom: 18),
+                  decoration: ShapeDecoration(
+                    color: CnvColors.text,
+                    shape: const OvalBorder(),
+                    shadows: [
+                      BoxShadow(color: CnvColors.text.withValues(alpha: 0.45), blurRadius: 18, offset: const Offset(0, 7)),
+                    ],
+                  ),
+                ),
+              ),
+              for (var row = 0; row < rows; row++)
+                Row(
+                  children: [
+                    for (var i = row * perRow; i < (row + 1) * perRow; i++)
+                      Expanded(
+                        child: i < films.length
+                            ? Tooltip(
+                                message: films[i],
+                                triggerMode: TooltipTriggerMode.tap,
+                                child: _Seat(taken: true, latest: i == films.length - 1),
+                              )
+                            : const _Seat(),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A seat of the hall, green when taken. The one of the [latest] film lights up when the page opens.
+class _Seat extends StatelessWidget {
+  const _Seat({this.taken = false, this.latest = false});
+
+  final bool taken;
+  final bool latest;
+
+  static const _shape = BorderRadius.vertical(top: Radius.circular(7), bottom: Radius.circular(3));
+
+  @override
+  Widget build(BuildContext context) {
+    final start = latest && !MediaQuery.disableAnimationsOf(context) ? 0.0 : 1.0;
+    return ColoredBox(
+      color: Colors.transparent, // also the space around it can be tapped
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3.5),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: start, end: 1),
+          duration: const Duration(milliseconds: 900),
+          curve: const Interval(0.5, 1),
+          builder: (context, t, _) {
+            final light = taken ? t : 0.0;
+            final edge = Color.lerp(CnvColors.border, Color.lerp(CnvColors.green, Colors.black, 0.4), light)!;
+            return Container(
+              height: 20,
+              padding: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(color: edge, borderRadius: _shape),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color.lerp(CnvColors.surface2, CnvColors.green, light),
+                  borderRadius: _shape,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

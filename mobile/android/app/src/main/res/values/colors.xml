@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Background of the app (CnvColors.background): also the launch screen, so it opens dark -->
-    <color name="cnv_background">#121212</color>
+    <color name="cnv_background">#14120F</color>
     <!-- CnvColors.accent: the colour of the notification icon -->
-    <color name="cnv_accent">#BB86FC</color>
+    <color name="cnv_accent">#E8667A</color>
 </resources>

@@ -9,6 +9,7 @@ import '../data/programme.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import '../widgets/cinema_motion.dart';
 import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/page_parts.dart';
@@ -126,7 +127,7 @@ class _InSalaPageState extends State<InSalaPage> {
 
     // On a PC: the day, the search and the filters always open on the left, the films two by two on the right
     if (isWide(context)) {
-      return RefreshIndicator(
+      return ClapRefresh(
         onRefresh: widget.store.refresh,
         child: WideColumns(
           controller: widget.scroll,
@@ -155,7 +156,7 @@ class _InSalaPageState extends State<InSalaPage> {
       );
     }
 
-    return RefreshIndicator(
+    return ClapRefresh(
       onRefresh: widget.store.refresh,
       child: ListView(
         controller: widget.scroll,
@@ -603,7 +604,10 @@ class FilmCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       FilmMeta(film: film),
                       if (programme.inSalaSince(film) case final since?)
-                        Text('In sala dal ${longDate(since, programme.today)}', style: CnvText.secondary),
+                        if (since == programme.today)
+                          const OutTodayBadge()
+                        else
+                          Text('In sala dal ${longDate(since, programme.today)}', style: CnvText.secondary),
                       const SizedBox(height: 12),
                       VoteButtons(film: film, data: store.data!, today: programme.day, hidden: store.myCinemas.hidden, look: VoteLook.squares),
                     ],

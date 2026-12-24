@@ -24,6 +24,7 @@ import 'home.dart';
 import 'pages/account_page.dart';
 import 'pages/update_widgets.dart';
 import 'theme.dart';
+import 'widgets/cinema_motion.dart';
 import 'widgets/friendly_error_view.dart';
 import 'widgets/page_parts.dart';
 import 'widgets/wide.dart';
@@ -104,6 +105,7 @@ class _CnvAppState extends State<CnvApp> {
   late final ThemeChoice _theme = widget.theme ?? ThemeChoice(storage: MemoryStorage());
   VoteSync? _sync;
   StreamSubscription<String>? _foreground;
+  bool _curtain = true; // closed when the app starts, not again after a change of theme
   String? _notice; // the notification arrived with the app open, shown at the top
   Timer? _noticeTimer;
   Timer? _updateCheck;
@@ -252,6 +254,8 @@ class _CnvAppState extends State<CnvApp> {
                                     ),
                             ),
                           ),
+                          if (_curtain)
+                            Positioned.fill(child: OpeningCurtain(onOpen: () => setState(() => _curtain = false))),
                         ],
                       ),
                     ),

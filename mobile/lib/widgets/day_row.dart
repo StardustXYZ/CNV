@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/format.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import 'cinema_shapes.dart';
 
 /// The next days with shows, to choose from. Five fit on the screen, the others scroll.
 class DayRow extends StatelessWidget {
@@ -31,14 +32,23 @@ class DayRow extends StatelessWidget {
         final width = (box.maxWidth - 2 * margin - 4 * space) / fit;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: margin),
-          child: Row(
-            children: [
-              for (final d in days) ...[
-                if (d != days.first) const SizedBox(width: space),
-                _day(d, width),
-              ],
-            ],
+          // The holes are part of what scrolls, as on a real strip
+          child: CustomPaint(
+            painter: FilmStripPainter(CnvColors.border),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: box.maxWidth),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: margin, vertical: FilmStripPainter.edge),
+                child: Row(
+                  children: [
+                    for (final d in days) ...[
+                      if (d != days.first) const SizedBox(width: space),
+                      _day(d, width),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ),
         );
       },
@@ -59,9 +69,9 @@ class DayRow extends StatelessWidget {
       onTap: () => onSelected(d),
       child: Material(
         color: on ? CnvColors.text : CnvColors.surface,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
           onTap: () => onSelected(d),
           child: SizedBox(
             width: width,
