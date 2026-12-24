@@ -159,9 +159,9 @@ class FirebaseAccountBackend implements AccountBackend {
   Future<void> removePhone(String uid, String phone) => _db.doc('utenti/$uid/telefoni/$phone').delete();
 
   @override
-  Future<void> reauthenticate({String? password}) async {
-    final user = _auth.currentUser;
-    if (user == null) return;
+  Future<void> reauthenticate(String uid, {String? password}) async {
+    AccountChanged.check(_auth.currentUser?.uid, uid);
+    final user = _auth.currentUser!;
     try {
       if (password != null) {
         await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email ?? '', password: password));
@@ -189,14 +189,15 @@ class FirebaseAccountBackend implements AccountBackend {
   }
 
   @override
-  Future<void> deleteAccount() async {
-    final user = _auth.currentUser;
-    if (user == null) return;
+  Future<void> deleteAccount(String uid) async {
+    AccountChanged.check(_auth.currentUser?.uid, uid);
+    final user = _auth.currentUser!;
     final reauth = ReauthNeeded(google: user.providerData.any((p) => p.providerId == 'google.com'));
     await _guard(() async {
       final token = await user.getIdTokenResult(true);
       if (needsFreshSignIn(signedIn: token.authTime, issued: token.issuedAtTime)) throw reauth;
     });
+    AccountChanged.check(_auth.currentUser?.uid, uid);
     try {
       // The data first, while the rules still let this account in. What cannot be deleted here
       // (an e-mail never confirmed has no data anyway) is removed by the nightly cleanup on GitHub
@@ -210,6 +211,7 @@ class FirebaseAccountBackend implements AccountBackend {
         throw AccountError('Dati non cancellati (${err.code}). Controlla la connessione e riprova.');
       }
     }
+    AccountChanged.check(_auth.currentUser?.uid, uid); // the data took a while
     try {
       await user.delete();
     } on FirebaseAuthException catch (err) {

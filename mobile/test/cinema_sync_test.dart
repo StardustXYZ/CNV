@@ -239,7 +239,7 @@ void main() {
       await settle();
       expect(backend.cinemas.hidden, {'capo': {'garden'}, 'amico': {'unical'}});
 
-      await account.deleteAccount();
+      await account.deleteAccount('amico');
       await settle();
       expect(cinemas.hidden, {'unical'}); // stays on the phone, like the votes
       await account.signInWithGoogle();

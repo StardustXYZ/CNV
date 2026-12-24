@@ -38,6 +38,20 @@ class AccountError implements Exception {
   String toString() => message;
 }
 
+/// The account is no longer the one the user was asked about: on the web it is the same in all
+/// the tabs, so another tab can change it while a window is open. The action stops here.
+class AccountChanged extends AccountError {
+  const AccountChanged(super.message);
+
+  /// Throws unless [current] is still [expected]. To be called right before what cannot be undone.
+  static void check(String? current, String expected) {
+    if (current == expected) return;
+    throw AccountChanged(current == null
+        ? 'Mi sono fermato: nel frattempo sei uscito dall’account. Per eliminarlo rientra e riprova.'
+        : 'Mi sono fermato: nel frattempo è entrato un altro account. Per eliminare quello di prima rientra e riprova.');
+  }
+}
+
 /// Firebase wants a recent sign-in before deleting the account: the app asks for it again
 /// (Google's window, or the password) and then retries.
 class ReauthNeeded extends AccountError {
@@ -69,7 +83,8 @@ abstract class AccountBackend {
   Future<bool> isAdmitted(String uid);
 
   /// A fresh sign-in, asked by Firebase before deleting the account ([password] for e-mail accounts).
-  Future<void> reauthenticate({String? password});
+  /// Throws [AccountChanged] if the account is no longer [uid].
+  Future<void> reauthenticate(String uid, {String? password});
 
   /// The account copy of the votes of [uid].
   PersonalRemote personalRemote(String uid);
@@ -89,8 +104,9 @@ abstract class AccountBackend {
   Future<void> removePhone(String uid, String phone);
 
   /// Deletes the account's data in Firestore (votes, phones) and the account itself.
-  /// Throws [ReauthNeeded], with nothing deleted yet, when Firebase wants a recent sign-in first.
-  Future<void> deleteAccount();
+  /// Throws [ReauthNeeded], with nothing deleted yet, when Firebase wants a recent sign-in first,
+  /// and [AccountChanged] if the account is no longer [uid].
+  Future<void> deleteAccount(String uid);
 }
 
 /// The account part of the app: who is signed in and whether Firebase lets it in.
@@ -187,11 +203,14 @@ class AccountStore extends ChangeNotifier {
       });
 
   /// "Elimina l'account": its data in Firebase and the account; the votes on the phone stay.
-  Future<void> deleteAccount() => _run((b) async {
+  /// [uid] is the account the user confirmed: another one is never deleted in its place.
+  Future<void> deleteAccount(String uid) => _run((b) async {
         try {
-          await b.deleteAccount();
+          await b.deleteAccount(uid);
         } on ReauthNeeded {
           rethrow; // asked before touching the data
+        } on AccountChanged {
+          rethrow; // the votes on the phone are not to be sent to the account that came in
         } catch (_) {
           for (final hook in [...afterFailedDelete]) {
             await hook();
@@ -204,7 +223,8 @@ class AccountStore extends ChangeNotifier {
       });
 
   /// Signs in again before deleting the account, when Firebase asks for it.
-  Future<void> reauthenticate({String? password}) => _run((b) => b.reauthenticate(password: password));
+  Future<void> reauthenticate(String uid, {String? password}) =>
+      _run((b) => b.reauthenticate(uid, password: password));
 
   /// "Ho confermato": reads the account again; if the e-mail is now confirmed, checks it.
   Future<bool> reloadVerified() async {

@@ -87,7 +87,8 @@ class FakeBackend implements AccountBackend {
   }
 
   @override
-  Future<void> reauthenticate({String? password}) async {
+  Future<void> reauthenticate(String uid, {String? password}) async {
+    AccountChanged.check(_current?.uid, uid);
     final u = _current!;
     if (password != null && accounts[u.email] != password) throw const AccountError('Email o password sbagliate.');
     reauths.add(password == null ? 'google' : 'password');
@@ -140,7 +141,8 @@ class FakeBackend implements AccountBackend {
   final deleted = <String>[];
 
   @override
-  Future<void> deleteAccount() async {
+  Future<void> deleteAccount(String expected) async {
+    AccountChanged.check(_current?.uid, expected);
     if (needsRecentLogin) throw ReauthNeeded(google: _current!.google);
     final uid = _current!.uid;
     if (failsHalfway) {
@@ -160,6 +162,47 @@ class FakeBackend implements AccountBackend {
 Future<void> settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  // On the web the account is the same in all the tabs: it may change under an open window
+  for (final when in ['the question', 'the password']) {
+    testWidgets('another account came in during $when: nothing is deleted', (tester) async {
+      final backend = FakeBackend()
+        ..accounts['altro@example.com'] = 'segreta3'
+        ..verifiedEmails.add('altro@example.com')
+        ..needsRecentLogin = when == 'the password';
+      final account = AccountStore(backend);
+      addTearDown(account.dispose);
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(CnvApp(
+        personal: MemoryPersonal(),
+        account: account,
+        store: await storeWith(LoadResult(sample(), offline: false)),
+      ));
+      await account.signInWithEmail('amico@example.com', 'segreta1');
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
+      if (when == 'the password') {
+        await tester.tap(find.text('Elimina'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const ValueKey('password')), 'segreta3');
+      }
+      await backend.signInWithEmail('altro@example.com', 'segreta3'); // from another tab
+      await tester.pump();
+      await tester.tap(find.text(when == 'the password' ? 'Conferma' : 'Elimina'));
+      await tester.pumpAndSettle();
+      expect(backend.deleted, isEmpty);
+      expect(backend.reauths, isEmpty);
+      expect(find.textContaining('è entrato un altro account'), findsOneWidget);
+      expect(find.text('Account eliminato.'), findsNothing);
+    });
+  }
+
   test('the answer about an account that signed out meanwhile is not taken for the next one', () async {
     final backend = FakeBackend();
     final account = AccountStore(backend);

@@ -86,11 +86,15 @@ def main() -> int:
             print("Pulizia degli account non fatta: manca il segreto FIREBASE_SERVICE_ACCOUNT")
             return 0
         try:
-            removed = cleanup_deleted(FirebaseClient(service_account))
+            removed, errors = cleanup_deleted(FirebaseClient(service_account))
         except Exception as err:
-            print(f"::error::Pulizia degli account eliminati non riuscita (riprovo al prossimo giro): {err}")
+            print(f"::error::Pulizia degli account eliminati non riuscita (riprovo al prossimo giro): {type(err).__name__}")
             return 1
         print(f"Account eliminati di cui ho cancellato i dati rimasti: {removed}")
+        if errors:
+            kinds = ", ".join(sorted(set(errors)))
+            print(f"::error::Pulizia non riuscita per {len(errors)} account (riprovo al prossimo giro): {kinds}")
+            return 1
         return 0
 
     if args.command == "prepare":

@@ -54,6 +54,8 @@ Future<void> _signOut(BuildContext context, AccountStore account) async {
 }
 
 Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
+  final user = account.user; // the one of the question: it may change while the windows are open
+  if (user == null) return;
   final ok = await askConfirm(
     context,
     title: 'Eliminare l’account?',
@@ -66,17 +68,17 @@ Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
   var deleted = false;
   Future<void> delete() async {
     try {
-      await account.deleteAccount();
+      await account.deleteAccount(user.uid);
     } on ReauthNeeded catch (need) {
       // Firebase wants a recent sign-in: Google's window, or the password, then again
       String? password;
       if (!need.google) {
         if (!context.mounted) return;
-        password = await _askPassword(context, account.user?.email ?? '');
+        password = await _askPassword(context, user.email);
         if (password == null) return; // closed: nothing deleted
       }
-      await account.reauthenticate(password: password);
-      await account.deleteAccount();
+      await account.reauthenticate(user.uid, password: password);
+      await account.deleteAccount(user.uid);
     }
     deleted = true;
   }
