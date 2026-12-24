@@ -86,7 +86,7 @@ class NotificationStore extends ChangeNotifier {
 
   /// La copia sul telefono, i dati nuovi, i voti e la scelta delle notifiche
   /// possono arrivare in qualsiasi ordine. Si legge sempre l'ultimo stato.
-  /// Contano solo i cinema seguiti, come nel server (for_account in app/push.py): così un
+  /// Contano solo i cinema seguiti, come nel server (for_account in app/services/news.py): così un
   /// film annunciato qui a mezzanotte non arriva di nuovo con il giro notturno.
   void watchReleases(DataStore store, PersonalStore personal) {
     final alarms = _alarms;

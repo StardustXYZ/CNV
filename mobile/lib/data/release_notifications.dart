@@ -34,7 +34,7 @@ class ReleaseNotice {
   }
 }
 
-/// Come in app/push.py, prima i V. Un annuncio senza orari e un ritorno
+/// Come in app/services/news.py, prima i V. Un annuncio senza orari e un ritorno
 /// in sala dopo una vecchia proiezione non sono prime uscite.
 List<ReleaseNotice> releasePlan(CnvData data, String today, String mode, Map<int, String> votes) {
   if (mode != 'all' && mode != 'v') return [];

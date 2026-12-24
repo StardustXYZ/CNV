@@ -7,7 +7,7 @@ stop before that day has been left out of the days already published: it is leav
 
 The guess is kept for each cinema. A film is in its last days for an account when it is
 leaving every cinema that the account follows and that still shows it; its last day is the
-latest of those (app/push.py). Events are left out (they last a few days by nature).
+latest of those (app/services/news.py). Events are left out (they last a few days by nature).
 """
 
 from __future__ import annotations

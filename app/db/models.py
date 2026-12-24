@@ -126,7 +126,7 @@ class FilmMerge(Base):
 
 
 class FilmAnnounced(Base):
-    """The phones were told that the film arrived at this cinema (app/push.py).
+    """The phones were told that the film arrived at this cinema (app/services/news.py).
 
     One row per cinema, because each account follows its own: who does not follow the first
     cinema that had the film is told when it reaches one it follows. The row goes away when
@@ -153,7 +153,7 @@ class LeavingGuess(Base):
     The rows with the same ``batch`` are one picture of the film: every cinema that still
     shows it, with its last day there, or None where it stays. A new picture is kept only
     when it changes. Each account looks at the cinemas it follows, so the pictures already
-    announced say who was told (app/push.py); the guesses are also checked afterwards
+    announced say who was told (app/services/news.py); the guesses are also checked afterwards
     (``python -m app.push verifica``).
     """
 
