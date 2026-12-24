@@ -11,6 +11,8 @@ TTL_FCM = timedelta(hours=12)  # a phone switched off for longer gets nothing: b
 
 RETRY = "da_rimandare"  # utenti/{uid}/da_rimandare: the notices a phone did not get
 
+REQUESTS = "richieste"  # utenti/{uid}/richieste: the cinemas asked for with "Manca un cinema?"
+
 
 def is_admitted(verified: bool) -> bool:
     """The same check as the Firestore rules (firebase/firestore.rules): anyone can make an
@@ -50,8 +52,9 @@ class FirebaseClient:
         return True
 
     def delete_account_data(self, uid: str) -> None:
-        """The phones and the notices to send again first, then the document: nothing is left."""
-        for name in ("telefoni", RETRY):
+        """The phones, the cinemas asked for and the notices to send again first, then the
+        document: nothing is left."""
+        for name in ("telefoni", REQUESTS, RETRY):
             for ref in self._db.collection(f"utenti/{uid}/{name}").list_documents():
                 ref.delete()
         self._db.document(f"utenti/{uid}").delete()
@@ -84,6 +87,11 @@ class FirebaseClient:
     def kept_for_later(self) -> list[tuple[str, str, dict]]:
         return [(snap.reference.parent.parent.id, snap.id, snap.to_dict() or {})
                 for snap in self._db.collection_group(RETRY).stream()]
+
+    def cinema_requests(self) -> list[tuple[str, dict]]:
+        """(uid, request) of every cinema asked for, from all the accounts."""
+        return [(snap.reference.parent.parent.id, snap.to_dict() or {})
+                for snap in self._db.collection_group(REQUESTS).stream()]
 
     def forget_kept(self, uid: str, key: str) -> None:
         self._db.document(f"utenti/{uid}/{RETRY}/{key}").delete()

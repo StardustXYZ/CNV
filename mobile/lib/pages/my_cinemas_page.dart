@@ -10,6 +10,7 @@ import '../data/position.dart';
 import '../data/repository.dart';
 import '../theme.dart';
 import '../widgets/cinema_map.dart';
+import '../widgets/cinema_request_sheet.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/wide.dart';
@@ -130,6 +131,14 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
           onPressed: _saving || _on.isEmpty ? null : _save,
           child: Text(widget.first ? 'Continua' : 'Salva'),
         );
+        final missing = Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, CnvSizes.touchTarget)),
+            onPressed: () => openCinemaRequests(context),
+            child: const Text('Manca un cinema?'),
+          ),
+        );
         final content = [
           if (widget.first || wide) ...[title, const SizedBox(height: 10)],
           if (widget.first) ...[
@@ -153,6 +162,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
               'Dei cinema spenti non vedi spettacoli e annunci, e non ricevi notifiche. I tuoi voti restano. Almeno uno deve essere acceso.',
               style: CnvText.secondary,
             ),
+            if (!(wide && map)) missing,
           ],
         ];
         final Widget body;
@@ -162,6 +172,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
             side: [
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: content),
               button,
+              if (!widget.first) missing, // under the button, that stays in sight
             ],
             main: [SizedBox(height: math.max(160, math.min(590, height - 140)), child: _map(cinemas))],
           );

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 
 let env;
 
@@ -158,4 +158,56 @@ test("i cinema non seguiti sono un elenco, e non toccano il resto", async () => 
     await assertFails(setDoc(ref, { hiddenCinemas: { garden: true } }, { merge: true }));
     await assertFails(setDoc(ref, { hiddenCinemas: Array(101).fill("x") }, { merge: true }));
     await assertFails(setDoc(doc(as("capo"), "utenti/amico"), { hiddenCinemas: [] }, { merge: true })); // not someone else's
+});
+
+const ASKED = () => ({ name: "Cinema Santa Chiara", town: "Rende", url: "https://www.santachiara.example/film", created: serverTimestamp() });
+
+test("ognuno chiede i suoi cinema, li rilegge e li ritira", async () => {
+    const db = as("amico");
+    await assertSucceeds(setDoc(doc(db, "utenti/amico/richieste/1"), ASKED()));
+    const { url, ...noLink } = ASKED();
+    await assertSucceeds(setDoc(doc(db, "utenti/amico/richieste/10"), noLink));
+    const mine = await assertSucceeds(getDocs(collection(db, "utenti/amico/richieste")));
+    if (mine.size !== 2) throw new Error(`richieste: ${mine.size}`);
+    await assertSucceeds(deleteDoc(doc(db, "utenti/amico/richieste/1")));
+    await assertSucceeds(setDoc(doc(db, "utenti/amico/richieste/1"), ASKED())); // the place is free again
+});
+
+test("nessuno vede, scrive o ritira le richieste di un altro", async () => {
+    await seed("utenti/amico/richieste/1", { name: "Moderno", town: "Paola", created: new Date() });
+    for (const db of [as("capo"), anonymous(), as("amico", "amico@example.com", false)]) {
+        await assertFails(getDoc(doc(db, "utenti/amico/richieste/1")));
+        await assertFails(getDocs(collection(db, "utenti/amico/richieste")));
+        await assertFails(setDoc(doc(db, "utenti/amico/richieste/2"), ASKED()));
+        await assertFails(deleteDoc(doc(db, "utenti/amico/richieste/1")));
+    }
+});
+
+test("al massimo dieci richieste, e una mandata non si cambia", async () => {
+    const db = as("amico");
+    for (const bad of ["0", "11", "01", "a", "1a", "100"]) {
+        await assertFails(setDoc(doc(db, `utenti/amico/richieste/${bad}`), ASKED()));
+    }
+    await assertSucceeds(setDoc(doc(db, "utenti/amico/richieste/1"), ASKED()));
+    await assertFails(setDoc(doc(db, "utenti/amico/richieste/1"), { ...ASKED(), name: "Altro" }));
+    await assertFails(updateDoc(doc(db, "utenti/amico/richieste/1"), { town: "Paola" }));
+});
+
+test("una richiesta ha testi corti e un link https", async () => {
+    const ref = doc(as("amico"), "utenti/amico/richieste/1");
+    const bad = [
+        { name: "" }, { name: "  " }, { name: "x".repeat(81) }, { name: 5 }, { name: "a\u001b[2Jb" }, { name: "a\nb" },
+        { town: "" }, { town: "x".repeat(61) }, { town: " Rende" }, { town: null },
+        { url: "" }, { url: "http://a.it" }, { url: "javascript:alert(1)" }, { url: "https://" }, { url: "https://noto.it@altro.it" }, { url: "https://a/b.it" }, { url: "https://a b.it" },
+        { url: "https://a.it/\n" }, { url: `https://a.it/${"x".repeat(300)}` }, { url: 1 },
+        { created: new Date(0) }, { created: "oggi" }, { altro: 1 },
+    ];
+    for (const change of bad) await assertFails(setDoc(ref, { ...ASKED(), ...change }));
+    for (const gone of ["name", "town", "created"]) {
+        const some = ASKED();
+        delete some[gone];
+        await assertFails(setDoc(ref, some));
+    }
+    await assertSucceeds(setDoc(ref, { ...ASKED(), name: "Così è, l'Odeon n° 2", town: "Città" }));
+    await assertSucceeds(setDoc(doc(as("amico"), "utenti/amico/richieste/2"), { ...ASKED(), url: "https://a.it?x=1@2#b" }));
 });

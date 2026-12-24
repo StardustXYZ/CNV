@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'cinema_requests.dart';
 import 'my_cinemas.dart';
 import 'personal.dart';
 
@@ -77,6 +78,9 @@ abstract class AccountBackend {
   /// The cinemas [uid] does not follow (utenti/{uid}.hiddenCinemas).
   CinemaRemote cinemaRemote(String uid);
 
+  /// The cinemas [uid] asked for (utenti/{uid}/richieste).
+  RequestRemote requestRemote(String uid);
+
   /// Notifications: the account's choice (utenti/{uid}.notify) and its phones.
   Future<String?> notifyMode(String uid);
   Future<void> setNotifyMode(String uid, String mode);
@@ -88,7 +92,7 @@ abstract class AccountBackend {
   Future<void> saveLocalReleases(String uid, String phone, Map<String, String> dates, String today);
   Future<void> removePhone(String uid, String phone);
 
-  /// Deletes the account's data in Firestore (votes, phones) and the account itself.
+  /// Deletes the account's data in Firestore (votes, phones, cinemas asked for) and the account itself.
   /// Throws [ReauthNeeded], with nothing deleted yet, when Firebase wants a recent sign-in first.
   Future<void> deleteAccount();
 }
@@ -123,6 +127,9 @@ class AccountStore extends ChangeNotifier {
 
   /// Where the cinemas chosen by [uid] are kept in the account.
   CinemaRemote? cinemasFor(String uid) => _backend?.cinemaRemote(uid);
+
+  /// Where the cinemas asked for by [uid] are kept in the account.
+  RequestRemote? requestsFor(String uid) => _backend?.requestRemote(uid);
 
   void _onUser(AccountUser? u) {
     final changed = u?.uid != user?.uid || u?.verified != user?.verified;

@@ -86,6 +86,8 @@ Titoli, locandine e anni vengono da [TMDB](https://www.themoviedb.org/). Le rich
 
 In `config/cinemas.yaml` aggiungi una voce con `slug`, `name`, `url` e lo `scraper` da usare. Se il cinema usa 18tickets basta `scraper: 18tickets`; per un sito diverso serve un nuovo scraper in `app/scrapers/`. Il campo `aliases` contiene i nomi con cui altri siti chiamano quel cinema. I campi `lat` e `lon` (facoltativi) mettono il cinema sulla mappa dell'app e servono per la distanza.
 
+I cinema chiesti dagli utenti con "Manca un cinema?" si leggono dal PC con `python -m app.richieste --chiave <file della chiave di Firebase>` (serve `pip install -e ".[push]"`): nome, paese, link e quante persone lo chiedono, mai chi. Non va lanciato su GitHub, il cui registro è pubblico; i link li scrivono gli utenti, quindi guarda l'indirizzo prima di aprirlo.
+
 ## Aggiornamento dei dati (sync)
 
 Ogni aggiornamento legge le programmazioni e le pagine "prossimamente", abbina i nuovi film a TMDB, unisce i doppioni e ricalcola lo stato di ogni film. Il database di riferimento è nel ramo `dati` di GitHub e lo aggiorna il workflow **Aggiorna CNV per il telefono** ogni notte (e a mano da Actions → Run workflow).

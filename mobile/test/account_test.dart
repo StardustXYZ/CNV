@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cnv/data/account.dart';
+import 'package:cnv/data/cinema_requests.dart';
 import 'package:cnv/data/my_cinemas.dart';
 import 'package:cnv/data/personal.dart';
 import 'package:cnv/data/repository.dart';
@@ -16,6 +17,32 @@ import 'personal_test.dart' show MemoryPersonal;
 import 'programme_test.dart' show sample;
 import 'sync_test.dart' show FakeCloud, FakeRemote;
 import 'widget_test.dart' show storeWith;
+
+/// The requests of an account, as the rules keep them: ids from 1 to 10, never overwritten.
+class FakeRequests implements RequestRemote {
+  final docs = <String, CinemaRequest>{};
+  bool offline = false;
+  bool answerLost = false; // written, but the answer does not come back
+  Completer<void>? slow;
+
+  @override
+  Future<List<CinemaRequest>> fetch() async => offline ? throw Exception('unavailable') : [...docs.values];
+
+  @override
+  Future<void> send(CinemaRequest request) async {
+    await slow?.future;
+    if (offline || docs.containsKey(request.id)) throw Exception('unavailable');
+    docs[request.id] = request;
+    if (answerLost) throw Exception('deadline-exceeded');
+  }
+
+  @override
+  Future<void> withdraw(CinemaRequest request) async {
+    if (offline) throw Exception('unavailable');
+    if (docs[request.id] != request) throw const AccountError('Riprova: l’elenco delle richieste era cambiato.');
+    docs.remove(request.id);
+  }
+}
 
 /// Firebase as the rules would answer: every account with a confirmed e-mail is in.
 class FakeBackend implements AccountBackend {
@@ -104,6 +131,11 @@ class FakeBackend implements AccountBackend {
   @override
   CinemaRemote cinemaRemote(String uid) => FakeCinemaRemote(cinemas, uid);
 
+  final requests = <String, FakeRequests>{}; // uid -> the cinemas asked for
+
+  @override
+  RequestRemote requestRemote(String uid) => requests[uid] ??= FakeRequests();
+
   final notify = <String, String>{}; // uid -> choice
   final phones = <String, Map<String, String>>{}; // uid -> phone -> token
   final localReleases = <String, Map<String, String>>{};
@@ -151,6 +183,7 @@ class FakeBackend implements AccountBackend {
     notify.remove(uid);
     lastDaysOn.remove(uid);
     cinemas.hidden.remove(uid);
+    requests.remove(uid);
     cloud.docs.remove(uid);
     deleted.add(uid);
     _set(null);

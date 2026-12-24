@@ -1,8 +1,8 @@
 # Store: privacy, sicurezza dei dati, account di prova
 
 Risposte pronte da copiare nelle console di Google Play e App Store Connect.
-Le ho ricavate dal codice di CNV v1.2.0 (dicembre 2026): Firebase Auth, Firestore, Firebase
-Cloud Messaging, Google Sign-In. Niente Analytics, niente Crashlytics, niente pubblicità.
+Le ho ricavate dal codice di CNV v1.2.0+45 (dicembre 2026): Firebase Auth, Firestore, Firebase
+Cloud Messaging, Google Sign-In, mappa di OpenStreetMap, posizione approssimativa. Niente Analytics, niente Crashlytics, niente pubblicità.
 Se aggiungi una di queste cose, le risposte cambiano.
 
 ## Prima di tutto
@@ -33,7 +33,7 @@ Se aggiungi una di queste cose, le risposte cambiano.
 | Informazioni personali → Indirizzo email | email dell'account | Gestione dell'account, Funzionalità dell'app |
 | Informazioni personali → Nome | nome, solo se entri con Google | Gestione dell'account |
 | Informazioni personali → ID utente | l'ID dell'account Firebase | Gestione dell'account, Funzionalità dell'app |
-| Attività nelle app → Altri contenuti generati dagli utenti | voti, film visti con giorno e cinema, cosa hai portato su Letterboxd | Funzionalità dell'app |
+| Attività nelle app → Altri contenuti generati dagli utenti | voti, film visti con giorno e cinema, cosa hai portato su Letterboxd, cinema chiesti con "Manca un cinema?" (nome, paese, link) | Funzionalità dell'app |
 | ID dispositivo o altri ID → ID dispositivo o altri ID | il codice del telefono per le notifiche (token FCM) | Funzionalità dell'app (notifiche) |
 
 **Non** spuntare: posizione, contatti, foto, file, cronologia di navigazione, diagnostica, dati
@@ -42,13 +42,20 @@ finanziari, salute.
 Nota: la scelta delle notifiche ("tutti i film", "solo i V", "ultimi giorni"), come quella dei cinema seguiti, è un'impostazione
 dell'account: rientra nei contenuti dell'utente, non serve un tipo a parte.
 
+**Posizione: perché non si spunta.** L'app chiede solo il permesso approssimativo (`ACCESS_COARSE_LOCATION`),
+legge la posizione dopo il tocco su "Usa la mia posizione" e la usa sul telefono per ordinare i cinema. Non la
+salva e non la manda a nessuno, e per Google un dato che resta sul dispositivo non è "raccolto". La mappa inquadra
+sempre i cinema, mai l'utente: i server di OpenStreetMap vedono l'indirizzo IP e la zona di mappa guardata.
+Se un giorno la posizione uscisse dal telefono, questa risposta va cambiata. Le definizioni vanno ricontrollate
+nella console al momento dell'invio.
+
 ## Apple: etichette della privacy (App Store Connect → Privacy dell'app)
 
 - **Dati usati per tracciarti:** nessuno.
 - **Dati collegati alla tua identità** (tutti con scopo *Funzionalità dell'app*):
   - Informazioni di contatto → Indirizzo email; Nome
   - Identificatori → ID utente; ID dispositivo (il token delle notifiche: dichiararlo è la scelta prudente)
-  - Contenuti dell'utente → Altri contenuti dell'utente (voti e film visti)
+  - Contenuti dell'utente → Altri contenuti dell'utente (voti, film visti e cinema chiesti)
 - **Dati non collegati alla tua identità:** nessuno.
 
 Risposta alla domanda "Usate i dati per tracciare?": No. Niente IDFA, quindi niente richiesta

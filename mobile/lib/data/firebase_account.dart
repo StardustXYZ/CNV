@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'account.dart';
+import 'cinema_requests.dart';
 import 'my_cinemas.dart';
 import 'personal.dart';
 
@@ -116,6 +117,9 @@ class FirebaseAccountBackend implements AccountBackend {
   CinemaRemote cinemaRemote(String uid) => FirebaseCinemaRemote(_db.doc('utenti/$uid'));
 
   @override
+  RequestRemote requestRemote(String uid) => FirebaseRequestRemote(_db.collection('utenti/$uid/richieste'));
+
+  @override
   Future<String?> notifyMode(String uid) async {
     final snap = await _db.doc('utenti/$uid').get();
     final mode = snap.data()?['notify'];
@@ -211,6 +215,14 @@ class FirebaseAccountBackend implements AccountBackend {
       }
     }
     try {
+      final asked = await _db.collection('utenti/${user.uid}/richieste').get();
+      for (final request in asked.docs) {
+        await request.reference.delete();
+      }
+    } on FirebaseException catch (err) {
+      debugPrint('Richieste non cancellate: ${err.code}'); // the votes are gone: go on, the cleanup takes these
+    }
+    try {
       await user.delete();
     } on FirebaseAuthException catch (err) {
       if (err.code == 'requires-recent-login') {
@@ -297,4 +309,48 @@ class FirebaseCinemaRemote implements CinemaRemote {
   @override
   Future<void> send(Set<String> hidden) =>
       _doc.set({'hiddenCinemas': [...hidden]..sort()}, SetOptions(merge: true));
+}
+
+/// The cinemas asked for, one document each. Written with transactions, that need the
+/// connection: a plain write would wait on the phone and leave on its own later.
+class FirebaseRequestRemote implements RequestRemote {
+  FirebaseRequestRemote(this._requests);
+
+  final CollectionReference<Map<String, dynamic>> _requests;
+
+  static const _wait = Duration(seconds: 15);
+
+  @override
+  Future<List<CinemaRequest>> fetch() async {
+    final found = await _requests.get(const GetOptions(source: Source.server)).timeout(_wait);
+    return [
+      for (final doc in found.docs)
+        if (doc.data() case {'name': final String name, 'town': final String town})
+          CinemaRequest(id: doc.id, name: name, town: town, url: switch (doc.data()['url']) { final String url => url, _ => null }),
+    ]..sort((a, b) => (int.tryParse(a.id) ?? 0) - (int.tryParse(b.id) ?? 0));
+  }
+
+  @override
+  Future<void> send(CinemaRequest request) => _requests.firestore.runTransaction((t) async {
+        final ref = _requests.doc(request.id);
+        // Sent meanwhile from another phone: the rules would refuse it anyway
+        if ((await t.get(ref)).exists) throw const AccountError('Riprova: l’elenco delle richieste era cambiato.');
+        t.set(ref, {
+          'name': request.name,
+          'town': request.town,
+          'url': ?request.url,
+          'created': FieldValue.serverTimestamp(),
+        });
+      }, timeout: _wait);
+
+  @override
+  Future<void> withdraw(CinemaRequest request) => _requests.firestore.runTransaction((t) async {
+        final ref = _requests.doc(request.id);
+        final saved = (await t.get(ref)).data();
+        if (saved == null) return; // already taken back
+        if (saved['name'] != request.name || saved['town'] != request.town || saved['url'] != request.url) {
+          throw const AccountError('Riprova: l’elenco delle richieste era cambiato.');
+        }
+        t.delete(ref);
+      }, timeout: _wait);
 }

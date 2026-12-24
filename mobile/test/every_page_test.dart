@@ -250,6 +250,16 @@ void main() {
       expect(find.text('NOTIFICHE'), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
+      await tap(find.text('I miei cinema'), 'I miei cinema');
+      await tap(find.text('Manca un cinema?'), 'Manca un cinema?');
+      await tester.enterText(find.byKey(const ValueKey('Nome')), 'Cinema Teatro Comunale di San Giovanni');
+      await tester.enterText(find.byKey(const ValueKey('Paese')), 'San Giovanni in Fiore');
+      await tap(find.text('Manda la richiesta'), 'Manca un cinema?, mandata');
+      expect(find.text('Ritira'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+      }
       await tap(find.text('Esci'), 'conferma di uscita');
       await tap(find.text('Annulla'), 'Profilo con l’account');
       await tap(find.text('Elimina l’account'), 'conferma di eliminazione');

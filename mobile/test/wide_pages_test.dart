@@ -30,7 +30,7 @@ final _google = find.ancestor(of: find.text('Accedi con Google'), matching: find
 void main() {
   testWidgets('Privacy on a PC: a column in the middle', (tester) async {
     await _open(tester, 1400, (_) => const PrivacyPage());
-    final text = tester.getRect(find.textContaining('Se attivi le notifiche'));
+    final text = tester.getRect(find.textContaining('La posizione è facoltativa'));
     expect(text.left, 340);
     expect(text.width, lessThanOrEqualTo(720));
   });

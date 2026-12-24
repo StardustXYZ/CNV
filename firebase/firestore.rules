@@ -30,6 +30,24 @@ service cloud.firestore {
       allow create, update: if isUser(uid) && validPhone(phone, request.resource.data);
     }
 
+    // The cinemas the account asks for ("Manca un cinema?"): at most ten, because the rules
+    // cannot count the documents, so their names go from 1 to 10. Sent or taken back, never
+    // changed. Read by hand with app/richieste.py
+    match /utenti/{uid}/richieste/{number} {
+      allow read, delete: if isUser(uid);
+      allow create: if isUser(uid) && number.matches('^([1-9]|10)$') && validRequest(request.resource.data);
+    }
+
+    // The link is only kept: nothing opens it by itself. Texts without invisible characters
+    function validRequest(r) {
+      return r.keys().hasOnly(['name', 'town', 'url', 'created'])
+        && r.name is string && r.name.size() <= 80 && r.name.matches('^[^\\pC\\pZ]([^\\pC]*[^\\pC\\pZ])$')
+        && r.town is string && r.town.size() <= 60 && r.town.matches('^[^\\pC\\pZ]([^\\pC]*[^\\pC\\pZ])$')
+        && (!('url' in r) || (r.url is string && r.url.size() <= 300
+            && r.url.matches('^https://[^\\pC\\pZ/?#@]+[.][^\\pC\\pZ/?#@]+([/?#][^\\pC\\pZ]*)?$')))
+        && r.created == request.time;
+    }
+
     // The same shape as the copy of the votes: maps by film code, plus when it was saved.
     // The rules check the whole document that results from a write: a vote that is not
     // V, ? or S (✓), once stored, would make every later write of that account fail.
