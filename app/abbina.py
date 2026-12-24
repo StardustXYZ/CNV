@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db.models import Film
-from app.services.matching import STATUS_NOT_FOUND, STATUS_REVIEW, ScoredCandidate, search_manual
+from app.services.tmdb_search import STATUS_NOT_FOUND, STATUS_REVIEW, ScoredCandidate, search_manual
 from app.services.overrides import OVERRIDES_PATH, save_override
 from app.services.tmdb import TmdbClient, TmdbMovie
 

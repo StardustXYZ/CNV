@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import abbina
 from app.db.models import Base, Film
-from app.services.matching import MatchReport
+from app.services.tmdb_search import MatchReport
 from app.services.overrides import apply_overrides, load_overrides, save_override
 from app.services.tmdb import TmdbMovie
 

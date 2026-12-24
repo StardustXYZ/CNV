@@ -10,21 +10,21 @@ import pytest
 from app.config import CinemaConfig
 from app.db.models import DailySnapshot, Film, FilmAlias, FilmMerge, Showtime
 from app.scrapers.base import ShowtimeData
-from app.services.matching import (
+from app.services.matching import match_pending_films
+from app.services.merging import merge_same_titles
+from app.services.sync import run_sync
+from app.services.tmdb import TmdbClient, TmdbMovie
+from app.services.titles import normalize_title
+from app.services.tmdb_search import (
     STATUS_MATCHED,
     STATUS_NOT_FOUND,
     STATUS_REVIEW,
     MatchReport,
     build_search_query,
     decide,
-    match_pending_films,
-    merge_same_titles,
     score_candidates,
     search_candidates,
 )
-from app.services.sync import run_sync
-from app.services.tmdb import TmdbClient, TmdbMovie
-from app.services.titles import normalize_title
 
 TODAY = date(2026, 10, 23)
 
@@ -315,7 +315,7 @@ async def test_unexpected_tmdb_error_skips_only_that_film(db):
 
 
 def test_merge_is_recorded_and_ids_are_not_reused(db):
-    from app.services.matching import merge_films
+    from app.services.merging import merge_films
     from app.services.films import get_or_create_film as _get_or_create_film
 
     first, _ = _get_or_create_film(db, "PRIMO", TODAY)
@@ -401,7 +401,7 @@ def _details(tmdb_id: int, runtime: int, genre: str) -> TmdbMovie:
 
 @pytest.mark.asyncio
 async def test_fill_film_details(db):
-    from app.services.matching import MatchReport, fill_film_details
+    from app.services.film_details import fill_film_details
 
     def film(title, tmdb_id, status="abbinato", programme="in_sala", details_for=None, credits_for=None):
         f = Film(raw_title=title, normalized_title=title.lower(), tmdb_id=tmdb_id, tmdb_match_status=status,
@@ -440,7 +440,7 @@ async def test_fill_film_details(db):
 
 @pytest.mark.asyncio
 async def test_fill_film_details_stops_when_tmdb_does_not_answer(db):
-    from app.services.matching import MatchReport, fill_film_details
+    from app.services.film_details import fill_film_details
 
     for tmdb_id in (20, 21):
         db.add(Film(raw_title=f"F{tmdb_id}", normalized_title=f"f{tmdb_id}", tmdb_id=tmdb_id,
@@ -482,7 +482,7 @@ def test_merge_keeps_what_was_already_announced(db):
     from datetime import date
 
     from app.db.models import Cinema, Film, FilmAnnounced, LeavingGuess
-    from app.services.matching import merge_films
+    from app.services.merging import merge_films
 
     cinemas = [Cinema(slug=s, name=s, url="") for s in ("andromeda", "garden")]
     old, new = (Film(raw_title=t, normalized_title=t, status="in_sala") for t in ("dune", "dune 3"))

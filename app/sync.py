@@ -15,9 +15,9 @@ from app.config import settings
 from app.db.engine import SessionLocal, init_db
 from app.db.models import Film
 from app.logging_setup import configure_logging
-from app.services.matching import MatchReport
 from app.services.runner import SyncAlreadyRunning, run_full_sync
 from app.services.sync import SyncResult
+from app.services.tmdb_search import MatchReport
 
 
 def _setup_stdout_encoding() -> None:

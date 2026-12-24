@@ -15,12 +15,15 @@ from app.db.models import Cinema, Film, Showtime, SyncRun
 from app.scrapers import SCRAPER_REGISTRY
 from app.scrapers.base import ShowtimeData
 from app.services.coming_soon import ComingSoonBatch, apply_coming_soon, fetch_coming_soon
+from app.services.film_details import fill_film_details
 from app.services.film_status import SyncChange, films_kept_by_failed_cinemas, update_statuses
-from app.services.matching import MatchReport, fill_film_details, match_pending_films, merge_same_titles
+from app.services.matching import match_pending_films
+from app.services.merging import merge_same_titles
 from app.services.overrides import apply_overrides
 from app.services.schedule import show_datetime
 from app.services.showtimes import record_snapshots, store_showtimes
 from app.services.tmdb import MovieSearcher
+from app.services.tmdb_search import MatchReport
 
 logger = logging.getLogger(__name__)
 

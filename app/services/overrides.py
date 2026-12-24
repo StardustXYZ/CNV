@@ -17,7 +17,8 @@ import yaml
 
 from app.config import ROOT_DIR
 from app.db.models import Film
-from app.services.matching import STATUS_MANUAL, MatchReport, confirm_match
+from app.services.matching import confirm_match
+from app.services.tmdb_search import STATUS_MANUAL, MatchReport
 
 logger = logging.getLogger(__name__)
 
