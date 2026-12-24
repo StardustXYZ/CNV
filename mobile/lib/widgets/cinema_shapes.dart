@@ -172,35 +172,6 @@ class FilmStripPainter extends CustomPainter {
   bool shouldRepaint(FilmStripPainter old) => old.color != color;
 }
 
-/// The light of a projector behind the poster of a film: still, from above, and gone before the
-/// text under it. The measures are those of the approved drawing, from the corner of the poster.
-class ProjectorBeam extends CustomPainter {
-  const ProjectorBeam(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const top = -109.0, bottom = 231.0;
-    final light = Path()
-      ..addPolygon(const [Offset(84, top), Offset(108, top), Offset(192, bottom), Offset(0, bottom)], true);
-    canvas.drawPath(
-      light,
-      Paint()
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.3), color.withValues(alpha: 0)],
-          stops: const [0, 0.88],
-        ).createShader(const Rect.fromLTRB(0, top, 192, bottom)),
-    );
-  }
-
-  @override
-  bool shouldRepaint(ProjectorBeam old) => old.color != color;
-}
-
 /// A film reel, on the empty pages: the round case with five holes and the hub.
 class FilmReel extends StatelessWidget {
   const FilmReel({super.key});

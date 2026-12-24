@@ -71,10 +71,11 @@ class Poster extends StatelessWidget {
 
 /// "2026 · Commedia · 1h 54m", plus "Evento" for special screenings.
 class FilmMeta extends StatelessWidget {
-  const FilmMeta({super.key, required this.film, this.style});
+  const FilmMeta({super.key, required this.film, this.style, this.badge});
 
   final Film film;
   final TextStyle? style; // the grey secondary text when not given
+  final Color? badge; // of "Evento"; the color of the theme when not given
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +91,7 @@ class FilmMeta extends StatelessWidget {
       children: [
         if (parts.isNotEmpty) Text(parts.join(' · '), style: style ?? CnvText.secondary),
         if (film.event)
-          const EventBadge(),
+          EventBadge(color: badge),
       ],
     );
   }
@@ -98,13 +99,15 @@ class FilmMeta extends StatelessWidget {
 
 /// "Evento", next to the special screenings.
 class EventBadge extends StatelessWidget {
-  const EventBadge({super.key});
+  const EventBadge({super.key, this.color});
+
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(border: Border.all(color: CnvColors.accent), borderRadius: BorderRadius.circular(4)),
-        child: Text('Evento', style: TextStyle(fontSize: 11, color: CnvColors.accent)),
+        decoration: BoxDecoration(border: Border.all(color: color ?? CnvColors.accent), borderRadius: BorderRadius.circular(4)),
+        child: Text('Evento', style: TextStyle(fontSize: 11, color: color ?? CnvColors.accent)),
       );
 }
 

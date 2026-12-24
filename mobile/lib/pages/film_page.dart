@@ -9,9 +9,9 @@ import '../data/schedule.dart';
 import '../theme.dart';
 import '../widgets/bottom_padding.dart';
 import '../widgets/cinema_motion.dart';
-import '../widgets/cinema_shapes.dart';
 import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
+import '../widgets/poster_glow.dart';
 import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'cinema_page.dart';
@@ -44,7 +44,19 @@ class _FilmPageState extends State<FilmPage> {
   static const _gap = 16.0; // between one part of the page and the next
 
   String? _day; // null: the first one with shows
+  final _scrolled = ValueNotifier(0.0); // the colors behind the poster follow the page
   bool _wide = false; // on a PC: two columns, the margins are those of the columns
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification scroll) {
+    if (scroll.depth == 0) _scrolled.value = scroll.metrics.pixels;
+    return false;
+  }
 
   /// A part of the page, with its margins.
   Widget _block(Widget child, {double top = 0, double gap = _gap}) {
@@ -74,7 +86,7 @@ class _FilmPageState extends State<FilmPage> {
         _wide = isWide(context);
         // The film: poster, votes, credits and plot
         final about = [
-          _block(_heading(context, film, status), top: _wide ? 8 : 26), // room for the light above the poster
+          _block(_heading(context, film, status), top: 8),
           _block(VoteButtons(film: film, data: store.data!, today: today, hidden: store.myCinemas.hidden, look: VoteLook.tall)),
           if (film.director != null || film.cast != null || film.plot != null)
             _block(
@@ -141,35 +153,53 @@ class _FilmPageState extends State<FilmPage> {
         return Title(
           title: '${film.title} · CNV',
           color: CnvColors.background,
-          child: Scaffold(
-            appBar: AppBar(
-              toolbarHeight: 60,
-              titleSpacing: 0,
-              title: const Text('Film'),
-              actions: [
-                Builder(
-                  builder: (context) => IconButton(
-                    tooltip: 'Condividi',
-                    icon: const Icon(Icons.share_outlined, size: 20),
-                    onPressed: () => _share(context, film),
+          child: ColoredBox(
+            color: CnvColors.background,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: switch (film.poster) {
+                      final url? => PosterGlow(url: url, scrolled: _scrolled),
+                      null => const SizedBox.shrink(),
+                    },
                   ),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-            body: ClapRefresh(
-              onRefresh: store.refresh,
-              // On a PC: the film on the left, the shows on the right
-              child: _wide
-                  ? WideColumns(
-                      sideWidth: null,
-                      side: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: about)],
-                      main: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: where)],
-                    )
-                  : ListView(
-                      padding: EdgeInsets.only(top: 8, bottom: BottomPadding.of(context, minimum: 24)),
-                      children: [...about, ...where],
+                  Scaffold(
+                    backgroundColor: Colors.transparent,
+                    appBar: AppBar(
+                      toolbarHeight: 60,
+                      backgroundColor: Colors.transparent,
+                      titleSpacing: 0,
+                      title: const Text('Film'),
+                      actions: [
+                        Builder(
+                          builder: (context) => IconButton(
+                            tooltip: 'Condividi',
+                            icon: const Icon(Icons.share_outlined, size: 20),
+                            onPressed: () => _share(context, film),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                     ),
+                    body: ClapRefresh(
+                      onRefresh: store.refresh,
+                      // On a PC: the film on the left, the shows on the right
+                      child: _wide
+                          ? WideColumns(
+                              sideWidth: null,
+                              side: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: about)],
+                              main: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: where)],
+                            )
+                          : ListView(
+                              padding: EdgeInsets.only(top: 8, bottom: BottomPadding.of(context, minimum: 24)),
+                              children: [...about, ...where],
+                            ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -182,7 +212,7 @@ class _FilmPageState extends State<FilmPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        CustomPaint(painter: ProjectorBeam(CnvColors.text), child: Poster(url: film.poster, width: 129)),
+        Poster(url: film.poster, width: 129),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
@@ -192,7 +222,7 @@ class _FilmPageState extends State<FilmPage> {
                 Text(
                   status.toUpperCase(),
                   semanticsLabel: status,
-                  style: CnvText.small.copyWith(fontWeight: FontWeight.w600, letterSpacing: 1.4, color: CnvColors.accent),
+                  style: CnvText.small.copyWith(fontWeight: FontWeight.w600, letterSpacing: 1.4, color: CnvColors.text),
                 ),
                 const SizedBox(height: 6),
               ],
@@ -201,11 +231,12 @@ class _FilmPageState extends State<FilmPage> {
                 child: Text(film.title.toUpperCase(), semanticsLabel: film.title, style: CnvText.filmTitle),
               ),
               const SizedBox(height: 6),
-              FilmMeta(film: film, style: CnvText.body),
+              FilmMeta(film: film, style: CnvText.body, badge: CnvColors.text),
               if (film.tmdbId != null)
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
+                    foregroundColor: CnvColors.text,
                     textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                   onPressed: () => openLink(context, _tmdbPage(film)),

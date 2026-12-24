@@ -16,6 +16,7 @@ import '../widgets/film_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 import '../widgets/vote_buttons.dart';
+import '../widgets/wide.dart';
 import 'film_page.dart';
 import 'in_uscita_page.dart' show ComingCard;
 
@@ -76,8 +77,78 @@ class _CinemaPageState extends State<CinemaPage> {
         }.toList()
           ..sort();
         final about = [if (cinema?.city case final c?) c, if (salas.isNotEmpty) salas.join(', ')].join(' · ');
-        const margin = EdgeInsets.symmetric(horizontal: CnvSizes.pageMargin);
         const gap = SizedBox(height: 16);
+        final wide = isWide(context);
+        // The margins of a phone: on a PC those of the columns are enough
+        Widget block(List<Widget> parts) => Padding(
+              padding: EdgeInsets.symmetric(horizontal: wide ? 0 : CnvSizes.pageMargin),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: parts),
+            );
+
+        final sign = block([
+          MarqueeSign(text: cinema?.nameOnly ?? widget.slug),
+          if (about.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(about, style: CnvText.body.copyWith(color: CnvColors.textMuted)),
+          ],
+          if (cinema != null && cinema.url.isNotEmpty) ...[
+            gap,
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(64, 46),
+                foregroundColor: CnvColors.text,
+                side: BorderSide(color: CnvColors.border),
+              ),
+              onPressed: () => openLink(context, cinema.url),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Sito del cinema'),
+            ),
+          ],
+          NotUpdatedNotice(data: data, cinema: widget.slug),
+        ]);
+        final shows = [
+          if (days.isEmpty)
+            Padding(
+              padding: EdgeInsets.fromLTRB(CnvSizes.pageMargin, wide ? 0 : 30, CnvSizes.pageMargin, 0),
+              child: Text('Il sito del cinema non ha spettacoli in programma.',
+                  textAlign: TextAlign.center, style: TextStyle(color: CnvColors.textMuted)),
+            )
+          else ...[
+            if (!wide) gap,
+            DayRow(
+              margin: wide ? 0 : CnvSizes.pageMargin,
+              days: days,
+              today: programme.today,
+              selected: selected!,
+              onSelected: (d) => setState(() => _chosen = d),
+            ),
+            block([
+              const SizedBox(height: 12),
+              Text('Tocca un orario: si apre la pagina d’acquisto sul sito del cinema.', style: CnvText.secondary),
+              if (todayOver) ...[
+                const SizedBox(height: 12),
+                StatusNote(
+                  'Oggi non ci sono altri spettacoli: ecco quelli di ${formatDay(selected, programme.today)}.',
+                  tone: NoteTone.warn,
+                ),
+              ],
+              for (final f in films)
+                if (data.filmsById[f.key] case final film?) ...[
+                  gap,
+                  _CinemaFilmCard(film: film, bySala: f.value, store: widget.store, today: programme.day),
+                ],
+            ]),
+          ],
+        ];
+        final arriving = [
+          if (coming.isNotEmpty)
+            block([
+              SectionTitle('In arrivo qui', margin: EdgeInsets.only(top: wide ? 12 : 28, bottom: 8)),
+              Text('I film che questo cinema proietterà o annuncia.', style: CnvText.secondary),
+              const SizedBox(height: 12),
+              for (final c in coming) ComingCard(coming: c, today: programme.today, store: widget.store),
+            ]),
+        ];
 
         return Title(
           title: '${cinema?.name ?? widget.slug} · CNV',
@@ -86,84 +157,17 @@ class _CinemaPageState extends State<CinemaPage> {
             appBar: AppBar(title: const Text('Cinema')),
             body: ClapRefresh(
               onRefresh: widget.store.refresh,
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(0, 8, 0, BottomPadding.of(context, minimum: 24)),
-                children: [
-                  Padding(
-                    padding: margin,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        MarqueeSign(text: cinema?.nameOnly ?? widget.slug),
-                        if (about.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(about, style: CnvText.body.copyWith(color: CnvColors.textMuted)),
-                        ],
-                        if (cinema != null && cinema.url.isNotEmpty) ...[
-                          gap,
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(64, 46),
-                              foregroundColor: CnvColors.text,
-                              side: BorderSide(color: CnvColors.border),
-                            ),
-                            onPressed: () => openLink(context, cinema.url),
-                            icon: const Icon(Icons.open_in_new, size: 18),
-                            label: const Text('Sito del cinema'),
-                          ),
-                        ],
-                        NotUpdatedNotice(data: data, cinema: widget.slug),
-                      ],
-                    ),
-                  ),
-                  if (days.isEmpty)
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(CnvSizes.pageMargin, 30, CnvSizes.pageMargin, 0),
-                      child: Text('Il sito del cinema non ha spettacoli in programma.',
-                          textAlign: TextAlign.center, style: TextStyle(color: CnvColors.textMuted)),
+              // On a PC: the cinema and what is coming on the left, the shows on the right
+              child: wide
+                  ? WideColumns(
+                      sideWidth: 400,
+                      side: [sign, ...arriving],
+                      main: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: shows)],
                     )
-                  else ...[
-                    gap,
-                    DayRow(days: days, today: programme.today, selected: selected!, onSelected: (d) => setState(() => _chosen = d)),
-                    Padding(
-                      padding: margin,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 12),
-                          Text('Tocca un orario: si apre la pagina d’acquisto sul sito del cinema.',
-                              style: CnvText.secondary),
-                          if (todayOver) ...[
-                            const SizedBox(height: 12),
-                            StatusNote(
-                              'Oggi non ci sono altri spettacoli: ecco quelli di ${formatDay(selected, programme.today)}.',
-                              tone: NoteTone.warn,
-                            ),
-                          ],
-                          for (final f in films)
-                            if (data.filmsById[f.key] case final film?) ...[
-                              gap,
-                              _CinemaFilmCard(film: film, bySala: f.value, store: widget.store, today: programme.day),
-                            ],
-                        ],
-                      ),
+                  : ListView(
+                      padding: EdgeInsets.fromLTRB(0, 8, 0, BottomPadding.of(context, minimum: 24)),
+                      children: [sign, ...shows, ...arriving],
                     ),
-                  ],
-                  if (coming.isNotEmpty)
-                    Padding(
-                      padding: margin,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SectionTitle('In arrivo qui', margin: EdgeInsets.only(top: 28, bottom: 8)),
-                          Text('I film che questo cinema proietterà o annuncia.', style: CnvText.secondary),
-                          const SizedBox(height: 12),
-                          for (final c in coming) ComingCard(coming: c, today: programme.today, store: widget.store),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
             ),
           ),
         );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -10,6 +12,12 @@ const wideFrom = 900.0;
 const wideMaxWidth = 1200.0;
 
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= wideFrom;
+
+/// The margin at the sides of a page of text or of a form: on a wide screen it keeps the
+/// content in the middle, no wider than [maxWidth].
+double sideMargin(BuildContext context, double maxWidth) => isWide(context)
+    ? math.max(CnvSizes.pageMargin, (MediaQuery.sizeOf(context).width - maxWidth) / 2)
+    : CnvSizes.pageMargin;
 
 /// The two columns of a page on a wide screen: [side] on the left, [main] on the right, both
 /// starting at the top. The whole page scrolls together.

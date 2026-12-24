@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data/device_words.dart';
 import '../theme.dart';
 import '../widgets/bottom_padding.dart';
+import '../widgets/wide.dart';
 
 /// "Privacy": what CNV keeps, where, who sees it, and how to delete it. In plain words.
 class PrivacyPage extends StatelessWidget {
@@ -59,14 +60,14 @@ class PrivacyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final side = sideMargin(context, 720);
     return Title(
       title: 'Privacy · CNV',
       color: CnvColors.background,
       child: Scaffold(
         appBar: AppBar(),
         body: ListView(
-          padding: EdgeInsets.fromLTRB(
-              CnvSizes.pageMargin, 8, CnvSizes.pageMargin, BottomPadding.of(context, minimum: 28)),
+          padding: EdgeInsets.fromLTRB(side, 8, side, BottomPadding.of(context, minimum: 28)),
           children: [
             Text('PRIVACY', semanticsLabel: 'Privacy', style: CnvText.pageTitle),
             const SizedBox(height: 6),

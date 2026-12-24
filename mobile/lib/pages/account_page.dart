@@ -11,6 +11,7 @@ import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 import '../widgets/letterboxd_widgets.dart' show say;
 import '../widgets/vote_buttons.dart';
+import '../widgets/wide.dart';
 import '../data/device_words.dart';
 
 /// Gives the pages the account (and rebuilds them when it changes).
@@ -502,6 +503,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
       builder: (context, _) {
         final busy = widget.account.busy;
         const gap = SizedBox(height: 16);
+        final side = sideMargin(context, 440);
         return Title(
           title: 'Accedi · CNV',
           color: CnvColors.background,
@@ -509,8 +511,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
             appBar: AppBar(),
             body: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 0)
-                  .copyWith(bottom: BottomPadding.of(context, minimum: 24)),
+              padding: EdgeInsets.fromLTRB(side, 8, side, BottomPadding.of(context, minimum: 24)),
               children: [
                 Text(_register ? 'CREA UN ACCOUNT' : 'ACCEDI',
                     semanticsLabel: _register ? 'Crea un account' : 'Accedi', style: CnvText.pageTitle),
