@@ -1,6 +1,8 @@
 {
  "cinemas": [
   {
+   "lat": 39.31499,
+   "lon": 16.2634,
    "name": "Andromeda River (Zumpano)",
    "slug": "andromeda",
    "url": "https://andromeda.example"
@@ -121,6 +123,10 @@
   }
  ],
  "generated_at": "2026-10-30T03:00+00:00",
+ "map": {
+  "credit": "© Mappa di prova",
+  "tiles": "https://mappa.example/{z}/{x}/{y}.png"
+ },
  "merged": {
   "50": 1
  },

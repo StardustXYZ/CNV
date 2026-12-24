@@ -12,6 +12,7 @@ import 'data/device_words.dart';
 import 'data/firebase_account.dart';
 import 'data/firebase_push.dart';
 import 'data/firebase_web.dart';
+import 'data/first_run.dart';
 import 'data/my_cinemas.dart';
 import 'data/notifications.dart';
 import 'data/personal.dart';
@@ -22,6 +23,7 @@ import 'data/theme_choice.dart';
 import 'data/updates.dart';
 import 'home.dart';
 import 'pages/account_page.dart';
+import 'pages/my_cinemas_page.dart';
 import 'pages/update_widgets.dart';
 import 'theme.dart';
 import 'widgets/cinema_motion.dart';
@@ -84,6 +86,7 @@ class CnvApp extends StatefulWidget {
     this.foreground,
     this.updates,
     this.theme,
+    this.firstRun,
   });
 
   final DataStore? store; // given by the tests; otherwise the app downloads the real data
@@ -93,6 +96,7 @@ class CnvApp extends StatefulWidget {
   final Stream<String>? foreground; // notifications arrived with the app open
   final UpdateStore? updates; // newer versions on GitHub (none in the tests)
   final ThemeChoice? theme; // the colours picked in Profilo (the first theme in the tests)
+  final FirstRun? firstRun; // given by the tests; with their data and without it, nothing is asked
 
   @override
   State<CnvApp> createState() => _CnvAppState();
@@ -103,6 +107,7 @@ class _CnvAppState extends State<CnvApp> {
   late final PersonalStore _personal = widget.personal ?? PersonalStore();
   late final AccountStore _account = widget.account ?? AccountStore(null);
   late final ThemeChoice _theme = widget.theme ?? ThemeChoice(storage: MemoryStorage());
+  late final FirstRun? _firstRun = widget.firstRun ?? (widget.store == null ? FirstRun() : null);
   VoteSync? _sync;
   StreamSubscription<String>? _foreground;
   bool _curtain = true; // closed when the app starts, not again after a change of theme
@@ -134,11 +139,17 @@ class _CnvAppState extends State<CnvApp> {
     } else {
       _connectPersonal();
     }
-    if (widget.store == null) _store.start();
+    if (widget.store == null) _start();
     // A few seconds after opening, without slowing the start
     if (widget.updates != null) _updateCheck = Timer(const Duration(seconds: 3), () => widget.updates?.check());
     // With the app open Android does not show them: a box at the top instead, for 8 seconds
     _foreground = widget.foreground?.listen(_showNotice);
+  }
+
+  /// A new install is recognised before the download leaves its copy.
+  Future<void> _start() async {
+    await _firstRun?.load();
+    if (mounted) await _store.start();
   }
 
   void _connectPersonal() {
@@ -262,7 +273,12 @@ class _CnvAppState extends State<CnvApp> {
                   ),
                 ),
               ),
-              home: HomeShell(store: _store),
+              home: ListenableBuilder(
+                listenable: Listenable.merge([_store, _firstRun]),
+                builder: (context, _) => (_firstRun?.asking ?? false) && (_store.data?.cinemas.isNotEmpty ?? false)
+                    ? MyCinemasPage(store: _store, first: true, onDone: (saved) => _firstRun!.finish(saved: saved))
+                    : HomeShell(store: _store),
+              ),
             ),
           ),
         ),

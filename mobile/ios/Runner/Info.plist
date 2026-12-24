@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Serve solo a ordinare i cinema per distanza. Resta sul telefono.</string>
 	<key>CFBundleDisplayName</key>
 	<string>CNV</string>
 	<key>CFBundleExecutable</key>

@@ -9,6 +9,7 @@
 /// instead of losing the whole file. Only a file without "generated_at" is refused.
 library;
 
+import 'places.dart';
 import 'schedule.dart';
 
 /// The highest data.json layout this app understands (SCHEMA_VERSION in app/export_static.py).
@@ -44,11 +45,12 @@ String? _optDay(Object? v) => _isDay(v) ? v as String : null;
 Map<String, dynamic>? _map(Object? v) => v is Map<String, dynamic> ? v : null;
 
 class Cinema {
-  const Cinema({required this.slug, required this.name, required this.url});
+  const Cinema({required this.slug, required this.name, required this.url, this.place});
 
   final String slug;
   final String name; // "Cinema Unical (Rende)"
   final String url;
+  final Place? place; // for the map; null in the files written before it was added
 
   static final _cityAtEnd = RegExp(r'^(.+?)\s*\(([^()]+)\)$');
 
@@ -58,8 +60,34 @@ class Cinema {
   /// "Rende" (null when the name does not say it).
   String? get city => _cityAtEnd.firstMatch(name)?.group(2);
 
-  factory Cinema.fromJson(Map<String, dynamic> j) =>
-      Cinema(slug: _text(j['slug'], 'slug'), name: _text(j['name'], 'name'), url: _optText(j['url']) ?? '');
+  factory Cinema.fromJson(Map<String, dynamic> j) => Cinema(
+        slug: _text(j['slug'], 'slug'),
+        name: _text(j['name'], 'name'),
+        url: _optText(j['url']) ?? '',
+        place: placeOf(j['lat'], j['lon']),
+      );
+}
+
+/// Where the images of the map come from, and who has to be named on it.
+class MapSource {
+  const MapSource({required this.tiles, required this.credit});
+
+  final String tiles;
+  final String credit;
+
+  /// Used when data.json does not say it, or says it badly.
+  static const openStreetMap = MapSource(
+    tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    credit: '© OpenStreetMap contributors',
+  );
+
+  factory MapSource.fromJson(Object? v) {
+    final j = _map(v);
+    final tiles = _optText(j?['tiles']) ?? '', credit = _optText(j?['credit'])?.trim() ?? '';
+    final whole = tiles.startsWith('https://') && const ['{z}', '{x}', '{y}'].every(tiles.contains);
+    // The address and the name go together: never the map of one with the name of another
+    return whole && credit.isNotEmpty ? MapSource(tiles: tiles, credit: credit) : openStreetMap;
+  }
 }
 
 class Film {
@@ -224,6 +252,7 @@ class CnvData {
     required this.shows,
     required this.announcements,
     this.schemaVersion = 1,
+    this.map = MapSource.openStreetMap,
     this.merged = const {},
     this.notUpdated = const {},
     this.sitePages = const {},
@@ -234,6 +263,7 @@ class CnvData {
   final DateTime generatedAt;
   final int schemaVersion; // 1 for the files written before it was added
   final DataSettings settings;
+  final MapSource map;
   final List<Cinema> cinemas;
   final List<Film> films;
   final List<Show> shows;
@@ -314,6 +344,7 @@ class CnvData {
     return CnvData(
       generatedAt: generatedAt,
       schemaVersion: schemaVersion,
+      map: map,
       settings: settings,
       cinemas: kept,
       films: [for (final f in films) if (!elsewhere(f)) seenFromHere(f)],
@@ -386,6 +417,7 @@ class CnvData {
       generatedAt: generatedAt,
       schemaVersion: _optInt(j['schema_version']) ?? 1,
       settings: DataSettings.fromJson(_map(j['settings'])),
+      map: MapSource.fromJson(j['map']),
       cinemas: cinemas,
       films: films,
       shows: shows,

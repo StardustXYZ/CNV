@@ -21,6 +21,8 @@ class CinemaConfig:
     url: str
     scraper: str
     aliases: list[str] = field(default_factory=list)  # names used by other sites, e.g. "Cinema Sale Unical"
+    lat: float | None = None  # where it is, for the map of the app
+    lon: float | None = None
 
 
 @dataclass
@@ -39,6 +41,8 @@ class Settings:
     TMDB_API_KEY: str = ""
     CINEMAS: list[CinemaConfig] = field(default_factory=list)
     COMING_SOON_SOURCES: list[ComingSoonSourceConfig] = field(default_factory=list)
+    MAP_TILES: str = ""  # address of the map images, with {z}, {x} and {y}
+    MAP_CREDIT: str = ""  # who made the map: the app always shows it
     SYNC_DAYS_TO_USCITO: int = 7
     SYNC_DAYS_TO_USCITO_EVENTO: int = 3
     BACKUPS_DIR: Path = ROOT_DIR / "backups"
@@ -61,6 +65,9 @@ def _load_settings() -> Settings:
             data = yaml.safe_load(fh) or {}
         s.CINEMAS = [CinemaConfig(**c) for c in data.get("cinemas", [])]
         s.COMING_SOON_SOURCES = [ComingSoonSourceConfig(**c) for c in data.get("coming_soon_sources", [])]
+        map_cfg = data.get("map") or {}
+        s.MAP_TILES = map_cfg.get("tiles", "")
+        s.MAP_CREDIT = map_cfg.get("credit", "")
         sync_cfg = data.get("sync_settings", {})
         s.SYNC_DAYS_TO_USCITO = int(os.getenv("SYNC_DAYS_TO_USCITO", str(sync_cfg.get("days_to_uscito", 7))))
         s.SYNC_DAYS_TO_USCITO_EVENTO = int(
