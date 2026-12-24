@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cnv/data/account.dart';
 import 'package:cnv/data/models.dart';
+import 'package:cnv/data/notifications.dart';
 import 'package:cnv/data/personal.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/data/storage.dart';
@@ -13,8 +15,11 @@ import 'package:cnv/pages/cinema_page.dart';
 import 'package:cnv/pages/film_page.dart';
 import 'package:cnv/pages/in_sala_page.dart';
 
+import 'account_test.dart' show FakeBackend;
+import 'notifications_test.dart' show FakePush;
 import 'widget_test.dart' show storeWith;
 
+const _email = 'un.indirizzo.davvero.molto.lungo.da.scrivere@esempio-di-dominio.example.com';
 const _long = 'Il lunghissimo e straordinariamente complicatissimo viaggio di Precipitevolissimevolmente';
 
 /// Long titles, films without anything, films of each kind.
@@ -181,6 +186,69 @@ void main() {
         await look('Profilo, $row');
         await back();
       }
+      expect(problems, isEmpty);
+    });
+
+    testWidgets('the pages of the account fit on a $name', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final backend = FakeBackend()..accounts[_email] = 'segreta1';
+      final account = AccountStore(backend);
+      final notifications = NotificationStore(account, backend, FakePush(),
+          phoneId: () async => 'telefono-prova', storage: MemoryStorage());
+      await tester.pumpWidget(CnvApp(
+        personal: await _votes(),
+        account: account,
+        notifications: notifications,
+        store: await storeWith(LoadResult(_crowded(), offline: false)),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Profilo').hitTestable().last);
+      await tester.pumpAndSettle();
+      final problems = <String>[];
+      void check(String page) {
+        for (Object? e = tester.takeException(); e != null; e = tester.takeException()) {
+          problems.add('$page: ${'$e'.split('\n').first}');
+        }
+      }
+
+      Future<void> tap(Finder what, String page) async {
+        // Not built: it is further down the page, or, after half of the tries, further up
+        for (var i = 0; i < 40 && what.evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ListView).hitTestable().first, Offset(0, i < 15 ? -100 : 100));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(what);
+        await tester.pumpAndSettle();
+        await tester.tap(what);
+        await tester.pumpAndSettle();
+        check(page);
+      }
+
+      check('Profilo senza account');
+      await tap(find.widgetWithText(FilledButton, 'Accedi'), 'foglio Accedi');
+      await tap(find.text('Accedi con email e password'), 'Accedi');
+      await tap(find.text('Sono nuovo'), 'Crea un account');
+      await tester.enterText(find.byKey(const ValueKey('email')), 'non-una-email');
+      await tap(find.text('Crea l’account'), 'Crea un account, errore');
+      await tap(find.text('Ho già un account'), 'Accedi');
+      await tester.enterText(find.byKey(const ValueKey('email')), _email);
+      await tester.enterText(find.byKey(const ValueKey('password')), 'segreta1');
+      await tap(find.widgetWithText(FilledButton, 'Accedi'), 'e-mail da confermare');
+      expect(find.text('Ho confermato'), findsOneWidget);
+
+      backend.verifiedEmails.add(_email);
+      await tap(find.text('Ho confermato'), 'Profilo con l’account');
+      await tap(find.text('Notifiche'), 'Notifiche');
+      expect(find.text('NOTIFICHE'), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      await tap(find.text('Esci'), 'conferma di uscita');
+      await tap(find.text('Annulla'), 'Profilo con l’account');
+      await tap(find.text('Elimina l’account'), 'conferma di eliminazione');
       expect(problems, isEmpty);
     });
   }
