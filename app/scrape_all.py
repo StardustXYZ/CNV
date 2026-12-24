@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from datetime import date
 
 from app.config import CinemaConfig, settings
-from app.scrapers.base import ShowtimeData, clean_title
-from app.services.sync import SCRAPER_REGISTRY
+from app.scrapers import SCRAPER_REGISTRY
+from app.scrapers.base import clean_title
 
 
 def _setup_stdout_encoding() -> None:

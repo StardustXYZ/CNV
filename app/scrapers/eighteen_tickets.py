@@ -11,16 +11,20 @@ from __future__ import annotations
 
 import asyncio
 import re
-from datetime import date, datetime, time
+from datetime import date, datetime
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
-import httpx
 
-from app.scrapers.base import BaseScraper, ComingSoonData, ShowtimeData, clean_title
+from app.scrapers.base import (
+    DEFAULT_TIMEOUT,
+    DEFAULT_USER_AGENT,
+    BaseScraper,
+    ComingSoonData,
+    ShowtimeData,
+    clean_title,
+)
 
-DEFAULT_USER_AGENT = "CNV/0.1.0 (+https://github.com/StardustXYZ/CNV; personal cinema tracker)"
-DEFAULT_TIMEOUT = 15.0
 
 
 
@@ -191,8 +195,7 @@ class EighteenTicketsScraper(BaseScraper):
 
     async def scrape(self) -> list[ShowtimeData]:
         """Fetch the cinema's main schedule page and parse all showtimes."""
-        headers = {"User-Agent": self.user_agent}
-        async with httpx.AsyncClient(headers=headers, timeout=self.timeout, follow_redirects=True) as client:
+        async with self._client() as client:
             resp = await client.get(self.url)
             resp.raise_for_status()
             return parse_showtimes_html(resp.text, self.cinema_slug, base_url=str(resp.url))
@@ -204,8 +207,7 @@ class EighteenTicketsScraper(BaseScraper):
         (keep the known releases) from a page that is really empty.
         """
         coming_soon_url = urljoin(self.url, "/coming_soon")
-        headers = {"User-Agent": self.user_agent}
-        async with httpx.AsyncClient(headers=headers, timeout=self.timeout, follow_redirects=True) as client:
+        async with self._client() as client:
             await asyncio.sleep(0.5)  # Polite pause between requests
             resp = await client.get(coming_soon_url)
             resp.raise_for_status()

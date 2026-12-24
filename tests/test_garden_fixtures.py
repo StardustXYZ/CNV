@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 import httpx
 
+from app.scrapers.base import clean_title
 from app.scrapers.garden import (
     CinemaGardenScraper,
-    clean_title,
     extract_available_dates,
     extract_current_page_date,
     parse_day_showtimes_html,

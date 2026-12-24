@@ -7,6 +7,11 @@ from dataclasses import dataclass, field
 from datetime import date, time
 import re
 
+import httpx
+
+DEFAULT_USER_AGENT = "CNV/0.1.0 (+https://github.com/StardustXYZ/CNV; personal cinema tracker)"
+DEFAULT_TIMEOUT = 15.0
+
 _MONTHS = (
     r"(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre"
     r"|gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)"
@@ -237,9 +242,16 @@ class BaseScraper(ABC):
     subclass via the ``scraper`` field.
     """
 
+    user_agent = DEFAULT_USER_AGENT
+    timeout = DEFAULT_TIMEOUT
+
     def __init__(self, cinema_slug: str, url: str) -> None:
         self.cinema_slug = cinema_slug
         self.url = url
+
+    def _client(self) -> httpx.AsyncClient:
+        """What every scraper reads the sites with: CNV's name, a time limit, redirects followed."""
+        return httpx.AsyncClient(headers={"User-Agent": self.user_agent}, timeout=self.timeout, follow_redirects=True)
 
     @abstractmethod
     async def scrape(self) -> list[ShowtimeData]:

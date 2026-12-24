@@ -15,7 +15,7 @@ import os
 import sys
 
 from app.config import settings
-from app.services.sync import SCRAPER_REGISTRY
+from app.scrapers import SCRAPER_REGISTRY
 
 
 async def check() -> tuple[list[str], bool]:

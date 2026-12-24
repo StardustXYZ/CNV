@@ -20,10 +20,8 @@ from urllib.parse import parse_qs, unquote, urljoin, urlparse
 from bs4 import BeautifulSoup
 import httpx
 
-from app.scrapers.base import BaseScraper, ComingSoonData, ShowtimeData, clean_title
+from app.scrapers.base import DEFAULT_TIMEOUT, DEFAULT_USER_AGENT, BaseScraper, ComingSoonData, ShowtimeData
 
-DEFAULT_USER_AGENT = "CNV/0.1.0 (+https://github.com/StardustXYZ/CNV; personal cinema tracker)"
-DEFAULT_TIMEOUT = 15.0
 DEFAULT_REQUEST_DELAY = 0.5
 DEFAULT_CINEMA_NAME = "Cinema Garden"
 DEFAULT_BASE_URL = "https://www.cinemagarden.net/default.aspx"
@@ -311,10 +309,9 @@ class CinemaGardenScraper(BaseScraper):
 
     async def scrape(self) -> list[ShowtimeData]:
         """Fetch all available daily schedules for Cinema Garden."""
-        headers = {"User-Agent": self.user_agent}
         all_showtimes: list[ShowtimeData] = []
 
-        async with httpx.AsyncClient(headers=headers, timeout=self.timeout, follow_redirects=True) as client:
+        async with self._client() as client:
             resp = await client.get(self.url)
             resp.raise_for_status()
             home_html = resp.text
@@ -368,8 +365,7 @@ class CinemaGardenScraper(BaseScraper):
 
     async def scrape_coming_soon(self) -> list[ComingSoonData]:
         """Return the films of the 'Prossimamente' banner (titles from poster file names, no dates)."""
-        headers = {"User-Agent": self.user_agent}
-        async with httpx.AsyncClient(headers=headers, timeout=self.timeout, follow_redirects=True) as client:
+        async with self._client() as client:
             resp = await client.get(self.url)
             resp.raise_for_status()
             return parse_coming_soon_html(resp.text, cinema_slug=self.cinema_slug)

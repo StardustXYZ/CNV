@@ -13,11 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.config import CinemaConfig, ComingSoonSourceConfig, settings
 from app.db.models import Cinema, ComingSoon, DailySnapshot, Film, FilmAlias, FilmMerge, Showtime, SyncRun
-from app.scrapers.base import BaseScraper, ComingSoonData, ShowtimeData, clean_title
-from app.scrapers.cosenzacinema import CosenzaCinemaScraper
-from app.scrapers.eighteen_tickets import EighteenTicketsScraper
-from app.scrapers.garden import CinemaGardenScraper
-from app.scrapers.stub import StubScraper
+from app.scrapers import SCRAPER_REGISTRY
+from app.scrapers.base import ComingSoonData, ShowtimeData, clean_title
 from app.services.film_status import SyncChange, films_kept_by_failed_cinemas, has_event_keyword, update_statuses
 from app.services.matching import MatchReport, fill_film_details, match_pending_films, merge_same_titles
 from app.services.overrides import apply_overrides
@@ -26,17 +23,6 @@ from app.services.tmdb import MovieSearcher
 from app.services.titles import normalize_title
 
 logger = logging.getLogger(__name__)
-
-# Registry: maps the ``scraper`` value in cinemas.yaml to its class.
-SCRAPER_REGISTRY: dict[str, type[BaseScraper]] = {
-    "stub": StubScraper,
-    "18tickets": EighteenTicketsScraper,
-    "eighteen_tickets": EighteenTicketsScraper,
-    "garden": CinemaGardenScraper,
-    "cinema_garden": CinemaGardenScraper,
-    "cinema-garden": CinemaGardenScraper,
-    "cosenzacinema": CosenzaCinemaScraper,
-}
 
 # Coming-soon titles that are not films (film-club slots, festival names, ...)
 PLACEHOLDER_TITLES = re.compile(

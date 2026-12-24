@@ -17,12 +17,17 @@ from datetime import date
 import re
 
 from bs4 import BeautifulSoup
-import httpx
 
-from app.scrapers.base import ITALIAN_MONTHS, BaseScraper, ComingSoonData, ShowtimeData, nearest_date
+from app.scrapers.base import (
+    DEFAULT_TIMEOUT,
+    DEFAULT_USER_AGENT,
+    ITALIAN_MONTHS,
+    BaseScraper,
+    ComingSoonData,
+    ShowtimeData,
+    nearest_date,
+)
 
-DEFAULT_USER_AGENT = "CNV/0.1.0 (+https://github.com/StardustXYZ/CNV; personal cinema tracker)"
-DEFAULT_TIMEOUT = 15.0
 DEFAULT_URL = "https://cosenzacinema.it/"
 
 COMING_SOON_SECTIONS = ("eventi & rassegne", "coming soon")
@@ -103,8 +108,7 @@ class CosenzaCinemaScraper(BaseScraper):
         return []
 
     async def scrape_coming_soon(self) -> list[ComingSoonData]:
-        headers = {"User-Agent": self.user_agent}
-        async with httpx.AsyncClient(headers=headers, timeout=self.timeout, follow_redirects=True) as client:
+        async with self._client() as client:
             resp = await client.get(self.url)
             resp.raise_for_status()
             return parse_home_html(resp.text)
