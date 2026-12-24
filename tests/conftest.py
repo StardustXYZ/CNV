@@ -7,6 +7,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import Base
+from app.scrapers.base import BaseScraper
+
+
+@pytest.fixture(autouse=True)
+def _no_wait_before_retry(monkeypatch) -> None:
+    monkeypatch.setattr(BaseScraper, "retry_delay", 0.0)
 
 
 @pytest.fixture()

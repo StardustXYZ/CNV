@@ -312,8 +312,7 @@ class CinemaGardenScraper(BaseScraper):
         all_showtimes: list[ShowtimeData] = []
 
         async with self._client() as client:
-            resp = await client.get(self.url)
-            resp.raise_for_status()
+            resp = await self._get(client, self.url)
             home_html = resp.text
             final_url = str(resp.url)
 
@@ -336,7 +335,7 @@ class CinemaGardenScraper(BaseScraper):
                     continue  # Already parsed above from home page
 
                 await asyncio.sleep(self.request_delay)
-                day_resp = await self._get_day(client, day_url)
+                day_resp = await self._get(client, day_url)
                 day_shows = parse_day_showtimes_html(
                     html=day_resp.text,
                     cinema_slug=self.cinema_slug,
@@ -347,27 +346,10 @@ class CinemaGardenScraper(BaseScraper):
 
         return all_showtimes
 
-    async def _get_day(self, client: httpx.AsyncClient, url: str) -> httpx.Response:
-        """Fetch one day page, retrying once.
-
-        If it keeps failing the error is raised: the sync then treats the whole Garden as
-        failed for today, instead of thinking that day's shows were cancelled.
-        """
-        try:
-            resp = await client.get(url)
-            resp.raise_for_status()
-            return resp
-        except httpx.HTTPError:
-            await asyncio.sleep(self.request_delay)
-            resp = await client.get(url)
-            resp.raise_for_status()
-            return resp
-
     async def scrape_coming_soon(self) -> list[ComingSoonData]:
         """Return the films of the 'Prossimamente' banner (titles from poster file names, no dates)."""
         async with self._client() as client:
-            resp = await client.get(self.url)
-            resp.raise_for_status()
+            resp = await self._get(client, self.url)
             return parse_coming_soon_html(resp.text, cinema_slug=self.cinema_slug)
 
 

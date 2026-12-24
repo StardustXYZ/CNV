@@ -108,6 +108,5 @@ class CosenzaCinemaScraper(BaseScraper):
 
     async def scrape_coming_soon(self) -> list[ComingSoonData]:
         async with self._client() as client:
-            resp = await client.get(self.url)
-            resp.raise_for_status()
+            resp = await self._get(client, self.url)
             return parse_home_html(resp.text)

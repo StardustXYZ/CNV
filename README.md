@@ -66,7 +66,7 @@ Un film è un "evento" solo se lo sono tutti i suoi spettacoli attuali: un'antep
 
 **Ultimi giorni**: ogni cinema pubblica la programmazione per qualche giorno; conta come pubblicata fino all'ultimo giorno con almeno metà dei film di oggi (dopo restano solo le prevendite). Un film che in un cinema finisce prima di quel giorno sta per lasciarlo; è agli ultimi giorni quando sta per lasciare tutti i cinema che segui e che lo danno (gli eventi sono esclusi). Chi ha attivato «Ultimi giorni dei miei V» nell'app riceve un avviso per i film che ha segnato V, una volta per film; di solito arriva l'ultimo giorno o quello prima, perché i cinema pubblicano pochi giorni in anticipo. Le previsioni restano salvate: `python -m app.push verifica` le confronta con gli spettacoli veri (nella prova di novembre 2026: 10 su 10).
 
-Se il sito di un cinema non risponde, i suoi film non vengono considerati spariti, per al massimo 7 giorni. Gli spettacoli che un cinema toglie o sposta spariscono anche da CNV al sync successivo.
+Se il sito di un cinema non risponde, il sync riprova una volta dopo 30 secondi. Se non va neanche allora, i suoi film non vengono considerati spariti, per al massimo 7 giorni. Gli spettacoli che un cinema toglie o sposta spariscono anche da CNV al sync successivo.
 
 Le azioni (voti, sync, export) vengono accettate solo dalle pagine di CNV: un altro sito aperto nel browser non può modificarle.
 

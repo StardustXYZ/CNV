@@ -196,8 +196,7 @@ class EighteenTicketsScraper(BaseScraper):
     async def scrape(self) -> list[ShowtimeData]:
         """Fetch the cinema's main schedule page and parse all showtimes."""
         async with self._client() as client:
-            resp = await client.get(self.url)
-            resp.raise_for_status()
+            resp = await self._get(client, self.url)
             return parse_showtimes_html(resp.text, self.cinema_slug, base_url=str(resp.url))
 
     async def scrape_coming_soon(self) -> list[ComingSoonData]:
@@ -209,8 +208,7 @@ class EighteenTicketsScraper(BaseScraper):
         coming_soon_url = urljoin(self.url, "/coming_soon")
         async with self._client() as client:
             await asyncio.sleep(0.5)  # Polite pause between requests
-            resp = await client.get(coming_soon_url)
-            resp.raise_for_status()
+            resp = await self._get(client, coming_soon_url)
             return parse_coming_soon_html(resp.text, self.cinema_slug, base_url=str(resp.url))
 
 

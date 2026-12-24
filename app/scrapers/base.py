@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import asyncio
 from dataclasses import dataclass, field
 from datetime import date, time
 
@@ -10,6 +11,7 @@ import httpx
 
 DEFAULT_USER_AGENT = "CNV/0.1.0 (+https://github.com/StardustXYZ/CNV; personal cinema tracker)"
 DEFAULT_TIMEOUT = 15.0
+RETRY_DELAY = 30.0  # seconds before asking again a site that did not answer
 
 
 @dataclass
@@ -46,6 +48,7 @@ class BaseScraper(ABC):
 
     user_agent = DEFAULT_USER_AGENT
     timeout = DEFAULT_TIMEOUT
+    retry_delay = RETRY_DELAY
 
     def __init__(self, cinema_slug: str, url: str) -> None:
         self.cinema_slug = cinema_slug
@@ -54,6 +57,24 @@ class BaseScraper(ABC):
     def _client(self) -> httpx.AsyncClient:
         """What every scraper reads the sites with: CNV's name, a time limit, redirects followed."""
         return httpx.AsyncClient(headers={"User-Agent": self.user_agent}, timeout=self.timeout, follow_redirects=True)
+
+    async def _get(self, client: httpx.AsyncClient, url: str) -> httpx.Response:
+        """Read a page, asking once more if the site does not answer or has a fault of its own (5xx).
+
+        If it still fails the error is raised: the sync then keeps what it knew of that cinema.
+        A page that is not there (4xx) is not asked again.
+        """
+        try:
+            resp = await client.get(url)
+            if resp.status_code < 500:
+                resp.raise_for_status()
+                return resp
+        except httpx.TransportError:
+            pass
+        await asyncio.sleep(self.retry_delay)
+        resp = await client.get(url)
+        resp.raise_for_status()
+        return resp
 
     @abstractmethod
     async def scrape(self) -> list[ShowtimeData]:
