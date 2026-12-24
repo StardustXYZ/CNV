@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 import httpx
 
-from app.scrapers.base import clean_title
 from app.scrapers.garden import (
     CinemaGardenScraper,
     extract_available_dates,
@@ -15,6 +14,7 @@ from app.scrapers.garden import (
     parse_day_showtimes_html,
     parse_showtimes_html,
 )
+from app.services.titles import clean_title
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 

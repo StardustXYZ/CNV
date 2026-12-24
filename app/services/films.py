@@ -8,8 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.models import Film, FilmAlias, FilmMerge
-from app.scrapers.base import clean_title
-from app.services.titles import normalize_title
+from app.services.titles import clean_title, normalize_title
 
 
 def find_film(db: Session, norm: str) -> Film | None:

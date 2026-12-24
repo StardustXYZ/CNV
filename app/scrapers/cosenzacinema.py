@@ -21,12 +21,11 @@ from bs4 import BeautifulSoup
 from app.scrapers.base import (
     DEFAULT_TIMEOUT,
     DEFAULT_USER_AGENT,
-    ITALIAN_MONTHS,
     BaseScraper,
     ComingSoonData,
     ShowtimeData,
-    nearest_date,
 )
+from app.services.titles import ITALIAN_MONTHS, nearest_date
 
 DEFAULT_URL = "https://cosenzacinema.it/"
 

@@ -22,8 +22,8 @@ from app.scrapers.base import (
     BaseScraper,
     ComingSoonData,
     ShowtimeData,
-    clean_title,
 )
+from app.services.titles import clean_title
 
 
 

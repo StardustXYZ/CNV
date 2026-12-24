@@ -11,7 +11,7 @@ import sys
 
 from app.config import CinemaConfig, settings
 from app.scrapers import SCRAPER_REGISTRY
-from app.scrapers.base import clean_title
+from app.services.titles import clean_title
 
 
 def _setup_stdout_encoding() -> None:

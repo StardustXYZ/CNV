@@ -2,11 +2,8 @@
 
 from app.scrapers.base import (
     BaseScraper,
-    CleanedTitle,
     ComingSoonData,
     ShowtimeData,
-    clean_title,
-    extract_release_from,
 )
 from app.scrapers.cosenzacinema import CosenzaCinemaScraper
 from app.scrapers.eighteen_tickets import EighteenTicketsScraper
@@ -26,11 +23,8 @@ SCRAPER_REGISTRY: dict[str, type[BaseScraper]] = {
 
 __all__ = [
     "BaseScraper",
-    "CleanedTitle",
     "ComingSoonData",
     "ShowtimeData",
-    "clean_title",
-    "extract_release_from",
     "EighteenTicketsScraper",
     "CinemaGardenScraper",
     "GardenScraper",

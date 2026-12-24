@@ -5,29 +5,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 import logging
-import re
 
 from sqlalchemy.orm import Session
 
 from app.db.models import Cinema, DailySnapshot, Film, Showtime
-from app.scrapers.base import ShowtimeData, clean_title
-from app.services.coming_soon import is_placeholder_title
+from app.scrapers.base import ShowtimeData
 from app.services.film_status import SyncChange, has_event_keyword
 from app.services.films import find_film, get_or_create_film
 from app.services.schedule import show_datetime
-from app.services.titles import normalize_title
+from app.services.titles import clean_title, is_placeholder_show, normalize_title
 
 logger = logging.getLogger(__name__)
-
-
-def _is_placeholder_show(raw_title: str, cleaned: str) -> bool:
-    """Like is_placeholder_title, for a show: "PRIMA VISIONE - DUNE" is Dune with a label in front."""
-    if not cleaned:
-        return True
-    after_label, labels = re.subn(r"^\s*#?\s*prima visione\b[\s:–—-]*", "", raw_title, flags=re.IGNORECASE)
-    if labels and after_label.strip().isdigit():  # "PRIMA VISIONE 2"; without the label "1917" is a film
-        return True
-    return is_placeholder_title(after_label)
 
 
 def _remove_cancelled_showtimes(db: Session, cinema_id: int, listed_ids: set[int], local_now: datetime) -> int:
@@ -81,7 +69,7 @@ def store_showtimes(
 
         for item in items:
             cleaned = clean_title(item.raw_title, reference_date=today)
-            if _is_placeholder_show(item.raw_title, cleaned):
+            if is_placeholder_show(item.raw_title, cleaned):
                 logger.debug("Scartato segnaposto '%s' al cinema %s", item.raw_title, slug)
                 continue
 

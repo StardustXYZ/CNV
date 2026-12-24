@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.scrapers.eighteen_tickets import clean_title
+from app.services.titles import clean_title
 
 
 @pytest.mark.parametrize(

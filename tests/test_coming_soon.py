@@ -12,8 +12,9 @@ from app.db.models import Cinema, ComingSoon, Film
 from app.scrapers.base import ComingSoonData, ShowtimeData
 from app.scrapers.cosenzacinema import parse_home_html, parse_label_date
 from app.scrapers.stub import StubScraper
-from app.services.coming_soon import ComingSoonBatch, is_placeholder_title, resolve_cinema as _resolve_cinema
+from app.services.coming_soon import ComingSoonBatch, resolve_cinema as _resolve_cinema
 from app.services.sync import run_sync
+from app.services.titles import is_placeholder_title
 from app.services.tmdb import TmdbMovie
 
 FIXTURES = Path(__file__).parent / "fixtures"

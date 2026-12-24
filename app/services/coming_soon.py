@@ -6,23 +6,18 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date, datetime
 import logging
-import re
 
 from sqlalchemy.orm import Session
 
 from app.config import CinemaConfig, ComingSoonSourceConfig
 from app.db.models import Cinema, ComingSoon, Film
 from app.scrapers import SCRAPER_REGISTRY
-from app.scrapers.base import ComingSoonData, clean_title
+from app.scrapers.base import ComingSoonData
 from app.services.films import find_film, new_film_id
-from app.services.titles import normalize_title
+from app.services.titles import clean_title, is_placeholder_title, normalize_title
 
 logger = logging.getLogger(__name__)
 
-# Coming-soon titles that are not films (film-club slots, festival names, ...)
-PLACEHOLDER_TITLES = re.compile(
-    r"^(?:rassegna|prima visione|film a sorpresa|titolo da definire|da definire)\b", flags=re.IGNORECASE
-)
 
 # A "prossimamente" page that answers without films is more likely broken than empty: its
 # announcements stay for this many days after the page last listed them
@@ -40,15 +35,6 @@ class ComingSoonBatch:
     source: str
     items: list[ComingSoonData]
     cinema_slug: str | None = None
-
-
-def is_placeholder_title(raw_title: str) -> bool:
-    """True for coming-soon entries that are not films, e.g. "PRIMA VISIONE 2" or "RASSEGNA ALTRI SGUARDI".
-
-    Checked on the title as published: cleaning would turn "PRIMA VISIONE 2" into "2".
-    """
-    title = raw_title.strip().lstrip("#")
-    return not title or bool(PLACEHOLDER_TITLES.match(title))
 
 
 def resolve_cinema(name: str, configs: list[CinemaConfig], cinema_map: dict[str, Cinema]) -> Cinema | None:
