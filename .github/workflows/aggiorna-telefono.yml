@@ -6,6 +6,7 @@
 # 4. salva il database nel ramo "dati" (un solo commit, sovrascritto ogni volta)
 # 5. pubblica su GitHub Pages l'app per il browser con data.json, che legge anche l'app Android
 # 6. manda le notifiche; solo se l'invio riesce segna i film come notificati e salva di nuovo il database
+# 7. se un cinema non dà film per due giri di fila, il giro diventa rosso (i dati sono già usciti)
 #
 # Se nessun cinema si lascia leggere il sync fallisce e il sito resta quello di ieri.
 #
@@ -90,6 +91,7 @@ jobs:
         run: pip install -e ".[push]"
 
       - name: Sync (cinema, prossimamente, TMDB)
+        id: sync
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: python -m app.sync
@@ -155,6 +157,13 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: python -m app.push pulizia
+
+      # Un cinema che non dà più i suoi film non ferma il giro: restano quelli dell'ultima volta.
+      # Alla seconda volta di fila il passo è rosso e GitHub manda l'email, quando dati e notifiche
+      # sono già usciti; ai giri dopo no. Nel riepilogo del giro c'è sempre com'è andato ogni cinema.
+      - name: Controlla che ogni cinema abbia dato i suoi film
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: python -m app.cinema_alert
 
       # In un repository pubblico GitHub mette in pausa gli orari programmati dopo 60 giorni
       # senza attività. Riattivare il workflow a ogni giro azzera il conto: non serve
