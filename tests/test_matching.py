@@ -316,7 +316,7 @@ async def test_unexpected_tmdb_error_skips_only_that_film(db):
 
 def test_merge_is_recorded_and_ids_are_not_reused(db):
     from app.services.matching import merge_films
-    from app.services.sync import _get_or_create_film
+    from app.services.films import get_or_create_film as _get_or_create_film
 
     first, _ = _get_or_create_film(db, "PRIMO", TODAY)
     second, _ = _get_or_create_film(db, "SECONDO", TODAY)

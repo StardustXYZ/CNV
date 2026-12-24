@@ -9,7 +9,8 @@ from app.config import CinemaConfig
 from app.db.models import Cinema, DailySnapshot, Film, FilmAnnounced, Showtime, SyncRun
 from app.scrapers.base import ShowtimeData
 from app.services.film_status import is_event_film
-from app.services.sync import SyncResult, normalize_title, run_sync
+from app.services.sync import SyncResult, run_sync
+from app.services.titles import normalize_title
 
 
 def test_normalize_basic():
