@@ -366,7 +366,7 @@ class FirebaseClient:
                 android=messaging.AndroidConfig(
                     priority="high",
                     ttl=TTL_FCM,
-                    notification=messaging.AndroidNotification(tag=tag, color="#BB86FC"),
+                    notification=messaging.AndroidNotification(tag=tag, color="#E8667A"),
                 ),
             )
             for token in tokens

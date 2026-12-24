@@ -186,8 +186,8 @@ class MissingTmdbNotice extends StatelessWidget {
         border: Border.all(color: CnvColors.yellow.withValues(alpha: 0.6)),
       ),
       child: Text(
-        '${films.length} film senza abbinamento TMDB non sono nel file: '
-        '${films.map((f) => f.title).join(', ')}. Sistemali dalla versione di CNV sul PC.',
+        '${films.length} film senza abbinamento TMDB non ${films.length == 1 ? 'è' : 'sono'} nel file: '
+        '${films.map((f) => f.title).join(', ')}. ${films.length == 1 ? 'Sistemalo' : 'Sistemali'} dalla versione di CNV sul PC.',
         style: const TextStyle(fontSize: 13, height: 1.35),
       ),
     );

@@ -144,10 +144,11 @@ class _SeenCard extends StatelessWidget {
   Future<void> _pickDate(BuildContext context, PersonalStore personal, String? current) async {
     final last = parseDay(today);
     final initial = current != null ? parseDay(current) : last;
+    final oldest = DateTime(2000);
     final picked = await showDatePicker(
       context: context,
       initialDate: initial.isAfter(last) ? last : initial,
-      firstDate: DateTime(2000),
+      firstDate: initial.isBefore(oldest) ? initial : oldest, // a restored copy may have older days
       lastDate: last,
       helpText: "Quando l'hai visto?",
     );

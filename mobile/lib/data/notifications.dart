@@ -78,6 +78,7 @@ class NotificationStore extends ChangeNotifier {
     unawaited(_dropToken());
     mode = 'off';
     lastDays = false;
+    loading = false;
     problem = null;
     if (uid != null) unawaited(_load(uid));
     notifyListeners();
@@ -135,7 +136,9 @@ class NotificationStore extends ChangeNotifier {
       mode = notifyModes.contains(saved) ? saved! : 'off';
       lastDays = savedLastDays;
       if (anyOn) {
-        if (await _push.hasPermission()) {
+        final permitted = await _push.hasPermission();
+        if (_uid != uid) return;
+        if (permitted) {
           await _register(uid); // back on this phone (or a new token): registered again, without asking
         } else {
           // A new phone, or the app installed again: Android has to give the permission first
@@ -149,8 +152,11 @@ class NotificationStore extends ChangeNotifier {
     } catch (err) {
       debugPrint('Notifiche non lette: $err');
     } finally {
-      loading = false;
-      notifyListeners();
+      // Another account signed in meanwhile waits for its own choice
+      if (_uid == uid) {
+        loading = false;
+        notifyListeners();
+      }
     }
   }
 

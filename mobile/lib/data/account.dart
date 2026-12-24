@@ -148,13 +148,15 @@ class AccountStore extends ChangeNotifier {
     }
     admission = Admission.checking;
     notifyListeners();
+    Admission answer;
     try {
-      final ok = await backend.isAdmitted(u.uid);
-      admission = ok ? Admission.admitted : Admission.notAdmitted;
+      answer = await backend.isAdmitted(u.uid) ? Admission.admitted : Admission.notAdmitted;
     } catch (err) {
       debugPrint('Ammissione non controllata: $err');
-      admission = Admission.error;
+      answer = Admission.error;
     }
+    if (user?.uid != u.uid) return; // signed out, or another account, meanwhile
+    admission = answer;
     notifyListeners();
   }
 

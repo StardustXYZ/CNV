@@ -1,0 +1,187 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:cnv/data/models.dart';
+import 'package:cnv/data/personal.dart';
+import 'package:cnv/data/repository.dart';
+import 'package:cnv/data/storage.dart';
+import 'package:cnv/main.dart';
+import 'package:cnv/pages/cinema_page.dart';
+import 'package:cnv/pages/film_page.dart';
+import 'package:cnv/pages/in_sala_page.dart';
+
+import 'widget_test.dart' show storeWith;
+
+const _long = 'Il lunghissimo e straordinariamente complicatissimo viaggio di Precipitevolissimevolmente';
+
+/// Long titles, films without anything, films of each kind.
+CnvData _crowded() => CnvData.fromJson({
+      'generated_at': '2026-11-14T03:00+01:00',
+      'cinemas': [
+        {'slug': 'a', 'name': 'Cinema Multisala Andromeda River (Zumpano)', 'url': 'https://a.example'},
+        {'slug': 'b', 'name': 'Garden', 'url': ''},
+      ],
+      'films': [
+        {
+          'id': 1, 'title': _long, 'status': 'in_sala', 'since': '2026-11-14', 'event': true, 'runtime': 200, 'year': 2026,
+          'genre': 'Documentario musicale', 'tmdb': 1, 'director': _long, 'cast': '$_long, $_long', 'plot': '$_long. ' * 9,
+        },
+        {'id': 2, 'title': 'Bent', 'status': 'in_sala', 'last_seen': '2026-11-12'},
+        {'id': 3, 'title': _long, 'status': 'in_uscita', 'event': true},
+        {'id': 4, 'title': _long, 'status': 'in_uscita'},
+        for (var i = 10; i < 24; i++)
+          {'id': i, 'title': '$_long $i', 'status': 'uscito', 'left': '2025-10-$i', if (i.isEven) 'tmdb': i, 'genre': 'Documentario musicale'},
+      ],
+      'shows': [
+        for (var day = 14; day < 24; day++)
+          for (final c in const ['a', 'b'])
+            {'f': 1, 'c': c, 'd': '2026-11-$day', 't': '21:00', 's': 'Sala Grande $c', 'u': 'https://x', 'vo': true, 'age': 14},
+        {'f': 3, 'c': 'a', 'd': '2027-01-20', 't': '21:00', 's': '', 'u': ''},
+      ],
+      'coming': [
+        {'f': 3, 'c': 'b', 'd': '2027-02-20'},
+        {'f': 4, 'c': 'a', 'd': null},
+        {'f': 4, 'c': 'b', 'd': null},
+      ],
+      'pages': [
+        {'f': 1, 'c': 'a', 'u': 'https://a.example/1'},
+      ],
+      'not_updated': {'a': '2026-11-13'},
+    });
+
+Future<PersonalStore> _votes() async {
+  final p = PersonalStore(storage: MemoryStorage());
+  for (var i = 10; i < 24; i++) {
+    await p.toggleVote(i, i < 15 ? 'V' : 'S', today: '2026-11-13');
+    if (i > 15) await p.setSeen(i, cinema: 'a');
+  }
+  await p.markExported([10], '2026-11-13');
+  await p.markDiary([16], '2026-11-13');
+  await p.toggleVote(1, 'S', today: '2026-11-13');
+  await p.setSeen(1, cinema: 'a');
+  return p;
+}
+
+void main() {
+  setUpAll(() async {
+    // The real letters: those of the tests are all as wide as they are tall
+    for (final (family, start) in const [('Inter', 'Inter-'), ('Big Shoulders Display', 'BigShoulders')]) {
+      final loader = FontLoader(family);
+      for (final file in Directory('assets/fonts').listSync().whereType<File>()) {
+        final name = file.uri.pathSegments.last;
+        if (name.startsWith(start) && name.endsWith('.ttf')) {
+          loader.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+        }
+      }
+      await loader.load();
+    }
+  });
+
+  const screens = {
+    'small phone': Size(320, 600),
+    'phone on its side': Size(740, 340),
+    'PC': Size(1280, 800),
+  };
+  for (final MapEntry(key: name, value: size) in screens.entries) {
+    testWidgets('every page fits on a $name, with long titles and big text', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2; // the app follows it up to 1.1
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final store = await storeWith(LoadResult(_crowded(), offline: false));
+      await tester.pumpWidget(CnvApp(personal: await _votes(), store: store));
+      await tester.pumpAndSettle();
+      final problems = <String>[];
+      void check(String page) {
+        for (Object? e = tester.takeException(); e != null; e = tester.takeException()) {
+          problems.add('$page: ${'$e'.split('\n').first}');
+        }
+      }
+
+      /// To the bottom, so that everything is drawn, and back.
+      Future<void> look(String page) async {
+        check(page);
+        final list = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable();
+        if (list.evaluate().isEmpty) return;
+        final position = tester.state<ScrollableState>(list.last).position;
+        for (var i = 0; i < 40 && position.pixels < position.maxScrollExtent; i++) {
+          position.jumpTo((position.pixels + size.height / 2).clamp(0, position.maxScrollExtent));
+          await tester.pump();
+          check(page);
+        }
+        position.jumpTo(0);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> back() async {
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(Finder what) async {
+        // Further down the page it may not be built yet
+        for (var i = 0; i < 20 && what.evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ListView).hitTestable().first, const Offset(0, -100));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(what);
+        await tester.pumpAndSettle();
+        await tester.tap(what);
+        await tester.pumpAndSettle();
+      }
+
+      await look('In sala');
+      if (size.width < 900) {
+        await tap(find.text('Filtri'));
+        await look('In sala, filtri');
+      }
+      await tap(find.text('Cinema: Tutti i cinema', findRichText: true));
+      await look('scelta del cinema');
+      await back();
+
+      final context = tester.element(find.byType(InSalaPage));
+      for (final id in [1, 2, 3, 4, 10]) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => FilmPage(film: store.data!.filmsById[id]!, store: store)),
+        );
+        await tester.pumpAndSettle();
+        await look('scheda del film $id');
+        await back();
+      }
+      for (final slug in ['a', 'b', 'chiuso']) {
+        openCinema(context, slug, store);
+        await tester.pumpAndSettle();
+        await look('cinema $slug');
+        await back();
+      }
+
+      Finder tab(String label) => find.text(label).hitTestable().last;
+      await tap(tab('In uscita'));
+      await look('In uscita');
+      if (size.width < 900) {
+        await tap(find.text('Calendario'));
+        await look('calendario');
+      }
+      await tap(find.byTooltip('Mese successivo'));
+      await tap(find.byTooltip('Mese successivo'));
+      await look('calendario di gennaio');
+      await tap(tab('Watchlist'));
+      await look('Watchlist');
+      await tap(tab('Visti'));
+      await look('Visti');
+      await tap(tab('Profilo'));
+      await look('Profilo');
+      for (final row in ['I miei cinema', 'Colori', 'Copia dei voti', 'Privacy', 'CNV']) {
+        await tap(find.text(row).last);
+        await look('Profilo, $row');
+        await back();
+      }
+      expect(problems, isEmpty);
+    });
+  }
+}

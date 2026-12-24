@@ -50,8 +50,8 @@ class VoteButtons extends StatelessWidget {
           children: [
             for (final v in votes) ...[
               if (v != votes.first) SizedBox(width: look == VoteLook.wide ? 6 : 8),
+              // On a narrow phone the squares give up a little of their width
               Flexible(
-                flex: look == VoteLook.squares ? 0 : 1,
                 child: Tooltip(
                   message: current == v ? 'Togli il voto' : voteTitles[v]!,
                   excludeFromSemantics: true, // a screen reader hears which vote it is, and if it is on

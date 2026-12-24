@@ -25,6 +25,7 @@ class FakeBackend implements AccountBackend {
   final verifiedEmails = <String>{'amico@example.com'};
   final sent = <String>[];
   bool offline = false;
+  Completer<void>? slow; // the answer about the account arrives only when this ends
   bool needsRecentLogin = false; // Firebase asks for a fresh sign-in before deleting
   final reauths = <String>[];
   bool failsHalfway = false; // the data is deleted, the account is not
@@ -80,7 +81,9 @@ class FakeBackend implements AccountBackend {
   @override
   Future<bool> isAdmitted(String uid) async {
     if (offline) throw Exception('unavailable');
-    return _current?.verified ?? false;
+    final admitted = _current?.verified ?? false;
+    await slow?.future;
+    return admitted;
   }
 
   @override
@@ -157,6 +160,22 @@ class FakeBackend implements AccountBackend {
 Future<void> settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  test('the answer about an account that signed out meanwhile is not taken for the next one', () async {
+    final backend = FakeBackend();
+    final account = AccountStore(backend);
+    final slow = backend.slow = Completer<void>();
+    await account.signInWithGoogle();
+    await Future<void>.delayed(Duration.zero);
+    expect(account.admission, Admission.checking);
+    await account.signOut();
+    await account.register('nuovo@example.com', 'segreta2'); // its e-mail is not confirmed yet
+    await Future<void>.delayed(Duration.zero);
+    slow.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(account.user!.uid, 'nuovo');
+    expect(account.admission, Admission.none);
+  });
+
   group('the account store', () {
     test('Google: admitted at once', () async {
       final store = AccountStore(FakeBackend());

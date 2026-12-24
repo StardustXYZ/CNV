@@ -6,6 +6,7 @@ import '../data/notifications.dart';
 import '../data/personal.dart';
 import '../theme.dart';
 import '../widgets/bottom_padding.dart';
+import '../widgets/cinema_shapes.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 import '../widgets/letterboxd_widgets.dart' show say;
@@ -259,13 +260,8 @@ class _TearTicketBorder extends ShapeBorder {
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
 
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final notches = Path()
-      ..addOval(Rect.fromCircle(center: Offset(rect.left, rect.top + tear), radius: _notch))
-      ..addOval(Rect.fromCircle(center: Offset(rect.right, rect.top + tear), radius: _notch));
-    final card = Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(CnvSizes.cardRadius)));
-    return Path.combine(PathOperation.difference, card, notches);
-  }
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      const TicketBorder(radius: CnvSizes.cardRadius, notch: _notch).outline(rect, rect.top + tear);
 
   @override
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect);

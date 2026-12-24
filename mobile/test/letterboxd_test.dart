@@ -144,7 +144,7 @@ void main() {
       expect(find.descendant(of: page, matching: find.text('DA ESPORTARE')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('OLD, "THE" FILM')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == 'Voglio vederlo')), findsOneWidget);
-      expect(find.descendant(of: page, matching: find.textContaining('1 film senza abbinamento TMDB')), findsOneWidget);
+      expect(find.descendant(of: page, matching: find.textContaining('1 film senza abbinamento TMDB non è nel file')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('Già esportati (1)')), findsOneWidget);
 
       await tester.tap(find.text('Scarica CSV per Letterboxd'));
@@ -167,6 +167,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(personal.exported.containsKey(1), isFalse);
       expect(find.text('DA ESPORTARE'), findsOneWidget);
+    });
+
+    testWidgets('Visti: a day before 2000, from a restored copy, can be corrected', (tester) async {
+      final personal = await open(tester, 'Visti');
+      await personal.setSeen(2, date: '1999-12-31');
+      await tester.pumpAndSettle();
+      final day = find.text('31 dicembre 1999');
+      await tester.scrollUntilVisible(day, 300,
+          scrollable: find.descendant(of: find.byType(VistiPage), matching: find.byType(Scrollable)).first);
+      await tester.ensureVisible(day);
+      await tester.pumpAndSettle();
+      await tester.tap(day);
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
     });
 
     testWidgets('Visti on a PC: the statistics on the left, the diary and the films on the right', (tester) async {

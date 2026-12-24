@@ -20,11 +20,13 @@ class TicketBorder extends ShapeBorder {
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect, textDirection: textDirection);
 
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => outline(rect, rect.center.dy);
+
+  /// The ticket with its notches at the height [y].
+  Path outline(Rect rect, double y) {
     // Drawn edge by edge, notches as arcs going inside (combining paths is not reliable in the browser)
     final r = Radius.circular(radius);
     final n = Radius.circular(notch);
-    final y = rect.center.dy;
     return Path()
       ..moveTo(rect.left + radius, rect.top)
       ..lineTo(rect.right - radius, rect.top)

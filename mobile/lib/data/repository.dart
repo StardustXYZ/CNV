@@ -133,7 +133,9 @@ class DataStore extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await _repository.load();
-      data = result.data;
+      // The copy on the phone may be older than what is on the screen, if saving it failed
+      final shown = data;
+      if (shown == null || !result.offline || !result.data.generatedAt.isBefore(shown.generatedAt)) data = result.data;
       offline = result.offline;
       state = LoadState.ready;
     } catch (err) {

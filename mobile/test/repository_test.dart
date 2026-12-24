@@ -64,6 +64,20 @@ void main() {
     expect(result.data.films.single.title, 'Nuovo');
   });
 
+  test('without connection the copy on the phone never replaces newer data on the screen', () async {
+    // The fresh data could not be saved (no room): the copy is still the one of days ago
+    final storage = FullStorage()..texts['data.json'] = json(title: 'Vecchio', generatedAt: '2026-11-10T03:00+01:00');
+    var online = true;
+    final client = MockClient((_) async => online ? http.Response(json(title: 'Nuovo'), 200) : http.Response('', 500));
+    final store = DataStore(DataRepository(client: client, storage: storage));
+    await store.start();
+    expect(store.data!.films.single.title, 'Nuovo');
+    online = false;
+    await store.refresh();
+    expect(store.data!.films.single.title, 'Nuovo');
+    expect(store.offline, isTrue);
+  });
+
   test('no connection and no copy: an error', () async {
     expect(repo(MockClient((_) async => throw const SocketException('offline'))).load(), throwsA(isA<SocketException>()));
   });

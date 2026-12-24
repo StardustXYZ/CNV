@@ -69,7 +69,39 @@ Future<(AccountStore, NotificationStore)> signedIn(FakeBackend backend, FakePush
   return (account, store);
 }
 
+/// The choice of "capo" takes long to arrive.
+class _SlowBackend extends FakeBackend {
+  final answer = Completer<void>();
+
+  @override
+  Future<String?> notifyMode(String uid) async {
+    if (uid == 'capo') await answer.future;
+    return super.notifyMode(uid);
+  }
+}
+
 void main() {
+  test('the choice of an account that signed out meanwhile changes nothing for the next one', () async {
+    final backend = _SlowBackend()..notify['capo'] = 'all'..notify['amico'] = 'v';
+    final push = FakePush()..granted = true;
+    final account = AccountStore(backend);
+    final store = NotificationStore(account, backend, push, phoneId: () async => 'telefono-prova', storage: MemoryStorage());
+    await account.signInWithGoogle();
+    await settle();
+    expect(store.loading, isTrue);
+    await account.signOut();
+    await settle();
+    expect(store.loading, isFalse); // nobody's choice to wait for
+
+    await account.signInWithEmail('amico@example.com', 'segreta1');
+    await settle();
+    backend.answer.complete();
+    await settle();
+    expect(store.mode, 'v');
+    expect(backend.phones['capo'] ?? const {}, isEmpty);
+    expect(backend.phones['amico'], {'telefono-prova': 'tok-1'});
+  });
+
   test('off until turned on; turning them on asks the permission and registers the phone', () async {
     final backend = FakeBackend(), push = FakePush();
     final (_, store) = await signedIn(backend, push);
