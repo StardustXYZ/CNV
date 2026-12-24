@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/film_lists.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/programme.dart';
 import '../data/repository.dart';
 import '../theme.dart';
-import '../widgets/cinema_motion.dart';
 import '../widgets/bottom_padding.dart';
+import '../widgets/cinema_motion.dart';
 import '../widgets/cinema_shapes.dart';
 import '../widgets/day_row.dart';
 import '../widgets/film_widgets.dart';
@@ -16,7 +17,7 @@ import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 import '../widgets/vote_buttons.dart';
 import 'film_page.dart';
-import 'in_uscita_page.dart' show ComingCard, comingFilms;
+import 'in_uscita_page.dart' show ComingCard;
 
 /// Opens a cinema's page (from the choice of the cinema or by touching its name).
 void openCinema(BuildContext context, String slug, DataStore store) =>

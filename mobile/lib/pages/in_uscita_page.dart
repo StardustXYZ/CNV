@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/film_lists.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/programme.dart';
@@ -13,32 +14,6 @@ import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'cinema_page.dart';
 import 'film_page.dart';
-import 'in_sala_page.dart' show titleMatches;
-
-/// A film coming out, with its cinemas and its first known date (null: not announced yet).
-class ComingFilm {
-  const ComingFilm(this.film, this.releases, this.first);
-
-  final Film film;
-  final List<CinemaRelease> releases;
-  final String? first;
-}
-
-/// The films coming out that a cinema shows or announces, the soonest first, undated last.
-List<ComingFilm> comingFilms(Programme programme, String query) {
-  final list = [
-    for (final f in programme.data.films)
-      if (programme.isInUscita(f) && titleMatches(f, query))
-        if (programme.cinemaReleases(f) case final releases when releases.isNotEmpty)
-          ComingFilm(f, releases, releases.where((r) => r.date != null).map((r) => r.date!).firstOrNull),
-  ];
-  list.sort((a, b) {
-    if ((a.first == null) != (b.first == null)) return a.first == null ? 1 : -1;
-    final byDate = (a.first ?? '').compareTo(b.first ?? '');
-    return byDate != 0 ? byDate : a.film.title.compareTo(b.film.title);
-  });
-  return list;
-}
 
 void _openFilm(BuildContext context, Film film, DataStore store) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilmPage(film: film, store: store)));

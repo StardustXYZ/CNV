@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/film_lists.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/personal.dart';
@@ -17,20 +18,6 @@ import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'cinema_page.dart';
 import 'film_page.dart';
-import 'in_uscita_page.dart' show ComingFilm, comingFilms;
-
-/// Words of a title without accents, case and punctuation: "Città" is found by "citta".
-String normalizeTitle(String text) {
-  const accents = {'à': 'a', 'á': 'a', 'è': 'e', 'é': 'e', 'ì': 'i', 'í': 'i', 'ò': 'o', 'ó': 'o', 'ù': 'u', 'ú': 'u'};
-  final lower = text.toLowerCase().split('').map((c) => accents[c] ?? c).join();
-  return lower.replaceAll(RegExp(r'[^a-z0-9\s]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
-}
-
-bool titleMatches(Film film, String query) {
-  final q = normalizeTitle(query);
-  if (q.isEmpty) return true;
-  return [film.title, film.rawTitle].any((t) => t != null && normalizeTitle(t).contains(q));
-}
 
 /// "In sala": the day chosen among the next ones (today at first) and the films in
 /// theaters with their shows. The filters are in the search bar.

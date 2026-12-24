@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 
 /// A ticket torn from the roll: rounded corners and a half-circle notch on the left and right sides.
-/// Used for the counts of the votes in Profilo, later also for the times of the shows.
+/// Used for the times of the shows and, with the notches higher, for the ticket of Profilo.
 class TicketBorder extends ShapeBorder {
   const TicketBorder({this.radius = 12, this.notch = 6, this.side = BorderSide.none});
 
