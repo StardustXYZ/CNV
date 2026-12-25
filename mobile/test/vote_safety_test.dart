@@ -248,7 +248,7 @@ void main() {
       await wait();
       await phone.toggleVote(1, 'V', today: '2026-12-10');
       backend.failsHalfway = true;
-      await expectLater(account.deleteAccount(), throwsA(isA<AccountError>()));
+      await expectLater(account.deleteAccount('capo'), throwsA(isA<AccountError>()));
       await wait();
       expect(backend.cloud.docs['capo']!['votes'], {'1': 'V'});
       final again = await open(storage);

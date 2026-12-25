@@ -368,10 +368,40 @@ def test_cleanup_deletes_only_the_data_of_accounts_that_are_gone():
     fake = FakeFirebase()
     fake.docs["sparito"] = {"votes": {"1": "V"}}  # deleted from the console: the data stayed
     fake.phones["senza-documento"] = [("s1", "tok-s")]  # only a phone left behind
-    assert push.cleanup_deleted(fake) == 2
+    assert push.cleanup_deleted(fake) == (2, [])
     assert fake.wiped == ["senza-documento", "sparito"]
     assert set(fake.docs) == {"capo", "amico", "zitto", "nuovo"}
-    assert push.cleanup_deleted(fake) == 0  # nothing left to do
+    assert push.cleanup_deleted(fake) == (0, [])  # nothing left to do
+
+
+def test_cleanup_goes_on_after_an_error_without_saying_who(monkeypatch, capsys):
+    fake = FakeFirebase()
+    for uid in ("a-guasto", "b-guasto", "z-sparito"):
+        fake.docs[uid] = {"votes": {"1": "V"}}
+    exists, wipe = fake.user_exists, fake.delete_account_data
+
+    def user_exists(uid):
+        if uid == "a-guasto":
+            raise ConnectionError(f"no answer for {uid}")
+        return exists(uid)
+
+    def delete_account_data(uid):
+        if uid == "b-guasto":
+            raise TimeoutError(f"utenti/{uid}")
+        wipe(uid)
+
+    monkeypatch.setattr(fake, "user_exists", user_exists)
+    monkeypatch.setattr(fake, "delete_account_data", delete_account_data)
+    monkeypatch.setattr(push, "FirebaseClient", lambda _: fake)
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "{}")
+    monkeypatch.setattr(sys, "argv", ["app.push", "pulizia"])
+    assert push.main() == 1  # the step is red: the problem is seen
+    assert "z-sparito" not in fake.docs
+    assert {"capo", "amico", "a-guasto", "b-guasto"} <= set(fake.docs)
+    out = capsys.readouterr().out
+    assert "ho cancellato i dati rimasti: 1" in out
+    assert "::error::" in out and "ConnectionError" in out and "TimeoutError" in out
+    assert "guasto" not in out  # the log is public
 
 
 def test_cleanup_command_without_firebase_secret(monkeypatch, capsys):

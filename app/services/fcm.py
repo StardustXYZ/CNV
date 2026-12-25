@@ -194,13 +194,17 @@ def send_fcm(payload: dict, client, today: date | None = None) -> dict:
     return counts
 
 
-def cleanup_deleted(client) -> int:
+def cleanup_deleted(client) -> tuple[int, list[str]]:
     """Deletes the data (votes, phones) of the accounts that no longer exist: the ones deleted
-    from the app when Firestore could not be reached, or from the Firebase console. Returns
-    how many, without names (the log is public)."""
-    removed = 0
+    from the app when Firestore could not be reached, or from the Firebase console. An
+    error on one account does not stop the others: the next run tries it again. Returns how
+    many, and the kind of each error, without names (the log is public)."""
+    removed, errors = 0, []
     for uid in client.account_ids():
-        if not client.user_exists(uid):
-            client.delete_account_data(uid)
-            removed += 1
-    return removed
+        try:
+            if not client.user_exists(uid):
+                client.delete_account_data(uid)
+                removed += 1
+        except Exception as err:
+            errors.append(type(err).__name__)  # its text may say which account
+    return removed, errors
