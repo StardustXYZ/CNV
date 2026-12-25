@@ -17,13 +17,26 @@ from datetime import date, datetime, time, timezone
 import json
 import os
 
-from app.config import ROOT_DIR
+import pytest
+
+from app.config import ROOT_DIR, CinemaConfig, settings
 from app.db.models import Cinema, ComingSoon, Film, FilmMerge, Showtime, SyncRun
 from app.export_static import SCHEMA_VERSION, build_data
 
 CONTRACT = ROOT_DIR / "mobile" / "test" / "fixtures" / "contract.json"
 TODAY = date(2026, 10, 30)
 NOW = datetime(2026, 10, 30, 3, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def _places(monkeypatch):
+    """Where the cinemas are comes from config/cinemas.yaml, not from the database."""
+    monkeypatch.setattr(settings, "CINEMAS", [
+        CinemaConfig(slug="andromeda", name="Andromeda", url="", scraper="stub", lat=39.31499, lon=16.2634),
+        CinemaConfig(slug="garden", name="Garden", url="", scraper="stub"),  # place not known
+    ])
+    monkeypatch.setattr(settings, "MAP_TILES", "https://mappa.example/{z}/{x}/{y}.png")
+    monkeypatch.setattr(settings, "MAP_CREDIT", "© Mappa di prova")
 
 
 def _seed(db) -> None:
@@ -95,6 +108,17 @@ def test_the_contract_fills_every_field(db):
     assert {"f", "c", "d", "t", "s", "u", "vo", "age"} <= show_fields
     assert any(c["d"] for c in data["coming"]) and any(c["d"] is None for c in data["coming"])
     assert set(data["not_updated"].values()) == {"2026-10-29", None}
+
+
+def test_a_cinema_has_its_place_only_when_it_is_known(db):
+    """The apps already installed ignore the new fields: the layout version stays the same."""
+    _seed(db)
+    data = build_data(db, today=TODAY, now=NOW)
+    andromeda, garden = data["cinemas"]
+    assert (andromeda["lat"], andromeda["lon"]) == (39.31499, 16.2634)
+    assert "lat" not in garden and "lon" not in garden
+    assert data["map"] == {"tiles": "https://mappa.example/{z}/{x}/{y}.png", "credit": "© Mappa di prova"}
+    assert data["schema_version"] == 1
 
 
 def test_each_film_has_its_first_and_latest_day_at_every_cinema(db):

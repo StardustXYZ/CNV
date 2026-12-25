@@ -113,6 +113,7 @@ def build_data(db: Session, today: date | None = None, now: datetime | None = No
         for m in db.query(FilmMerge)
         if m.old_id not in film_ids and m.new_id in film_ids
     }
+    places = {c.slug: {"lat": c.lat, "lon": c.lon} for c in settings.CINEMAS if c.lat is not None and c.lon is not None}
     return {
         "schema_version": SCHEMA_VERSION,
         "generated_at": now.isoformat(timespec="minutes"),
@@ -121,7 +122,9 @@ def build_data(db: Session, today: date | None = None, now: datetime | None = No
             "days_to_uscito_evento": settings.SYNC_DAYS_TO_USCITO_EVENTO,
             "show_extra_minutes": SHOW_EXTRA_MINUTES,
         },
-        "cinemas": [{"slug": c.slug, "name": c.name, "url": c.url} for c in cinemas],
+        "cinemas": [{"slug": c.slug, "name": c.name, "url": c.url, **places.get(c.slug, {})} for c in cinemas],
+        # The map can change without a new app: the phone has its own address only as a spare
+        "map": {"tiles": settings.MAP_TILES, "credit": settings.MAP_CREDIT},
         # Sites that did not answer at the last sync: {slug: last good day or None}
         "not_updated": {c.slug: d.isoformat() if d else None for c, d in cinemas_not_updated(db)},
         "films": films,
