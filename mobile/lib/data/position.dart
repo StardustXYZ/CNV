@@ -13,11 +13,15 @@ enum PositionProblem {
   unavailable, // allowed, but it did not arrive
 }
 
-/// The position of the phone, behind an interface for the tests. It is asked only after a
-/// touch, it is approximate and it is never saved nor sent.
+/// The position of the phone, behind an interface for the tests. The permission is asked only
+/// after a touch; the position is approximate and it is never saved nor sent.
 abstract class PositionSource {
   /// Throws a [PositionProblem].
   Future<Place> find();
+
+  /// The position when the permission was already given: it asks nothing. Null in every other
+  /// case.
+  Future<Place?> known();
 
   /// Opens the settings where [problem] can be solved; false when they do not open.
   Future<bool> openSettings(PositionProblem problem);
@@ -66,6 +70,24 @@ class DevicePosition implements PositionSource {
       debugPrint('Posizione non arrivata: ${err.runtimeType}');
       final last = kIsWeb ? null : await _last();
       return last ?? (throw PositionProblem.unavailable);
+    }
+  }
+
+  @override
+  Future<Place?> known() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) return null;
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      // A recent one comes at once: the list is sorted before it is read
+      final last = kIsWeb ? null : await _last();
+      if (last != null) return last;
+      return _place(await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: _wait),
+      ).timeout(_browserWait));
+    } catch (err) {
+      debugPrint('Posizione non arrivata: ${err.runtimeType}');
+      return null; // the button is still there
     }
   }
 

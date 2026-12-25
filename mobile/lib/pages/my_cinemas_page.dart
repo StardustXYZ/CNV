@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../data/cinema_order.dart';
 import '../data/device_words.dart';
 import '../data/models.dart';
 import '../data/places.dart';
@@ -19,7 +20,7 @@ import '../widgets/wide.dart';
 const farKm = 50.0;
 
 /// "I miei cinema": a switch for each cinema, sorted by distance once the position is known,
-/// under the map. With [first] it is the first page of a new install, "Quali cinema segui?":
+/// under the map. The first time it asks whether to keep that order: then it is sorted by itself. With [first] it is the first page of a new install, "Quali cinema segui?":
 /// there the map comes only with the position.
 class MyCinemasPage extends StatefulWidget {
   const MyCinemasPage({super.key, required this.store, required this.onDone, this.first = false});
@@ -38,6 +39,8 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
   final _touched = <String, bool>{};
   String? _selected; // the pin touched
   Place? _me;
+  bool _near = false; // sorted from the nearest; by name otherwise
+  bool? _order; // the order kept, null when never chosen
   PositionProblem? _problem;
   bool _finding = false, _saving = false;
   bool _mapDown = false; // no connection: only the list
@@ -55,7 +58,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
 
   List<Cinema> _sorted() {
     final all = [...widget.store.data!.cinemas]; // by name, as in data.json
-    if (_me == null) return all;
+    if (_me == null || !_near) return all;
     // Without a place: at the end, by name
     final order = {for (final (i, c) in all.indexed) c.slug: i};
     return all
@@ -63,6 +66,56 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
         final byKm = (_km(a) ?? double.infinity).compareTo(_km(b) ?? double.infinity);
         return byKm != 0 ? byKm : order[a.slug]! - order[b.slug]!;
       });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sortAtOnce();
+  }
+
+  Future<void> _sortAtOnce() async {
+    final order = await cinemaOrder.read();
+    if (!mounted || _order != null) return;
+    _order = order;
+    if (order != true) return; // the position is read only for who chose to keep that order
+    final me = await devicePosition.known();
+    // Too late once the page is in use: the rows must not move under the finger
+    if (me == null || !mounted || _me != null || _finding || _touched.isNotEmpty || _selected != null) return;
+    setState(() {
+      _me = me;
+      _near = true;
+      _problem = null;
+    });
+  }
+
+  /// After the first time the position sorts the list: keep it so, or go back to the names.
+  /// Closed without an answer, it asks again the next time.
+  Future<void> _askOrder() async {
+    final near = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => CnvDialog(
+        title: 'Tieni quest’ordine?',
+        confirm: 'Per distanza',
+        cancel: 'Alfabetico',
+        onCancel: () => Navigator.of(dialog).pop(false),
+        onConfirm: () => Navigator.of(dialog).pop(true),
+        children: [
+          Text(
+            'Ora i cinema sono dal più vicino a te. Se scegli “Per distanza” li trovi sempre così: CNV legge la '
+            'posizione quando apri questa pagina. Puoi cambiare idea quando vuoi.',
+            style: CnvText.body,
+          ),
+        ],
+      ),
+    );
+    if (near != null && mounted) await _keep(near);
+  }
+
+  Future<void> _keep(bool near) async {
+    setState(() => _near = _order = near);
+    final saved = await cinemaOrder.choose(near: near);
+    if (!saved && mounted) say(context, 'Scelta non salvata $onThisDevice: libera un po’ di spazio e riprova.');
   }
 
   Future<void> _find() async {
@@ -82,7 +135,9 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
       _finding = false;
       _problem = problem;
       _me = me ?? _me;
+      if (me != null) _near = true;
     });
+    if (me != null && _order == null) await _askOrder();
   }
 
   void _select(String slug) {
@@ -213,8 +268,8 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
       );
 
   bool _far(List<Cinema> cinemas) {
-    final nearest = _me == null ? null : _km(cinemas.first);
-    return nearest != null && nearest > farKm;
+    final all = [for (final c in cinemas) ?_km(c)];
+    return all.isNotEmpty && all.reduce(math.min) > farKm;
   }
 
   Widget _noMap() => Row(
@@ -232,8 +287,18 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
         Text(
           _far(cinemas)
               ? 'Sei lontano: per ora CNV copre Cosenza e Rende.'
-              : 'Dal più vicino a te, in linea d’aria. La posizione è approssimativa.',
+              : _near
+                  ? 'Dal più vicino a te, in linea d’aria. La posizione è approssimativa.'
+                  : 'In ordine alfabetico. Le distanze sono in linea d’aria e approssimative.',
           style: CnvText.secondary,
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, CnvSizes.touchTarget)),
+            onPressed: () => _keep(!_near),
+            child: Text(_near ? 'Usa l’ordine alfabetico' : 'Ordina per distanza'),
+          ),
         ),
       ];
     }

@@ -21,8 +21,8 @@ class PrivacyPage extends StatelessWidget {
     ),
     (
       'Posizione e mappa',
-      'La posizione è facoltativa: CNV la legge solo quando tocchi “Usa la mia posizione”, con l’app aperta, '
-          'e solo in modo approssimativo (circa 1 km). Serve a ordinare i cinema per distanza. Resta '
+      'La posizione è facoltativa: CNV la legge quando tocchi “Usa la mia posizione” e, se scegli '
+          'l’ordine per distanza, quando apri “I miei cinema”. Lo fa solo con l’app aperta e in modo approssimativo (circa 1 km). Serve a ordinare i cinema per distanza. Resta '
           '$onThisDevice, non viene salvata e non arriva a CNV. Le immagini della mappa vengono dai server di '
           'OpenStreetMap, che vedono il tuo indirizzo IP e la zona di mappa che guardi, non la tua posizione.'
     ),

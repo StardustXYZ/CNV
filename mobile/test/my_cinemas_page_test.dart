@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cnv/data/cinema_order.dart';
 import 'package:cnv/data/first_run.dart';
 import 'package:cnv/data/models.dart';
 import 'package:cnv/data/places.dart';
@@ -17,6 +18,7 @@ import 'package:cnv/main.dart';
 import 'package:cnv/pages/my_cinemas_page.dart';
 import 'package:cnv/theme.dart';
 import 'package:cnv/widgets/cinema_map.dart';
+import 'package:cnv/widgets/page_parts.dart';
 
 import 'widget_test.dart' show FakeRepository;
 
@@ -44,6 +46,9 @@ class FakePosition implements PositionSource {
 
   Object answer; // a Place or a PositionProblem
   int asked = 0;
+  Place? already; // the permission was given before
+  Completer<void>? knownWait;
+  int knownAsked = 0;
   Completer<void>? wait;
   final opened = <PositionProblem>[];
 
@@ -52,6 +57,13 @@ class FakePosition implements PositionSource {
     asked++;
     await wait?.future;
     return switch (answer) { final Place p => p, final problem => throw problem };
+  }
+
+  @override
+  Future<Place?> known() async {
+    knownAsked++;
+    await knownWait?.future;
+    return already;
   }
 
   @override
@@ -101,14 +113,18 @@ class _Broken extends ImageProvider<_Broken> {
 
 void main() {
   late FakePosition position;
+  late MemoryStorage kept; // where the order chosen is kept
 
   setUp(() {
     position = FakePosition(quattromiglia);
     devicePosition = position;
+    kept = MemoryStorage();
+    cinemaOrder = CinemaOrder(storage: kept);
     CinemaMap.testTiles = BlankTiles.new;
   });
   tearDown(() {
     devicePosition = const DevicePosition();
+    cinemaOrder = CinemaOrder();
     CinemaMap.testTiles = null;
   });
 
@@ -135,6 +151,9 @@ void main() {
   List<String> names(WidgetTester tester) => [
         for (final tile in tester.widgetList<SwitchListTile>(find.byType(SwitchListTile))) (tile.title! as Text).data!,
       ];
+  const byDistance = ['Cinema Garden', 'Cinema Unical', 'Andromeda River', 'Cinema Citrigno', 'Cinema Teatro Italia A. Tieri'];
+  const file = 'ordine-cinema.txt';
+  final question = find.byType(CnvDialog);
   const byName = ['Andromeda River', 'Cinema Citrigno', 'Cinema Garden', 'Cinema Teatro Italia A. Tieri', 'Cinema Unical'];
   final use = find.text('Usa la mia posizione');
 
@@ -154,6 +173,101 @@ void main() {
       expect(position.asked, 0);
       expect(names(tester), byName);
       expect(find.textContaining(' km'), findsNothing);
+    });
+
+    testWidgets('the first time it asks: kept by distance, the next time it is sorted by itself', (tester) async {
+      await open(tester);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+      await tester.tap(find.text('Per distanza'));
+      await tester.pumpAndSettle();
+      expect(names(tester), byDistance);
+      expect(kept.texts[file], 'distanza');
+
+      await tester.pumpWidget(const SizedBox());
+      position.already = quattromiglia;
+      await open(tester);
+      expect(names(tester), byDistance);
+      expect([position.asked, question.evaluate().length], [1, 0]);
+    });
+
+    testWidgets('the first time it asks: by name, it stays so and does not ask again', (tester) async {
+      await open(tester);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alfabetico'));
+      await tester.pumpAndSettle();
+      expect(names(tester), byName);
+      expect(kept.texts[file], 'nome');
+
+      await tester.pumpWidget(const SizedBox());
+      position.already = quattromiglia;
+      await open(tester);
+      expect(names(tester), byName);
+      expect(position.knownAsked, 0); // not even read
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(names(tester), byDistance); // it was touched: sorted for now
+    });
+
+    testWidgets('closed without an answer: sorted for now, and it asks again', (tester) async {
+      await open(tester);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(names(tester), byDistance);
+      expect(kept.texts, isEmpty);
+    });
+
+    testWidgets('the order can be changed later', (tester) async {
+      kept.texts[file] = 'distanza';
+      position.already = quattromiglia;
+      await open(tester);
+      await tester.tap(find.text('Usa l’ordine alfabetico'));
+      await tester.pumpAndSettle();
+      expect([names(tester), kept.texts[file]], [byName, 'nome']);
+      expect(find.text('Rende · 2,2 km'), findsOneWidget); // the kilometres stay
+      await tester.tap(find.text('Ordina per distanza'));
+      await tester.pumpAndSettle();
+      expect([names(tester), kept.texts[file]], [byDistance, 'distanza']);
+    });
+
+    testWidgets('kept by distance: sorted at once, without touching nor asking', (tester) async {
+      kept.texts[file] = 'distanza';
+      position.already = quattromiglia;
+      await open(tester);
+      expect(position.asked, 0);
+      expect(names(tester),
+          ['Cinema Garden', 'Cinema Unical', 'Andromeda River', 'Cinema Citrigno', 'Cinema Teatro Italia A. Tieri']);
+      expect(find.text('Rende · 2,2 km'), findsOneWidget);
+      expect(use, findsNothing);
+    });
+
+    testWidgets('kept but late: the rows do not move once a switch was touched', (tester) async {
+      kept.texts[file] = 'distanza';
+      position.already = quattromiglia;
+      position.knownWait = Completer();
+      await open(tester);
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Andromeda River'));
+      position.knownWait!.complete();
+      await tester.pumpAndSettle();
+      expect(names(tester), byName);
+      expect(use, findsOneWidget);
+    });
+
+    testWidgets('kept, arrived after the page was closed: nothing happens', (tester) async {
+      kept.texts[file] = 'distanza';
+      position.already = quattromiglia;
+      position.knownWait = Completer();
+      await open(tester);
+      await tester.pumpWidget(const SizedBox());
+      position.knownWait!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('given: from the nearest, with the kilometres', (tester) async {

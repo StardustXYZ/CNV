@@ -1,7 +1,7 @@
 # Store: privacy, sicurezza dei dati, account di prova
 
 Risposte pronte da copiare nelle console di Google Play e App Store Connect.
-Le ho ricavate dal codice di CNV v1.2.0+45 (dicembre 2026): Firebase Auth, Firestore, Firebase
+Le ho ricavate dal codice di CNV v1.2.0+46 (dicembre 2026): Firebase Auth, Firestore, Firebase
 Cloud Messaging, Google Sign-In, mappa di OpenStreetMap, posizione approssimativa. Niente Analytics, niente Crashlytics, niente pubblicità.
 Se aggiungi una di queste cose, le risposte cambiano.
 
@@ -43,7 +43,7 @@ Nota: la scelta delle notifiche ("tutti i film", "solo i V", "ultimi giorni"), c
 dell'account: rientra nei contenuti dell'utente, non serve un tipo a parte.
 
 **Posizione: perché non si spunta.** L'app chiede solo il permesso approssimativo (`ACCESS_COARSE_LOCATION`),
-legge la posizione dopo il tocco su "Usa la mia posizione" e la usa sul telefono per ordinare i cinema. Non la
+legge la posizione dopo il tocco su "Usa la mia posizione" o, per chi sceglie l'ordine per distanza, quando si apre "I miei cinema", e la usa sul telefono per ordinare i cinema. Non la
 salva e non la manda a nessuno, e per Google un dato che resta sul dispositivo non è "raccolto". La mappa inquadra
 sempre i cinema, mai l'utente: i server di OpenStreetMap vedono l'indirizzo IP e la zona di mappa guardata.
 Se un giorno la posizione uscisse dal telefono, questa risposta va cambiata. Le definizioni vanno ricontrollate
