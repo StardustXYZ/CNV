@@ -138,6 +138,8 @@ pytest
 
 I test usano un database in memoria e un TMDB finto: non toccano `cinewatch.db` e non vanno in rete.
 
+A ogni push GitHub lancia da solo i test del server e dell'app (workflow **Test**).
+
 ## Costruire e pubblicare l'app
 
 Serve Flutter (`C:\flutter`). Restano sul PC, fuori da git:

@@ -1,0 +1,68 @@
+name: Test
+
+# I test del server e dell'app a ogni push. Non tocca dati, sito e notifiche: per quelli c'è
+# "Aggiorna CNV per il telefono". Niente chiavi e permessi di sola lettura.
+on:
+  push:
+    branches-ignore:
+      - dati          # solo il database, salvato dal giro della notte
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un push nuovo sullo stesso ramo ferma i test di quello vecchio
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Rome   # "oggi" è il giorno italiano, come nel giro della notte
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Installa CNV e gli strumenti dei test
+        run: pip install -e ".[push,dev]"
+
+      - name: Test del server
+        run: python -m pytest -q
+
+  app:
+    name: App (Flutter)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Rome
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.35.7   # la stessa di "Aggiorna CNV per il telefono"
+          channel: stable
+          cache: true
+
+      - name: Scarica i pacchetti
+        run: flutter pub get --enforce-lockfile
+
+      - name: Controlla il codice
+        run: flutter analyze --no-pub
+
+      - name: Test dell'app
+        run: flutter test --no-pub
