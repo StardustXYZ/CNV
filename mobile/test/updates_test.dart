@@ -145,7 +145,7 @@ void main() {
     await tester.tap(find.text('Privacy'));
     await tester.pumpAndSettle();
     expect(find.byType(PrivacyPage), findsOneWidget);
-    expect(find.text('CHI VEDE I TUOI DATI'), findsOneWidget);
+    expect(find.text('POSIZIONE E MAPPA'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('CANCELLARE I DATI'), 300,
         scrollable: find.descendant(of: find.byType(PrivacyPage), matching: find.byType(Scrollable)));
     expect(find.text('CANCELLARE I DATI'), findsOneWidget);

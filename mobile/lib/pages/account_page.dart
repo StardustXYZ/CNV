@@ -7,6 +7,7 @@ import '../data/personal.dart';
 import '../theme.dart';
 import '../widgets/bottom_padding.dart';
 import '../widgets/cinema_shapes.dart';
+import '../widgets/labeled_field.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 import '../widgets/letterboxd_widgets.dart' show say;
@@ -59,7 +60,7 @@ Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
   final ok = await askConfirm(
     context,
     title: 'Eliminare l’account?',
-    text: 'Cancello da Firebase i tuoi voti, i film visti, i telefoni registrati per le notifiche e '
+    text: 'Cancello da Firebase i tuoi voti, i film visti, i cinema chiesti, i telefoni registrati per le notifiche e '
         'l’account stesso. Non si può annullare. I voti $onThisDevice restano.',
     confirm: 'Elimina',
     danger: true,
@@ -117,7 +118,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
       onConfirm: () => Navigator.of(context).pop(_field.text),
       children: [
         Text('Per sicurezza scrivi di nuovo la password di ${widget.email}.', style: CnvText.body),
-        _LabeledField(
+        LabeledField(
           label: 'Password',
           child: TextField(
             key: const ValueKey('password'),
@@ -126,7 +127,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             autofocus: true,
             style: CnvText.body,
             onSubmitted: (v) => Navigator.of(context).pop(v),
-            decoration: _fieldDecoration(
+            decoration: fieldDecoration(
               suffix: IconButton(
                 tooltip: _hidden ? 'Mostra la password' : 'Nascondi la password',
                 icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
@@ -558,7 +559,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                   }),
                 ),
                 gap,
-                _LabeledField(
+                LabeledField(
                   label: 'Email',
                   child: TextField(
                     key: const ValueKey('email'),
@@ -568,11 +569,11 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                     autocorrect: false,
                     textInputAction: TextInputAction.next,
                     style: CnvText.body,
-                    decoration: _fieldDecoration(hint: 'nome@esempio.it'),
+                    decoration: fieldDecoration(hint: 'nome@esempio.it'),
                   ),
                 ),
                 gap,
-                _LabeledField(
+                LabeledField(
                   label: 'Password',
                   child: TextField(
                     key: const ValueKey('password'),
@@ -582,7 +583,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                     autofillHints: [_register ? AutofillHints.newPassword : AutofillHints.password],
                     onSubmitted: (_) => _submit(),
                     style: CnvText.body,
-                    decoration: _fieldDecoration(
+                    decoration: fieldDecoration(
                       suffix: IconButton(
                         tooltip: _hidden ? 'Mostra la password' : 'Nascondi la password',
                         icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
@@ -636,42 +637,6 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
           ),
         );
       },
-    );
-  }
-}
-
-InputDecoration _fieldDecoration({String? hint, Widget? suffix}) {
-  OutlineInputBorder border(Color c) =>
-      OutlineInputBorder(borderRadius: BorderRadius.circular(CnvSizes.buttonRadius), borderSide: BorderSide(color: c));
-  return InputDecoration(
-    hintText: hint,
-    hintStyle: CnvText.body.copyWith(color: CnvColors.textMuted),
-    filled: true,
-    fillColor: CnvColors.surface,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-    suffixIcon: suffix,
-    enabledBorder: border(CnvColors.border),
-    focusedBorder: border(CnvColors.accent),
-    border: border(CnvColors.border),
-  );
-}
-
-/// A field with its name written above it, as in the Accedi page.
-class _LabeledField extends StatelessWidget {
-  const _LabeledField({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        Semantics(label: label, child: child),
-      ],
     );
   }
 }

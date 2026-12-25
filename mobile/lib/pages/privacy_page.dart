@@ -20,16 +20,24 @@ class PrivacyPage extends StatelessWidget {
           'CNV scarica i programmi dei cinema e le locandine (da TMDB), ma non manda niente di tuo.'
     ),
     (
+      'Posizione e mappa',
+      'La posizione è facoltativa: CNV la legge quando tocchi “Usa la mia posizione” e, se scegli '
+          'l’ordine per distanza, quando apri “I miei cinema”. Lo fa solo con l’app aperta e in modo approssimativo (circa 1 km). Serve a ordinare i cinema per distanza. Resta '
+          '$onThisDevice, non viene salvata e non arriva a CNV. Le immagini della mappa vengono dai server di '
+          'OpenStreetMap, che vedono il tuo indirizzo IP e la zona di mappa che guardi, non la tua posizione.'
+    ),
+    (
       'Con l’account',
       'L’account usa Firebase, un servizio di Google. Lì sono salvati: la tua email (e il nome, se '
           'entri con Google), i tuoi voti, i film visti con giorno e cinema, cosa hai già portato su '
-          'Letterboxd, i cinema che non segui, la scelta delle notifiche e un codice per ogni telefono dove le hai attivate.'
+          'Letterboxd, i cinema che non segui, quelli che chiedi di aggiungere, la scelta delle notifiche e un codice per ogni telefono dove le hai attivate.'
     ),
     (
       'Chi vede i tuoi dati',
       'Nell’app nessun altro: ogni account legge e scrive solo i suoi dati. Chi gestisce CNV ha però '
           'accesso alla console di Firebase, dove i dati si potrebbero vedere: non li guarda, non li '
-          'condivide e non li usa per altro.'
+          'condivide e non li usa per altro. Fanno eccezione le richieste di “Manca un cinema?” (nome, '
+          'paese e link): chi gestisce CNV le legge per decidere quali cinema aggiungere, senza guardare chi le ha mandate.'
     ),
     (
       'Notifiche',
@@ -43,13 +51,14 @@ class PrivacyPage extends StatelessWidget {
     (
       'Cosa non fa',
       'Niente pubblicità, niente statistiche su come usi l’app, niente dati venduti o dati a terzi '
-          'oltre a Google (Firebase) e GitHub, che servono per far funzionare account e notifiche.'
+          'oltre a Google (Firebase) e GitHub, che servono per far funzionare account e notifiche, e a '
+          'OpenStreetMap per la mappa.'
     ),
     (
       'Cancellare i dati',
       'Nella pagina Profilo, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i '
-          'telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub '
-          'lo cancella entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina '
+          'cinema chiesti, i telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub '
+          'lo cancella, di solito entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina '
           '$deletePage. '
           '${kIsWeb ? 'I voti nel browser restano finché non cancelli i dati del sito; senza account basta '
               'cancellarli.' : 'I voti sul telefono restano, finché non disinstalli l’app. Senza account basta '

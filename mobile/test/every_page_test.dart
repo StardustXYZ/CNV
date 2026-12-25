@@ -14,8 +14,10 @@ import 'package:cnv/main.dart';
 import 'package:cnv/pages/cinema_page.dart';
 import 'package:cnv/pages/film_page.dart';
 import 'package:cnv/pages/in_sala_page.dart';
+import 'package:cnv/widgets/cinema_map.dart';
 
 import 'account_test.dart' show FakeBackend;
+import 'my_cinemas_page_test.dart' show BlankTiles;
 import 'notifications_test.dart' show FakePush;
 import 'widget_test.dart' show storeWith;
 
@@ -26,7 +28,7 @@ const _long = 'Il lunghissimo e straordinariamente complicatissimo viaggio di Pr
 CnvData _crowded() => CnvData.fromJson({
       'generated_at': '2026-11-14T03:00+01:00',
       'cinemas': [
-        {'slug': 'a', 'name': 'Cinema Multisala Andromeda River (Zumpano)', 'url': 'https://a.example'},
+        {'slug': 'a', 'name': 'Cinema Multisala Andromeda River (Zumpano)', 'url': 'https://a.example', 'lat': 39.31, 'lon': 16.26},
         {'slug': 'b', 'name': 'Garden', 'url': ''},
       ],
       'films': [
@@ -98,6 +100,8 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
+      CinemaMap.testTiles = BlankTiles.new;
+      addTearDown(() => CinemaMap.testTiles = null);
       final store = await storeWith(LoadResult(_crowded(), offline: false));
       await tester.pumpWidget(CnvApp(personal: await _votes(), store: store));
       await tester.pumpAndSettle();
@@ -246,6 +250,16 @@ void main() {
       expect(find.text('NOTIFICHE'), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
+      await tap(find.text('I miei cinema'), 'I miei cinema');
+      await tap(find.text('Manca un cinema?'), 'Manca un cinema?');
+      await tester.enterText(find.byKey(const ValueKey('Nome')), 'Cinema Teatro Comunale di San Giovanni');
+      await tester.enterText(find.byKey(const ValueKey('Paese')), 'San Giovanni in Fiore');
+      await tap(find.text('Manda la richiesta'), 'Manca un cinema?, mandata');
+      expect(find.text('Ritira'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+      }
       await tap(find.text('Esci'), 'conferma di uscita');
       await tap(find.text('Annulla'), 'Profilo con l’account');
       await tap(find.text('Elimina l’account'), 'conferma di eliminazione');

@@ -46,6 +46,42 @@ void main() {
     expect(data.cinemasBySlug['garden']!.city, 'Rende');
   });
 
+  test('the place of a cinema and the map arrive, and are not needed', () {
+    final raw = contract();
+    var data = CnvData.fromJson(raw);
+    expect(data.cinemasBySlug['andromeda']!.place, (lat: 39.31499, lon: 16.2634));
+    expect(data.cinemasBySlug['garden']!.place, isNull);
+    expect([data.map.tiles, data.map.credit], ['https://mappa.example/{z}/{x}/{y}.png', '© Mappa di prova']);
+    expect(data.following({'garden'}).map.credit, '© Mappa di prova');
+
+    raw.remove('map');
+    for (final c in raw['cinemas'] as List) {
+      (c as Map)..remove('lat')..remove('lon');
+    }
+    data = CnvData.fromJson(raw); // the file of before
+    expect(data.cinemas.map((c) => c.place), everyElement(isNull));
+    expect(data.map.credit, contains('OpenStreetMap'));
+  });
+
+  test('a place or a map written badly is left out, the cinema stays', () {
+    for (final (lat, lon) in [('39', 16), (39, null), (390, 16), (39, 200)]) {
+      final raw = contract();
+      (raw['cinemas'] as List).first..['lat'] = lat..['lon'] = lon;
+      final data = CnvData.fromJson(raw);
+      expect([data.skippedRecords, data.cinemas.length, data.cinemas.first.place], [0, 2, null]);
+    }
+    const credit = '© X';
+    for (final map in [
+      null,
+      'x',
+      {'tiles': 'http://a.example/{z}/{x}/{y}.png', 'credit': credit},
+      {'tiles': 'https://a.example/{z}/{x}.png', 'credit': credit},
+      {'tiles': 'https://a.example/{z}/{x}/{y}.png', 'credit': ' '},
+    ]) {
+      expect(identical(CnvData.fromJson(contract()..['map'] = map).map, MapSource.openStreetMap), isTrue, reason: '$map');
+    }
+  });
+
   test('a broken record is left out, the rest of the file stays', () {
     final raw = contract();
     (raw['films'] as List).add({'id': 'nove', 'title': 'Senza numero', 'status': 'in_sala'});

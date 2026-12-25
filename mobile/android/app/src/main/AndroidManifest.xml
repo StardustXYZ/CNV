@@ -2,6 +2,8 @@
     <!-- Download of data.json from the web version -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Only approximate, with the app open and after "Usa la mia posizione": it sorts the cinemas by distance -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <application
         android:label="CNV"
         android:name="${applicationName}"

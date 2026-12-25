@@ -3,7 +3,7 @@ description: "CNV - Chi Ni Vidimu: i film nei cinema di Cosenza e Rende"
 publish_to: 'none' # private app, never published on pub.dev
 
 # versionName+versionCode on Android: raise both for every APK given to friends
-version: 1.2.0+44
+version: 1.2.0+47
 
 environment:
   sdk: ^3.9.2
@@ -20,8 +20,11 @@ dependencies:
   flutter_local_notifications: ^19.5.0
   flutter_localizations:
     sdk: flutter
+  flutter_map: 8.3.2
+  geolocator: 14.0.2
   google_sign_in: ^7.2.0
   http: ^1.6.0
+  latlong2: 0.10.1
   package_info_plus: ^9.0.1
   path_provider: ^2.1.5
   share_plus: ^12.0.2

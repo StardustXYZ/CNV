@@ -21,6 +21,8 @@ Sul telefono CNV è un'app Android (cartella `mobile/`, in Flutter) che legge i 
 
 Con l'**account** (Google, oppure email e password) i voti si salvano anche online e si ritrovano su un altro telefono, e arrivano le **notifiche** dei film nuovi in sala (tutti, solo i propri V, o nessuna; "Esce oggi" se il primo spettacolo è quel giorno) e, a scelta, gli **ultimi giorni** dei film segnati V. Gli avvisi contano solo i cinema scelti in Profilo, «I miei cinema»: un film che arriva prima in un cinema che non segui ti viene annunciato quando arriva in uno dei tuoi. L'account è su invito: chi gestisce CNV aggiunge le email ammesse dall'app. Ognuno vede solo i suoi voti. Senza account l'app funziona lo stesso, con i voti solo sul telefono.
 
+In **I miei cinema**, dal Profilo, si scelgono i cinema da seguire: li mostra anche una mappa di OpenStreetMap. Con «Usa la mia posizione» si ordinano per distanza in linea d'aria. La posizione è approssimativa, si legge solo dopo il tocco e non viene salvata né mandata a CNV. Alla prima installazione la stessa scelta è la prima schermata.
+
 ### Installarla
 
 1. Apri la pagina [Releases](https://github.com/StardustXYZ/CNV/releases) dal telefono e scarica il file `CNV-….apk` dell'ultima versione.
@@ -82,7 +84,9 @@ Titoli, locandine e anni vengono da [TMDB](https://www.themoviedb.org/). Le rich
 
 ### Aggiungere un cinema
 
-In `config/cinemas.yaml` aggiungi una voce con `slug`, `name`, `url` e lo `scraper` da usare. Se il cinema usa 18tickets basta `scraper: 18tickets`; per un sito diverso serve un nuovo scraper in `app/scrapers/`. Il campo `aliases` contiene i nomi con cui altri siti chiamano quel cinema.
+In `config/cinemas.yaml` aggiungi una voce con `slug`, `name`, `url` e lo `scraper` da usare. Se il cinema usa 18tickets basta `scraper: 18tickets`; per un sito diverso serve un nuovo scraper in `app/scrapers/`. Il campo `aliases` contiene i nomi con cui altri siti chiamano quel cinema. I campi `lat` e `lon` (facoltativi) mettono il cinema sulla mappa dell'app e servono per la distanza.
+
+I cinema chiesti dagli utenti con "Manca un cinema?" si leggono dal PC con `python -m app.richieste --chiave <file della chiave di Firebase>` (serve `pip install -e ".[push]"`): nome, paese, link e quante persone lo chiedono, mai chi. Non va lanciato su GitHub, il cui registro è pubblico; i link li scrivono gli utenti, quindi guarda l'indirizzo prima di aprirlo.
 
 ## Aggiornamento dei dati (sync)
 
