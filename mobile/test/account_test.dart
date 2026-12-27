@@ -360,7 +360,9 @@ void main() {
       await tester.tap(find.text('TMDB, siti dei cinema, licenze'));
       await tester.pumpAndSettle();
       expect(find.text('Codice utente: capo'), findsOneWidget);
-      expect(find.textContaining('not endorsed or certified by TMDB'), findsOneWidget);
+      expect(find.textContaining('is not endorsed, certified, or otherwise approved by TMDB'), findsOneWidget);
+      expect(find.bySemanticsLabel('The Movie Database (TMDB)'), findsOneWidget);
+      expect(find.textContaining('CNV è un’app indipendente'), findsOneWidget);
       await tester.tapAt(const Offset(200, 5)); // closes the sheet
       await tester.pumpAndSettle();
       expect(find.text('Codice utente: capo'), findsNothing);

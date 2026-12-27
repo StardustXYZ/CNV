@@ -9,7 +9,8 @@ from datetime import date, time
 
 import httpx
 
-DEFAULT_USER_AGENT = "CNV/0.1.0 (+https://github.com/StardustXYZ/CNV; personal cinema tracker)"
+# How CNV introduces itself to the cinemas' sites: what it does, and a page with who to write to
+DEFAULT_USER_AGENT = "CNV/1.2 (app con gli orari dei cinema di Cosenza; +https://stardustxyz.github.io/CNV/privacy.html)"
 DEFAULT_TIMEOUT = 15.0
 RETRY_DELAY = 30.0  # seconds before asking again a site that did not answer
 

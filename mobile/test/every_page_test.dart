@@ -185,7 +185,7 @@ void main() {
       await look('Visti');
       await tap(tab('Profilo'));
       await look('Profilo');
-      for (final row in ['I miei cinema', 'Colori', 'Copia dei voti', 'Privacy', 'CNV']) {
+      for (final row in ['I miei cinema', 'Colori', 'Copia dei voti', 'Privacy', 'TMDB, siti dei cinema, licenze']) {
         await tap(find.text(row).last);
         await look('Profilo, $row');
         await back();

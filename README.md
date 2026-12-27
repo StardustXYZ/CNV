@@ -189,4 +189,4 @@ firebase/          # regole di accesso di Firestore e i loro test
 
 ---
 
-Dati e locandine da [TMDB](https://www.themoviedb.org/). Questo prodotto usa le API di TMDB ma non è approvato né certificato da TMDB.
+Dati e locandine da [TMDB](https://www.themoviedb.org/). This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.

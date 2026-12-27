@@ -114,13 +114,22 @@ class _AboutSheet extends StatelessWidget {
     return SheetBody(
       title: 'CNV',
       children: [
-        // The sentence TMDB asks for, in its own words
         const Text(
-          'Locandine, trame e cast vengono da TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
+          'CNV è un’app indipendente: i cinema non la gestiscono e non l’hanno approvata. '
+          'Gli orari vengono dai loro siti: prima di uscire controllali lì.',
           style: CnvText.body,
         ),
+        // TMDB's own logo, not changed, and the sentence its API terms ask for (paragraph 3), in its own words
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Image.asset('assets/images/tmdb.png', width: 200, semanticLabel: 'The Movie Database (TMDB)'),
+          ),
+        ),
         const Text(
-          'Gli orari vengono dai siti dei cinema: prima di uscire controllali lì.',
+          'Locandine, trame e cast vengono da TMDB. This application uses TMDB and the TMDB APIs but is not '
+          'endorsed, certified, or otherwise approved by TMDB.',
           style: CnvText.body,
         ),
         if (store != null) ...[
