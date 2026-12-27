@@ -44,11 +44,17 @@ Future<bool> _attempt(BuildContext context, Future<void> Function() action) asyn
 }
 
 Future<void> _signOut(BuildContext context, AccountStore account) async {
+  final personal = PersonalScope.read(context);
+  final user = account.user;
+  final inAccount = user != null && personal.belongsTo(user.uid);
   final ok = await askConfirm(
     context,
     title: 'Uscire dall’account?',
-    text: 'I voti restano $onThisDevice e nell’account. Le modifiche fatte da ora in poi restano solo '
-        '$onDevice, finché non rientri. Se entra un altro account, i tuoi voti vengono messi da parte per te.',
+    text: inAccount
+        ? 'I voti, i film visti e quello che hai portato su Letterboxd restano nell’account e spariscono '
+            '$onThisDevice. Li ritrovi quando rientri.'
+            '${personal.unsent ? ' Le ultime modifiche non sono ancora arrivate: le tengo da parte e le mando quando rientri da qui.' : ''}'
+        : 'I voti restano $onThisDevice: non sono collegati a questo account.',
     confirm: 'Esci',
   );
   if (ok && context.mounted) await _attempt(context, account.signOut);

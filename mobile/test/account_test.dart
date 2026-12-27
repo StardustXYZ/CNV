@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cnv/data/account.dart';
+import 'package:cnv/data/sync.dart';
 import 'package:cnv/data/cinema_requests.dart';
 import 'package:cnv/data/my_cinemas.dart';
 import 'package:cnv/data/personal.dart';
 import 'package:cnv/data/repository.dart';
+import 'package:cnv/data/storage.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/account_page.dart';
 import 'package:cnv/widgets/page_parts.dart';
@@ -323,14 +325,14 @@ void main() {
   });
 
   group('the Account box of the Profilo page', () {
-    Future<FakeBackend> openProfilo(WidgetTester tester, {AccountStore? account}) async {
+    Future<FakeBackend> openProfilo(WidgetTester tester, {AccountStore? account, PersonalStore? personal}) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.6;
       addTearDown(tester.view.reset);
       final backend = FakeBackend();
       await tester.pumpWidget(CnvApp(
         store: await storeWith(LoadResult(sample(), offline: false)),
-        personal: MemoryPersonal(),
+        personal: personal ?? MemoryPersonal(),
         account: account ?? AccountStore(backend),
       ));
       await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
@@ -372,6 +374,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('SENZA ACCOUNT'), findsOneWidget);
       expect(find.text('Accedi'), findsOneWidget);
+    });
+
+    testWidgets('with the votes in the account: the question says they leave the phone, and they do', (tester) async {
+      final account = AccountStore(FakeBackend()), personal = PersonalStore(storage: MemoryStorage())..votesById = {1: 'V'};
+      VoteSync(account, personal);
+      await openProfilo(tester, account: account, personal: personal);
+      await account.signInWithGoogle();
+      await tester.pumpAndSettle();
+      expect(personal.belongsTo('capo'), isTrue);
+      await tester.ensureVisible(find.text('Esci'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Esci'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('spariscono su questo telefono'), findsOneWidget);
+      expect(find.textContaining('Le ultime modifiche'), findsNothing);
+      await tester.tap(find.text('Esci').last);
+      await tester.pumpAndSettle();
+      expect(find.text('SENZA ACCOUNT'), findsOneWidget);
+      expect(personal.votesById, isEmpty);
     });
 
     testWidgets('a new e-mail account: the form checks it, then the confirmation', (tester) async {

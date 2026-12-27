@@ -79,8 +79,9 @@ enum SyncState { off, connecting, connected, error }
 /// restored here) and, with an admitted account, also in the account, entry by entry.
 ///
 /// The votes on the phone belong to the last account linked: signing in with another one puts
-/// them aside (they come back with their account) instead of giving them to it. Votes made
-/// before any account go to the first one that signs in.
+/// them aside (they come back with their account) instead of giving them to it. Signing out
+/// takes them off the phone: the account has them. Votes made without an account go to the
+/// first one that signs in.
 class PersonalStore extends ChangeNotifier {
   PersonalStore({TextStorage? storage, Future<String?> Function()? oldWebVotes})
       : _storage = storage ?? deviceStorage(),
@@ -103,6 +104,7 @@ class PersonalStore extends ChangeNotifier {
   String? _owner; // the account the votes here belong to; null before the first one
   Sections _base = {}; // what the server had last time: the rest was changed on this phone
   int _link = 0; // goes up at every link and unlink: an answer of an older one is ignored
+  int _signIns = 0; // goes up at every sign-in: one that starts while leaving stops it
   SyncState sync = SyncState.off;
   bool pending = false; // changes made here not yet on the server
   String? syncError;
@@ -326,6 +328,7 @@ class PersonalStore extends ChangeNotifier {
   /// last link is sent, removed votes included: the rest is as the account says. Then every
   /// change goes both ways.
   Future<void> connect(PersonalRemote remote) async {
+    ++_signIns;
     final link = ++_link;
     await _unlink();
     if (link != _link) return; // signed out, or another account, meanwhile
@@ -342,6 +345,9 @@ class PersonalStore extends ChangeNotifier {
       if (link != _link) return;
       final account = _sectionsOf(doc);
       final local = _asSections();
+      // What was still to be sent when this account signed out from here
+      final left = _owner == null ? await _aside(remote.uid) : null;
+      if (link != _link) return;
       final Sections merged;
       if (_owner == remote.uid) {
         merged = {for (final s in _sections) s: <String, Object?>{...?account[s]}};
@@ -350,7 +356,13 @@ class PersonalStore extends ChangeNotifier {
           c.value == null ? merged[c.section]!.remove(c.key) : merged[c.section]![c.key] = c.value;
         }
       } else {
-        merged = {for (final s in _sections) s: <String, Object?>{...?local[s], ...?account[s]}};
+        final kept = {for (final s in _sections) s: <String, Object?>{...?account[s]}};
+        if (left != null) {
+          for (final c in diff(doc == null ? const {} : _sectionsOf(left['base']), _sectionsOf(left))) {
+            c.value == null ? kept[c.section]!.remove(c.key) : kept[c.section]![c.key] = c.value;
+          }
+        }
+        merged = {for (final s in _sections) s: <String, Object?>{...?local[s], ...?kept[s]}};
       }
       // A ✓ taken from the phone does not survive if the account says otherwise
       merged['seen']!.removeWhere((k, _) => merged['votes']![k] != 'S');
@@ -362,6 +374,8 @@ class PersonalStore extends ChangeNotifier {
       _remote = remote;
       sync = SyncState.connected;
       await _save(); // the votes only on this phone go to the account
+      if (link != _link) return;
+      if (left != null && !saveFailed) await _clearAside(remote.uid); // now they are among the votes here
       if (link != _link) return;
       // Only now: the first news from the account already includes what was just sent
       _watching = remote.watch().listen(_onRemote, onError: (Object err) {
@@ -384,17 +398,69 @@ class PersonalStore extends ChangeNotifier {
 
   static String _asideName(String uid) => 'voti-$uid.json';
 
-  /// Another account on this phone: the votes of the previous one are put aside, and the ones
-  /// [uid] had left here (if any) come back.
-  Future<void> _switchTo(String uid, int link) async {
-    final saved = await _storage.read(_asideName(uid));
-    Object? next;
+  /// The votes [uid] had left on this phone, if any.
+  Future<Map<String, dynamic>?> _aside(String uid) async {
     try {
+      final saved = await _storage.read(_asideName(uid));
       final decoded = saved == null ? null : jsonDecode(saved);
-      if (decoded is Map) next = decoded;
+      if (decoded is Map<String, dynamic>) return decoded;
     } catch (err) {
       debugPrint('Voti messi da parte non leggibili: $err'); // the account has them
     }
+    return null;
+  }
+
+  /// False when it could not be written: an old copy may still be there.
+  Future<bool> _clearAside(String uid) async {
+    try {
+      await _storage.write(_asideName(uid), 'null');
+      return true;
+    } catch (err) {
+      debugPrint('Voti messi da parte non tolti: $err');
+      return false;
+    }
+  }
+
+  /// The votes on the phone belong to [uid].
+  bool belongsTo(String uid) => _owner == uid;
+
+  /// Changes made here that the account has not confirmed yet.
+  bool get unsent => _owner != null && diff(_base, _asSections()).isNotEmpty;
+
+  /// Signed out of [uid]: its votes leave the phone, because the account has them. What the
+  /// account does not have yet is put aside, and sent when it signs in again from here. False
+  /// when there is no room to do it: then the votes stay.
+  Future<bool> leave(String uid) async {
+    final signIns = _signIns;
+    await disconnect();
+    if (signIns != _signIns || _owner != uid) return true; // signed in again, or votes without an account
+    while (true) {
+      final now = _bundle();
+      if (!unsent) {
+        if (await _aside(uid) != null && !await _clearAside(uid)) return false;
+      } else {
+        try {
+          await _storage.write(_asideName(uid), now);
+        } catch (err) {
+          debugPrint('Voti non messi da parte: $err');
+          return false;
+        }
+      }
+      if (signIns != _signIns) return true;
+      if (now == _bundle()) break; // else a vote was given meanwhile
+    }
+    _read(const {});
+    _owner = null;
+    _base = {};
+    notifyListeners();
+    await persist();
+    return true;
+  }
+
+  /// Another account on this phone: the votes of the previous one are put aside, and the ones
+  /// [uid] had left here (if any) come back.
+  Future<void> _switchTo(String uid, int link) async {
+    final next = await _aside(uid);
     String aside;
     do {
       if (link != _link) return;
@@ -420,6 +486,7 @@ class PersonalStore extends ChangeNotifier {
   /// Signed in with [uid] but not linked yet (no connection): the votes of another account are
   /// put aside now, so the ones given meanwhile are not taken for its own.
   Future<void> makeRoomFor(String uid) async {
+    ++_signIns;
     if (_owner == null || _owner == uid || linked) return;
     try {
       await _switchTo(uid, ++_link);
@@ -454,7 +521,7 @@ class PersonalStore extends ChangeNotifier {
     if (remote != null) await connect(remote);
   }
 
-  /// Signed out: the votes stay on this phone, no longer linked.
+  /// No longer linked: the votes stay on this phone (see [leave] for who signs out).
   Future<void> disconnect() {
     ++_link;
     return _unlink();
@@ -527,4 +594,8 @@ class PersonalScope extends InheritedNotifier<PersonalStore> {
 
   static PersonalStore of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PersonalScope>()!.notifier!;
+
+  /// Without being rebuilt when it changes.
+  static PersonalStore read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PersonalScope>()!.notifier!;
 }

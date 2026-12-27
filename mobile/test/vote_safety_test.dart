@@ -237,6 +237,113 @@ void main() {
     expect(cloud.docs['nuovo']!['votes'], {'1': 'V'});
   });
 
+  group('signing out', () {
+    Future<void> wait() => Future<void>.delayed(const Duration(milliseconds: 20));
+
+    Future<(FakeBackend, AccountStore, PersonalStore)> signedIn(TextStorage storage) async {
+      final backend = FakeBackend(), account = AccountStore(backend), phone = await open(storage);
+      VoteSync(account, phone);
+      await account.signInWithGoogle();
+      await wait();
+      await phone.toggleVote(1, 'S', today: '2026-12-10');
+      await phone.markExported([1], '2026-12-10');
+      await wait();
+      return (backend, account, phone);
+    }
+
+    test('the votes leave the phone, stay in the account and come back', () async {
+      final storage = MemoryStorage();
+      final (backend, account, phone) = await signedIn(storage);
+      await account.signOut();
+      await wait();
+      expect([phone.votesById, phone.seen, phone.exported, phone.diary], everyElement(isEmpty));
+      expect((await open(storage)).votesById, isEmpty); // also after closing the app
+      expect(storage.texts.values.join(), isNot(contains('2026-12-10')));
+      expect(backend.cloud.docs['capo']!['votes'], {'1': 'S'});
+
+      await account.signInWithGoogle();
+      await wait();
+      expect(phone.votesById, {1: 'S'});
+      expect(phone.seen[1]!.date, '2026-12-10');
+    });
+
+    test('changes the account does not have yet are sent when it comes back', () async {
+      final storage = MemoryStorage(), cloud = FakeCloud();
+      final phone = await open(storage);
+      await phone.connect(FakeRemote(cloud, 'a'));
+      await phone.toggleVote(1, 'V', today: '2026-12-10');
+      await phone.toggleVote(2, 'V', today: '2026-12-10');
+      await settle();
+      cloud.offline = true;
+      await phone.toggleVote(1, 'V', today: '2026-12-11'); // removed
+      await phone.toggleVote(3, '?', today: '2026-12-11');
+      await settle();
+      expect(phone.unsent, isTrue);
+      expect(await phone.leave('a'), isTrue);
+      expect(phone.votesById, isEmpty);
+      cloud.offline = false;
+
+      final again = await open(storage); // the app was closed too
+      await again.toggleVote(4, 'V', today: '2026-12-12'); // without an account
+      await again.connect(FakeRemote(cloud, 'a'));
+      await settle();
+      expect(again.votesById, {2: 'V', 3: '?', 4: 'V'});
+      expect(cloud.docs['a']!['votes'], {'2': 'V', '3': '?', '4': 'V'});
+      expect(storage.texts['voti-a.json'], 'null');
+    });
+
+    test('another account does not get what was put aside', () async {
+      final storage = MemoryStorage(), cloud = FakeCloud()..offline = false;
+      final phone = await open(storage);
+      await phone.connect(FakeRemote(cloud, 'a'));
+      cloud.offline = true;
+      await phone.toggleVote(1, 'V', today: '2026-12-10');
+      await phone.leave('a');
+      cloud.offline = false;
+      await phone.connect(FakeRemote(cloud, 'b'));
+      await settle();
+      expect(phone.votesById, isEmpty);
+      expect(cloud.docs['b']?['votes'] ?? {}, isEmpty);
+      await phone.leave('b');
+      await phone.connect(FakeRemote(cloud, 'a'));
+      await settle();
+      expect(cloud.docs['a']!['votes'], {'1': 'V'});
+    });
+
+    test('no room to put the changes aside: the votes stay, and it says so', () async {
+      final storage = TroubledStorage();
+      final (backend, account, phone) = await signedIn(storage);
+      backend.cloud.offline = true;
+      await phone.toggleVote(2, 'V', today: '2026-12-11');
+      storage.full = true;
+      await expectLater(account.signOut(), throwsA(isA<AccountError>()));
+      await wait();
+      expect(account.user, isNull);
+      expect(phone.votesById, {1: 'S', 2: 'V'});
+    });
+
+    test('votes never linked to the account stay on the phone', () async {
+      final phone = await open(MemoryStorage());
+      await phone.toggleVote(1, 'V', today: '2026-12-10');
+      expect(await phone.leave('a'), isTrue);
+      expect(phone.votesById, {1: 'V'});
+    });
+
+    test('signing in again at once stops it: nothing is lost', () async {
+      final cloud = FakeCloud();
+      final phone = await open(MemoryStorage());
+      await phone.connect(FakeRemote(cloud, 'a'));
+      await phone.toggleVote(1, 'V', today: '2026-12-10');
+      await settle();
+      final leaving = phone.leave('a');
+      await phone.connect(FakeRemote(cloud, 'a'));
+      await leaving;
+      await settle();
+      expect(phone.votesById, {1: 'V'});
+      expect(cloud.docs['a']!['votes'], {'1': 'V'});
+    });
+  });
+
   group('signed in for real', () {
     Future<void> wait() => Future<void>.delayed(const Duration(milliseconds: 20));
 

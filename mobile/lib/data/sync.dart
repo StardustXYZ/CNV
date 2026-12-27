@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'account.dart';
+import 'device_words.dart';
 import 'my_cinemas.dart';
 import 'personal.dart';
 
 /// Links the votes and the cinemas chosen to the account while it is signed in and admitted,
-/// and unlinks them when it signs out (both stay on the phone).
+/// and unlinks them when it signs out (the votes leave the phone, the choice of cinemas stays).
 class VoteSync {
   VoteSync(this.account, this.personal, {this.cinemas}) {
     account.addListener(_update);
+    account.afterSignOut.add(_leave);
     account.afterDelete.add(personal.forgetAccount);
     account.afterFailedDelete.add(personal.resendAll);
     if (cinemas case final c?) {
@@ -22,6 +24,14 @@ class VoteSync {
   final PersonalStore personal;
   final MyCinemas? cinemas;
   String? _linkedUid;
+
+  /// Signed out by the user: the votes of [uid] stay only in the account. A session that ends by
+  /// itself, or in another tab, does not pass from here: then they stay, so nothing is lost.
+  Future<void> _leave(String uid) async {
+    if (await personal.leave(uid)) return;
+    throw AccountError('Sei uscito, ma i voti restano $onThisDevice: le ultime modifiche non sono ancora '
+        'nell’account e non c’è spazio per metterle da parte.');
+  }
 
   void _update() {
     final user = account.user;
@@ -58,6 +68,7 @@ class VoteSync {
 
   void dispose() {
     account.removeListener(_update);
+    account.afterSignOut.remove(_leave);
     account.afterDelete.remove(personal.forgetAccount);
     account.afterFailedDelete.remove(personal.resendAll);
     _linkedUid = null;

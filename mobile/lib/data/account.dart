@@ -132,6 +132,9 @@ class AccountStore extends ChangeNotifier {
   /// Run before signing out, while still signed in (e.g. to unregister this phone).
   final beforeSignOut = <Future<void> Function()>[];
 
+  /// Run once signed out by the user, with the account that left.
+  final afterSignOut = <Future<void> Function(String uid)>[];
+
   /// Run once the account has been deleted.
   final afterDelete = <Future<void> Function()>[];
 
@@ -203,10 +206,15 @@ class AccountStore extends ChangeNotifier {
   Future<void> sendPasswordReset(String email) => _run((b) => b.sendPasswordReset(email.trim()));
   Future<void> sendVerification() => _run((b) => b.sendVerification());
   Future<void> signOut() => _run((b) async {
+        final uid = user?.uid;
         for (final hook in [...beforeSignOut]) {
           await hook();
         }
         await b.signOut();
+        if (uid == null) return;
+        for (final hook in [...afterSignOut]) {
+          await hook(uid);
+        }
       });
 
   /// "Elimina l'account": its data in Firebase and the account; the votes on the phone stay.
