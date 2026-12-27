@@ -135,8 +135,8 @@ class AccountStore extends ChangeNotifier {
   /// Run once signed out by the user, with the account that left.
   final afterSignOut = <Future<void> Function(String uid)>[];
 
-  /// Run once the account has been deleted.
-  final afterDelete = <Future<void> Function()>[];
+  /// Run once the account has been deleted, with the account that is gone.
+  final afterDelete = <Future<void> Function(String uid)>[];
 
   /// Run when the deletion failed: the data may be gone with the account still there.
   final afterFailedDelete = <Future<void> Function()>[];
@@ -217,7 +217,7 @@ class AccountStore extends ChangeNotifier {
         }
       });
 
-  /// "Elimina l'account": its data in Firebase and the account; the votes on the phone stay.
+  /// "Elimina l'account": its data in Firebase, the account and its votes on the phone.
   /// [uid] is the account the user confirmed: another one is never deleted in its place.
   Future<void> deleteAccount(String uid) => _run((b) async {
         try {
@@ -233,7 +233,7 @@ class AccountStore extends ChangeNotifier {
           rethrow;
         }
         for (final hook in [...afterDelete]) {
-          await hook();
+          await hook(uid);
         }
       });
 

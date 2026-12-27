@@ -12,6 +12,7 @@ import 'package:cnv/data/repository.dart';
 import 'package:cnv/data/storage.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/account_page.dart';
+import 'package:cnv/widgets/letterboxd_widgets.dart' show shareTextFile;
 import 'package:cnv/widgets/page_parts.dart';
 
 import 'cinema_sync_test.dart' show FakeCinemaCloud, FakeCinemaRemote;
@@ -369,7 +370,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Esci'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('I voti restano su questo telefono'), findsOneWidget);
+      expect(find.textContaining('spariscono su questo telefono'), findsOneWidget);
       await tester.tap(find.text('Esci').last); // the button of the window
       await tester.pumpAndSettle();
       expect(find.text('SENZA ACCOUNT'), findsOneWidget);
@@ -431,7 +432,33 @@ void main() {
       expect(find.byType(StatusNote), findsNothing); // all is well: nothing to say
     });
 
-    testWidgets('deleting the account: confirmed, data gone, the votes on the phone stay', (tester) async {
+    testWidgets('deleting the account with its votes: a copy first, then they leave the phone', (tester) async {
+      final backend = FakeBackend(), account = AccountStore(backend);
+      final personal = PersonalStore(storage: MemoryStorage())..votesById = {1: 'V'};
+      VoteSync(account, personal);
+      final shared = <(String, String)>[], real = shareTextFile;
+      shareTextFile = (context, name, content, mime) async => shared.add((name, content));
+      addTearDown(() => shareTextFile = real);
+      await openProfilo(tester, account: account, personal: personal);
+      await account.signInWithGoogle();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elimina l’account'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('spariscono anche su questo telefono'), findsOneWidget);
+      await tester.tap(find.text('Salva una copia'));
+      await tester.pumpAndSettle();
+      expect(PersonalStore.votesIn(shared.single.$2), 1);
+      expect(backend.deleted, isEmpty); // the question is still open
+      await tester.tap(find.text('Elimina'));
+      await tester.pumpAndSettle();
+      expect(backend.deleted, ['capo']);
+      expect(personal.votesById, isEmpty);
+      expect(find.text('Account eliminato.'), findsOneWidget);
+    });
+
+    testWidgets('deleting the account: confirmed, data gone', (tester) async {
       final backend = await openProfilo(tester);
       await tester.tap(find.text('Accedi'));
       await tester.pumpAndSettle();

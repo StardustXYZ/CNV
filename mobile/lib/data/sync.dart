@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'account.dart';
 import 'device_words.dart';
 import 'my_cinemas.dart';
@@ -11,10 +13,9 @@ class VoteSync {
   VoteSync(this.account, this.personal, {this.cinemas}) {
     account.addListener(_update);
     account.afterSignOut.add(_leave);
-    account.afterDelete.add(personal.forgetAccount);
+    account.afterDelete.add(_forget);
     account.afterFailedDelete.add(personal.resendAll);
     if (cinemas case final c?) {
-      account.afterDelete.add(c.forgetAccount);
       account.afterFailedDelete.add(c.resend);
     }
     _update();
@@ -31,6 +32,14 @@ class VoteSync {
     if (await personal.leave(uid)) return;
     throw AccountError('Sei uscito, ma i voti restano $onThisDevice: le ultime modifiche non sono ancora '
         'nell’account e non c’è spazio per metterle da parte.');
+  }
+
+  /// The account [uid] was deleted by the user: its votes leave the phone, the choice of cinemas stays.
+  Future<void> _forget(String uid) async {
+    await cinemas?.forgetAccount();
+    if (await personal.forgetAccount(uid)) return;
+    throw AccountError('Account eliminato, ma $onThisDevice non sono riuscito a cancellare i voti: '
+        'libera un po’ di spazio e ${kIsWeb ? 'cancella i dati del sito' : 'cancella i dati di CNV dalle impostazioni'}.');
   }
 
   void _update() {
@@ -69,11 +78,10 @@ class VoteSync {
   void dispose() {
     account.removeListener(_update);
     account.afterSignOut.remove(_leave);
-    account.afterDelete.remove(personal.forgetAccount);
+    account.afterDelete.remove(_forget);
     account.afterFailedDelete.remove(personal.resendAll);
     _linkedUid = null;
     if (cinemas case final c?) {
-      account.afterDelete.remove(c.forgetAccount);
       account.afterFailedDelete.remove(c.resend);
       unawaited(c.disconnect());
     }

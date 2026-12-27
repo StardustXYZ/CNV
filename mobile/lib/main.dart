@@ -234,9 +234,9 @@ class _CnvAppState extends State<CnvApp> {
               supportedLocales: const [Locale('it')],
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               // On a wide screen (the browser on a PC) the app keeps a phone's width, centered.
-              // The system text size is followed only up to x1.1, so the layouts do not break
+              // The system text size is followed only up to x1.3, so the layouts do not break
               builder: (context, child) => MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.1,
+                maxScaleFactor: 1.3,
                 child: ColoredBox(
                   color: Colors.black,
                   child: Center(

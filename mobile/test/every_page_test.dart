@@ -96,7 +96,7 @@ void main() {
     testWidgets('every page fits on a $name, with long titles and big text', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = 2; // the app follows it up to 1.1
+      tester.platformDispatcher.textScaleFactorTestValue = 2; // the app follows it up to 1.3
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 

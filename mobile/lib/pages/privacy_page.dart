@@ -62,9 +62,9 @@ class PrivacyPage extends StatelessWidget {
           'cinema chiesti, i telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub '
           'lo cancella, di solito entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina '
           '$deletePage. '
-          '${kIsWeb ? 'I voti nel browser restano finché non cancelli i dati del sito; senza account basta '
-              'cancellarli.' : 'I voti sul telefono restano, finché non disinstalli l’app. Senza account basta '
-              'disinstallare l’app.'} '
+          'Eliminando l’account da qui, i suoi voti spariscono anche $onThisDevice; su altri dispositivi restano '
+          'finché non ${kIsWeb ? 'cancelli i dati del sito o ' : ''}disinstalli l’app. Senza account basta '
+          '${kIsWeb ? 'cancellare i dati del sito' : 'disinstallare l’app'}. '
           'Questa informativa è anche sul web: $privacyPage.'
     ),
   ];

@@ -9,6 +9,8 @@ import 'package:cnv/data/storage_io.dart';
 
 /// Votes kept in memory: nothing written on disk.
 class MemoryPersonal extends PersonalStore {
+  MemoryPersonal() : super(storage: MemoryStorage());
+
   int saves = 0;
 
   @override

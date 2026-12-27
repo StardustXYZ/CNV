@@ -80,7 +80,7 @@ enum SyncState { off, connecting, connected, error }
 ///
 /// The votes on the phone belong to the last account linked: signing in with another one puts
 /// them aside (they come back with their account) instead of giving them to it. Signing out
-/// takes them off the phone: the account has them. Votes made without an account go to the
+/// takes them off the phone: the account has them. Deleting the account does too. Votes made without an account go to the
 /// first one that signs in.
 class PersonalStore extends ChangeNotifier {
   PersonalStore({TextStorage? storage, Future<String?> Function()? oldWebVotes})
@@ -506,13 +506,19 @@ class PersonalStore extends ChangeNotifier {
     if (remote != null) await connect(remote);
   }
 
-  /// The account was deleted: its votes stay on the phone, and go to the next account.
-  Future<void> forgetAccount() async {
-    await disconnect();
-    if (_owner == null) return;
-    _owner = null;
-    _base = {};
-    await persist();
+  /// The account [uid] was deleted: its votes leave the phone too, with what it had put aside.
+  /// Votes never linked to it stay. False when the phone could not write it: they may come back.
+  Future<bool> forgetAccount(String uid) async {
+    if (_owner == uid) await disconnect();
+    if (_owner == uid) {
+      _read(const {});
+      _owner = null;
+      _base = {};
+      notifyListeners();
+      await persist();
+      if (saveFailed) return false;
+    }
+    return await _aside(uid) == null || await _clearAside(uid);
   }
 
   /// Tries the link again after an error.

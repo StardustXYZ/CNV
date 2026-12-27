@@ -10,7 +10,7 @@ import '../widgets/cinema_shapes.dart';
 import '../widgets/labeled_field.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
-import '../widgets/letterboxd_widgets.dart' show say;
+import '../widgets/letterboxd_widgets.dart' show saveVotesCopy, say;
 import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import '../data/device_words.dart';
@@ -63,11 +63,24 @@ Future<void> _signOut(BuildContext context, AccountStore account) async {
 Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
   final user = account.user; // the one of the question: it may change while the windows are open
   if (user == null) return;
+  final personal = PersonalScope.read(context);
+  final inAccount = personal.belongsTo(user.uid);
   final ok = await askConfirm(
     context,
     title: 'Eliminare l’account?',
     text: 'Cancello da Firebase i tuoi voti, i film visti, i cinema chiesti, i telefoni registrati per le notifiche e '
-        'l’account stesso. Non si può annullare. I voti $onThisDevice restano.',
+        'l’account stesso. Non si può annullare. '
+        '${inAccount ? 'I voti spariscono anche $onThisDevice: se vuoi tenerli, salva prima una copia. '
+            'La ripristini da Profilo, “Copia dei voti”.' : 'I voti $onThisDevice restano: non sono collegati a questo account.'}',
+    extra: !inAccount
+        ? null
+        : Builder(
+            builder: (dialog) => FilledButton.tonalIcon(
+              onPressed: () => saveVotesCopy(dialog, personal, DateTime.now()),
+              icon: const Icon(Icons.save_outlined, size: 19),
+              label: const Text('Salva una copia'),
+            ),
+          ),
     confirm: 'Elimina',
     danger: true,
   );

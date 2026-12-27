@@ -308,6 +308,7 @@ Future<bool> askConfirm(
   required String confirm,
   String cancel = 'Annulla',
   bool danger = false,
+  Widget? extra, // under the text: something to do before answering
 }) async =>
     await showDialog<bool>(
       context: context,
@@ -318,7 +319,7 @@ Future<bool> askConfirm(
         danger: danger,
         onCancel: () => Navigator.of(dialog).pop(false),
         onConfirm: () => Navigator.of(dialog).pop(true),
-        children: [Text(text, style: CnvText.body)],
+        children: [Text(text, style: CnvText.body), ?extra],
       ),
     ) ==
     true;

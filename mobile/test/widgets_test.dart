@@ -75,11 +75,11 @@ void main() {
     });
   });
 
-  testWidgets('the system text size is followed only up to x1.1', (tester) async {
+  testWidgets('the system text size is followed only up to x1.3', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false))));
     final context = tester.element(find.byType(NavigationBar));
-    expect(MediaQuery.textScalerOf(context).scale(10), closeTo(11, 0.001));
+    expect(MediaQuery.textScalerOf(context).scale(10), closeTo(13, 0.001));
   });
 }

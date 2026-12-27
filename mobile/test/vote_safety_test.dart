@@ -226,15 +226,54 @@ void main() {
     expect(phone.exportJson(), isNot(contains('codice-account')));
   });
 
-  test('a deleted account leaves its votes to the next one', () async {
-    final cloud = FakeCloud();
-    final phone = await open(MemoryStorage());
-    await phone.connect(FakeRemote(cloud, 'a'));
-    await phone.toggleVote(1, 'V', today: '2026-12-10');
-    await phone.forgetAccount();
-    await phone.connect(FakeRemote(cloud, 'nuovo'));
-    await settle();
-    expect(cloud.docs['nuovo']!['votes'], {'1': 'V'});
+  group('deleting the account', () {
+    test('its votes leave the phone, also what was put aside, and the next account does not get them', () async {
+      final storage = MemoryStorage(), cloud = FakeCloud();
+      final phone = await open(storage);
+      await phone.connect(FakeRemote(cloud, 'a'));
+      cloud.offline = true;
+      await phone.toggleVote(1, 'S', today: '2026-12-10');
+      await phone.leave('a'); // something put aside
+      cloud.offline = false;
+      await phone.connect(FakeRemote(cloud, 'a'));
+      await settle();
+      expect(await phone.forgetAccount('a'), isTrue);
+      expect([phone.votesById, phone.seen], everyElement(isEmpty));
+      expect(storage.texts.values.join(), isNot(contains('2026-12-10')));
+      expect((await open(storage)).votesById, isEmpty); // also after closing the app
+      await phone.connect(FakeRemote(cloud, 'nuovo'));
+      await settle();
+      expect(cloud.docs['nuovo']?['votes'] ?? {}, isEmpty);
+    });
+
+    test('votes of another account, or without one, stay', () async {
+      final phone = await open(MemoryStorage());
+      await phone.toggleVote(1, 'V', today: '2026-12-10');
+      expect(await phone.forgetAccount('a'), isTrue);
+      expect(phone.votesById, {1: 'V'});
+      await phone.connect(FakeRemote(FakeCloud(), 'b'));
+      await phone.forgetAccount('a');
+      expect(phone.votesById, {1: 'V'});
+    });
+
+    test('the copy saved before brings the votes back', () async {
+      final phone = await open(MemoryStorage());
+      await phone.connect(FakeRemote(FakeCloud(), 'a'));
+      await phone.toggleVote(1, 'S', today: '2026-12-10');
+      final copy = phone.exportJson();
+      await phone.forgetAccount('a');
+      await phone.importJson(copy);
+      expect(phone.votesById, {1: 'S'});
+      expect(phone.seen[1]!.date, '2026-12-10');
+    });
+
+    test('a phone that cannot write says so', () async {
+      final storage = TroubledStorage(), phone = await open(storage);
+      await phone.connect(FakeRemote(FakeCloud(), 'a'));
+      await phone.toggleVote(1, 'V', today: '2026-12-10');
+      storage.full = true;
+      expect(await phone.forgetAccount('a'), isFalse);
+    });
   });
 
   group('signing out', () {

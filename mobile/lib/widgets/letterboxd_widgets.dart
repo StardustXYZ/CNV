@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../data/personal.dart';
+import '../data/schedule.dart';
 import '../theme.dart';
 import 'page_parts.dart';
 import 'save_file_io.dart' if (dart.library.js_interop) 'save_file_web.dart';
@@ -8,6 +10,10 @@ import 'save_file_io.dart' if (dart.library.js_interop) 'save_file_web.dart';
 /// Gives the file: on the phone the share menu (Drive, email, Files…), where it can be
 /// saved; in the browser a download. The tests replace it.
 Future<void> Function(BuildContext context, String name, String content, String mime) shareTextFile = _shareTextFile;
+
+/// The copy of the votes, to save where the user likes ("Copia dei voti" restores it).
+Future<void> saveVotesCopy(BuildContext context, PersonalStore personal, DateTime now) => shareTextFile(
+    context, 'cnv-voti-${isoDate(now)}.json', personal.exportJson(savedAt: now.toUtc().toIso8601String()), 'application/json');
 
 Future<void> _shareTextFile(BuildContext context, String name, String content, String mime) async {
   try {

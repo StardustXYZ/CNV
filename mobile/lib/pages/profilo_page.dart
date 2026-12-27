@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import '../data/personal.dart';
 import '../data/repository.dart';
 import '../data/theme_choice.dart';
-import '../data/schedule.dart';
 import '../theme.dart';
 import '../widgets/cinema_motion.dart';
 import '../widgets/letterboxd_widgets.dart';
@@ -147,13 +146,7 @@ class ProfiloPage extends StatelessWidget {
       ),
     );
     if (save == null || !context.mounted) return;
-    await (save ? _saveCopy(context, personal) : _restoreCopy(context, personal));
-  }
-
-  Future<void> _saveCopy(BuildContext context, PersonalStore personal) async {
-    final now = store.now;
-    await shareTextFile(context, 'cnv-voti-${isoDate(now)}.json',
-        personal.exportJson(savedAt: now.toUtc().toIso8601String()), 'application/json');
+    await (save ? saveVotesCopy(context, personal, store.now) : _restoreCopy(context, personal));
   }
 
   Future<void> _restoreCopy(BuildContext context, PersonalStore personal) async {
