@@ -29,9 +29,36 @@ void main() {
     expect(CnvColors.palette.id, cnvPalettes.first.id);
   });
 
+  test('light or dark: as the phone, until one is picked', () async {
+    var phone = Brightness.light;
+    final storage = MemoryStorage();
+    final choice = ThemeChoice(storage: storage, phone: () => phone);
+    await choice.load();
+    expect((choice.look, CnvColors.light), (Look.phone, true));
+    await choice.choose('notte');
+    expect((CnvColors.palette.id, CnvColors.light), ('notte', true));
+
+    var told = 0;
+    choice.addListener(() => told++);
+    phone = Brightness.dark;
+    choice.phoneChanged();
+    choice.phoneChanged(); // nothing new
+    expect((CnvColors.palette.id, CnvColors.light, told), ('notte', false, 1));
+
+    await choice.chooseLook(Look.light);
+    expect((CnvColors.palette.id, CnvColors.light), ('notte', true));
+    choice.phoneChanged(); // the phone no longer counts
+    expect(CnvColors.light, isTrue);
+
+    final again = ThemeChoice(storage: storage, phone: () => phone);
+    CnvColors.palette = cnvPalettes.first;
+    await again.load();
+    expect((again.look, CnvColors.palette.id, CnvColors.light), (Look.light, 'notte', true));
+  });
+
   test('every theme has its own name and different colours for V, ? and ✓', () {
     expect({for (final p in cnvPalettes) p.id}.length, cnvPalettes.length);
-    for (final p in cnvPalettes) {
+    for (final p in [...cnvPalettes, ...cnvLightPalettes]) {
       expect({p.accent, p.yellow, p.green}.length, 3, reason: p.id);
     }
   });

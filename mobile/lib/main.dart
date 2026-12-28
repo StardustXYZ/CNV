@@ -70,7 +70,7 @@ Future<void> main() async {
               alarms: defaultTargetPlatform == TargetPlatform.android ? AndroidReleaseAlarms() : null)
           : null,
       foreground: kIsWeb ? null : push?.foreground(),
-      followLanguage: true,
+      followPhone: true,
     ),
   );
 }
@@ -90,7 +90,7 @@ class CnvApp extends StatefulWidget {
     this.updates,
     this.theme,
     this.firstRun,
-    this.followLanguage = false,
+    this.followPhone = false,
   });
 
   final DataStore? store; // given by the tests; otherwise the app downloads the real data
@@ -100,7 +100,7 @@ class CnvApp extends StatefulWidget {
   final Stream<String>? foreground; // notifications arrived with the app open
   final UpdateStore? updates; // newer versions on GitHub (none in the tests)
   final ThemeChoice? theme; // the colours picked in Profilo (the first theme in the tests)
-  final bool followLanguage; // the words change with the language of the phone (in the tests they are Italian)
+  final bool followPhone; // words and colours change with the settings of the phone (in the tests Italian and dark)
   final FirstRun? firstRun; // given by the tests; with their data and without it, nothing is asked
 
   @override
@@ -121,7 +121,7 @@ class _CnvAppState extends State<CnvApp> {
   Timer? _updateCheck;
   Timer? _midnight;
   late final AppLifecycleListener _lifecycle;
-  late final _language = _LanguageObserver(() => setState(() {}));
+  late final _phone = _PhoneObserver(onLanguage: () => setState(() {}), onBrightness: () => _theme.phoneChanged());
 
   @override
   void initState() {
@@ -130,7 +130,7 @@ class _CnvAppState extends State<CnvApp> {
       _refreshTime();
       unawaited(_store.myCinemas.retry()); // the connection may be back
     });
-    if (widget.followLanguage) WidgetsBinding.instance.addObserver(_language);
+    if (widget.followPhone) WidgetsBinding.instance.addObserver(_phone);
     _waitForMidnight();
     _store.addListener(_applyMerges);
     _personal.addListener(_checkSaved);
@@ -203,7 +203,7 @@ class _CnvAppState extends State<CnvApp> {
   @override
   void dispose() {
     _lifecycle.dispose();
-    WidgetsBinding.instance.removeObserver(_language);
+    WidgetsBinding.instance.removeObserver(_phone);
     _midnight?.cancel();
     _store.removeListener(_applyMerges);
     _personal.removeListener(_checkSaved);
@@ -233,7 +233,7 @@ class _CnvAppState extends State<CnvApp> {
           child: PersonalScope(
             store: _personal,
             child: MaterialApp(
-              key: ValueKey((_theme.palette.id, tr.localeName)), // a new theme or language: everything built again
+              key: ValueKey((_theme.palette.id, CnvColors.light, tr.localeName)), // a new theme or language: everything built again
               title: 'CNV',
               debugShowCheckedModeBanner: false,
               theme: cnvTheme(),
@@ -246,7 +246,7 @@ class _CnvAppState extends State<CnvApp> {
               builder: (context, child) => MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.3,
                 child: ColoredBox(
-                  color: Colors.black,
+                  color: CnvColors.light ? CnvColors.surface2 : Colors.black,
                   child: Center(
                     child: ConstrainedBox(
                       // A wide screen uses all of it, with the layout made for it (widgets/wide.dart)
@@ -296,14 +296,18 @@ class _CnvAppState extends State<CnvApp> {
   }
 }
 
-/// Changing the language in the settings, with the app open, changes the words at once.
-class _LanguageObserver with WidgetsBindingObserver {
-  _LanguageObserver(this.onChanged);
+/// Changing the language or the dark theme in the settings, with the app open, changes it at once.
+class _PhoneObserver with WidgetsBindingObserver {
+  _PhoneObserver({required this.onLanguage, required this.onBrightness});
 
-  final VoidCallback onChanged;
+  final VoidCallback onLanguage;
+  final VoidCallback onBrightness;
 
   @override
   void didChangeLocales(List<Locale>? locales) {
-    if (locales != null && useLanguage(locales)) onChanged();
+    if (locales != null && useLanguage(locales)) onLanguage();
   }
+
+  @override
+  void didChangePlatformBrightness() => onBrightness();
 }

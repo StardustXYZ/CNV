@@ -16,28 +16,34 @@ class PosterGlow extends StatelessWidget {
   final String url;
   final ValueListenable<double> scrolled;
 
-  /// How much of the poster is seen. Even a white one leaves the text on it readable (4.5 to 1)
-  /// with every theme, as long as the text is [CnvColors.text].
-  static const strength = 0.34;
+  /// How much of the poster is seen. Even the worst one (white on a dark page, black on a light one)
+  /// leaves the text on it readable (4.5 to 1) with every theme, as long as the text is [CnvColors.text].
+  static double strength({required bool light}) => light ? 0.6 : 0.34;
 
   /// Under the bar at the top: as far as the poster, and gone before the votes.
   static const _height = 330.0;
 
-  /// Livelier colors; white and grey stay as they are.
-  static const _lively = ColorFilter.matrix([
-    1.63, -0.572, -0.058, 0, 0, //
-    -0.17, 1.228, -0.058, 0, 0, //
-    -0.17, -0.572, 1.742, 0, 0, //
-    0, 0, 0, 1, 0, //
-  ]);
+  /// Livelier colors; white and grey stay as they are. On a light page they are also made paler, so
+  /// that a dark poster does not turn the page grey and more of its colors can be seen.
+  static List<double> lively({required bool light}) {
+    final (more, keep) = light ? (2.6, 0.7) : (3.0, 1.0);
+    final (r, g, b) = (0.213 * (1 - more) * keep, 0.715 * (1 - more) * keep, 0.072 * (1 - more) * keep);
+    final (own, white) = (more * keep, 255 * (1 - keep));
+    return [
+      r + own, g, b, 0, white, //
+      r, g + own, b, 0, white, //
+      r, g, b + own, 0, white, //
+      0, 0, 0, 1, 0, //
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.paddingOf(context).top + _height;
     final wide = isWide(context);
     final still = MediaQuery.disableAnimationsOf(context);
-    final dark = CnvColors.background;
-    final clear = dark.withValues(alpha: 0);
+    final page = CnvColors.background;
+    final clear = page.withValues(alpha: 0);
     final ImageProvider image = kIsWeb ? NetworkImage(url) : CachedNetworkImageProvider(url);
     final light = SizedBox(
       height: height,
@@ -49,14 +55,14 @@ class PosterGlow extends StatelessWidget {
           ImageFiltered(
             imageFilter: ui.ImageFilter.blur(sigmaX: 34, sigmaY: 34, tileMode: TileMode.mirror),
             child: ColorFiltered(
-              colorFilter: _lively,
+              colorFilter: ColorFilter.matrix(lively(light: CnvColors.light)),
               child: Image(
                 image: ResizeImage(image, width: 92), // blurred: a small one is enough
                 fit: BoxFit.cover,
                 alignment: const Alignment(0, -0.6),
                 excludeFromSemantics: true,
                 frameBuilder: (_, image, frame, _) => AnimatedOpacity(
-                  opacity: frame == null ? 0 : strength,
+                  opacity: frame == null ? 0 : strength(light: CnvColors.light),
                   duration: still ? Duration.zero : const Duration(milliseconds: 700),
                   curve: Curves.easeOut,
                   child: image,
@@ -70,14 +76,14 @@ class PosterGlow extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [clear, dark],
+                colors: [clear, page],
                 stops: const [0.45, 0.96],
               ),
             ),
           ),
           if (wide)
             DecoratedBox(
-              decoration: BoxDecoration(gradient: LinearGradient(colors: [clear, dark], stops: const [0.5, 0.96])),
+              decoration: BoxDecoration(gradient: LinearGradient(colors: [clear, page], stops: const [0.5, 0.96])),
             ),
         ],
       ),

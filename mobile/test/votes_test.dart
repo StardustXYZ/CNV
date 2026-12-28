@@ -189,6 +189,8 @@ void main() {
   });
 
   testWidgets('Profilo: a theme picked changes the colours and the app stays on Profilo', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     addTearDown(() => CnvColors.palette = cnvPalettes.first);
     await openApp(tester);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));

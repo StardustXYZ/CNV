@@ -40,10 +40,35 @@ Future<void> _open(WidgetTester tester, {String? poster}) async {
 }
 
 void main() {
-  test('on a white poster the text of every theme can still be read', () {
-    for (final p in cnvPalettes) {
-      final behind = Color.alphaBlend(Colors.white.withValues(alpha: PosterGlow.strength), p.background);
-      expect(contrast(p.text, behind), greaterThanOrEqualTo(4.5), reason: p.id);
+  test('on a poster of any color the text of every theme can still be read', () {
+    const steps = [0, 64, 128, 192, 255];
+    for (final p in [...cnvPalettes, ...cnvLightPalettes]) {
+      final light = p.brightness == Brightness.light;
+      final m = PosterGlow.lively(light: light);
+      for (final r in steps) {
+        for (final g in steps) {
+          for (final b in steps) {
+            int seen(int row) => (m[row] * r + m[row + 1] * g + m[row + 2] * b + m[row + 4]).round().clamp(0, 255);
+            final glow = Color.fromARGB(255, seen(0), seen(5), seen(10));
+            final behind = Color.alphaBlend(glow.withValues(alpha: PosterGlow.strength(light: light)), p.background);
+            expect(contrast(p.text, behind), greaterThanOrEqualTo(4.5), reason: '${p.id} $light $r $g $b');
+          }
+        }
+      }
+    }
+  });
+
+  test('in the light themes every text can be read', () {
+    expect([for (final p in cnvLightPalettes) p.id], [for (final p in cnvPalettes) p.id]);
+    for (final p in cnvLightPalettes) {
+      for (final back in [p.background, p.surface, p.surface2]) {
+        for (final text in [p.text, p.textMuted, p.accent, p.green, p.yellow, p.red]) {
+          expect(contrast(text, back), greaterThanOrEqualTo(4.5), reason: '${p.id} $text $back');
+        }
+      }
+      expect(contrast(p.onAccent, p.accent), greaterThanOrEqualTo(4.5), reason: p.id);
+      // The days on the strip: white on the deep colour
+      expect(contrast(Colors.white, p.velvet), greaterThanOrEqualTo(4.5), reason: p.id);
     }
   });
 

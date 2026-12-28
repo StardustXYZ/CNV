@@ -251,7 +251,7 @@ class CnvHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion(
-      value: SystemUiOverlayStyle.light,
+      value: CnvColors.phoneBars,
       child: Material(
         color: CnvColors.background,
         shape: tabs == null ? null : Border(bottom: BorderSide(color: CnvColors.border)),

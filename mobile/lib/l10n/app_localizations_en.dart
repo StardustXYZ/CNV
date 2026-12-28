@@ -1376,6 +1376,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get colours => 'Colours';
 
   @override
+  String get lookPhone => 'Automatic';
+
+  @override
+  String get lookLight => 'Light';
+
+  @override
+  String get lookDark => 'Dark';
+
+  @override
   String get votesCopy => 'Copy of your votes';
 
   @override

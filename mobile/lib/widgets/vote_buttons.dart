@@ -163,7 +163,7 @@ class _VoteButton extends StatelessWidget {
       color: active ? color : (wide ? Colors.transparent : CnvColors.surface2),
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: active ? color : (wide ? const Color(0xFF444444) : CnvColors.border)),
+        side: BorderSide(color: active ? color : (wide ? (CnvColors.light ? CnvColors.textMuted : const Color(0xFF444444)) : CnvColors.border)),
       ),
       child: InkWell(
         borderRadius: radius,

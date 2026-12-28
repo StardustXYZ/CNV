@@ -127,7 +127,7 @@ class _CinemaMapState extends State<CinemaMap> {
             ),
             children: [
               ColorFiltered(
-                colorFilter: _dark,
+                colorFilter: CnvColors.light ? _soft : _dark,
                 child: TileLayer(
                   urlTemplate: widget.source.tiles,
                   userAgentPackageName: 'it.stardustxyz.cnv',
@@ -200,6 +200,14 @@ const _dark = ColorFilter.matrix([
   0.50, -1.24, -0.12, 0, 232, //
   -0.37, -0.37, -0.12, 0, 230, //
   -0.37, -1.24, 0.74, 0, 226, //
+  0, 0, 0, 1, 0, //
+]);
+
+/// On a light page the map keeps its colours, a little paler.
+const _soft = ColorFilter.matrix([
+  0.72, 0.18, 0.02, 0, 22, //
+  0.05, 0.85, 0.02, 0, 22, //
+  0.05, 0.18, 0.69, 0, 22, //
   0, 0, 0, 1, 0, //
 ]);
 
