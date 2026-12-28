@@ -929,9 +929,6 @@
     }
   },
   "colours": "Colori",
-  "lookPhone": "Automatico",
-  "lookLight": "Chiaro",
-  "lookDark": "Scuro",
   "votesCopy": "Copia dei voti",
   "votesPrivateAccount": "I tuoi voti li vedi solo tu: sono {where} e nel tuo account.",
   "@votesPrivateAccount": {

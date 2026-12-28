@@ -1344,15 +1344,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get colours => 'Colori';
 
   @override
-  String get lookPhone => 'Automatico';
-
-  @override
-  String get lookLight => 'Chiaro';
-
-  @override
-  String get lookDark => 'Scuro';
-
-  @override
   String get votesCopy => 'Copia dei voti';
 
   @override

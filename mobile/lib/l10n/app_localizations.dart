@@ -2312,24 +2312,6 @@ abstract class AppLocalizations {
   /// **'Colori'**
   String get colours;
 
-  /// No description provided for @lookPhone.
-  ///
-  /// In it, this message translates to:
-  /// **'Automatico'**
-  String get lookPhone;
-
-  /// No description provided for @lookLight.
-  ///
-  /// In it, this message translates to:
-  /// **'Chiaro'**
-  String get lookLight;
-
-  /// No description provided for @lookDark.
-  ///
-  /// In it, this message translates to:
-  /// **'Scuro'**
-  String get lookDark;
-
   /// No description provided for @votesCopy.
   ///
   /// In it, this message translates to:

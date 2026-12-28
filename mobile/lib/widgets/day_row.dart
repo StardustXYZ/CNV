@@ -35,10 +35,7 @@ class DayRow extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           // The holes are part of what scrolls, as on a real strip
           child: CustomPaint(
-            // On a light page black is too heavy: the strip takes the deep colour of the theme
-            painter: CnvColors.light
-                ? FilmStripPainter(Colors.white.withValues(alpha: 0.8), back: CnvColors.velvet)
-                : FilmStripPainter(CnvColors.border),
+            painter: FilmStripPainter(CnvColors.border),
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: box.maxWidth),
               child: Padding(
@@ -64,11 +61,7 @@ class DayRow extends StatelessWidget {
     final date = parseDay(d);
     // Beyond a week the number alone does not say which month
     final far = d.compareTo(addDays(today, 6)) > 0;
-    final light = CnvColors.light;
-    final color = light ? (on ? CnvColors.text : Colors.white) : (on ? CnvColors.background : CnvColors.text);
-    final back = light
-        ? (on ? Colors.white : Colors.black.withValues(alpha: 0.28))
-        : (on ? CnvColors.text : CnvColors.surface);
+    final color = on ? CnvColors.background : CnvColors.text;
     return Semantics(
       button: true,
       selected: on,
@@ -76,7 +69,7 @@ class DayRow extends StatelessWidget {
       excludeSemantics: true,
       onTap: () => onSelected(d),
       child: Material(
-        color: back,
+        color: on ? CnvColors.text : CnvColors.surface,
         borderRadius: BorderRadius.circular(4),
         child: InkWell(
           borderRadius: BorderRadius.circular(4),

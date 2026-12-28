@@ -1,16 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'l10n/tr.dart';
 
-/// A set of colours for the whole app: the user picks one in Profilo, and each has a dark
-/// and a light version. Every text colour is checked for a contrast of at least 4.5 on the cards.
+/// A set of colours for the whole app: the user picks one in Profilo (only dark ones, like a
+/// cinema). Every text colour is checked for a contrast of at least 4.5 on the cards.
 class CnvPalette {
   const CnvPalette({
     required this.id,
     required this.name,
-    this.brightness = Brightness.dark,
     required this.background,
     required this.surface,
     required this.surface2,
@@ -28,7 +26,6 @@ class CnvPalette {
   final String id; // saved on the device
   final String name; // for who reads the code
   String get label => tr.themeName(id); // shown in Profilo
-  final Brightness brightness;
   final Color background;
   final Color surface;
   final Color surface2;
@@ -177,152 +174,11 @@ const cnvPalettes = [
   ),
 ];
 
-/// The same themes on a light page: same ids, same order.
-const cnvLightPalettes = [
-  CnvPalette(
-    id: 'sipario',
-    name: 'Sipario',
-    brightness: Brightness.light,
-    background: Color(0xFFF6F1E8),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFEFE7DA),
-    border: Color(0xFFD8CCB9),
-    text: Color(0xFF231D16),
-    textMuted: Color(0xFF6A6052),
-    accent: Color(0xFFB3243B),
-    onAccent: Color(0xFFFFFFFF),
-    green: Color(0xFF2D7439),
-    yellow: Color(0xFF905C00),
-    red: Color(0xFFC0311E),
-    velvet: Color(0xFF8E1B1B),
-  ),
-  CnvPalette(
-    id: 'viola',
-    name: 'Viola',
-    brightness: Brightness.light,
-    background: Color(0xFFF5F3F8),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFECE7F3),
-    border: Color(0xFFD3CBDF),
-    text: Color(0xFF1D1A22),
-    textMuted: Color(0xFF645E6E),
-    accent: Color(0xFF7434C9),
-    onAccent: Color(0xFFFFFFFF),
-    green: Color(0xFF2C7630),
-    yellow: Color(0xFF9C5500),
-    red: Color(0xFFC62828),
-    velvet: Color(0xFF4B2A82),
-  ),
-  CnvPalette(
-    id: 'notte',
-    name: 'Notte',
-    brightness: Brightness.light,
-    background: Color(0xFFF0F4FA),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFE3EAF5),
-    border: Color(0xFFC5D0E0),
-    text: Color(0xFF131B28),
-    textMuted: Color(0xFF566376),
-    accent: Color(0xFF1F5FC4),
-    onAccent: Color(0xFFFFFFFF),
-    green: Color(0xFF28754F),
-    yellow: Color(0xFF8F5E00),
-    red: Color(0xFFC2321F),
-    velvet: Color(0xFF1C3F7C),
-  ),
-  CnvPalette(
-    id: 'neon',
-    name: 'Neon',
-    brightness: Brightness.light,
-    background: Color(0xFFFAF2F7),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFF4E6EE),
-    border: Color(0xFFE0CAD7),
-    text: Color(0xFF24161F),
-    textMuted: Color(0xFF6D5A66),
-    accent: Color(0xFFC2187A),
-    onAccent: Color(0xFFFFFFFF),
-    green: Color(0xFF297545),
-    yellow: Color(0xFF905C00),
-    red: Color(0xFFC2330F),
-    velvet: Color(0xFF921C60),
-  ),
-  CnvPalette(
-    id: 'smeraldo',
-    name: 'Smeraldo',
-    brightness: Brightness.light,
-    background: Color(0xFFEFF6F2),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFE0EDE6),
-    border: Color(0xFFC0D3C9),
-    text: Color(0xFF12201A),
-    textMuted: Color(0xFF536660),
-    accent: Color(0xFF0A7554),
-    onAccent: Color(0xFFFFFFFF),
-    green: Color(0xFF5C6F00),
-    yellow: Color(0xFF915C00),
-    red: Color(0xFFC2321F),
-    velvet: Color(0xFF125C43),
-  ),
-  CnvPalette(
-    id: 'ghiaccio',
-    name: 'Ghiaccio',
-    brightness: Brightness.light,
-    background: Color(0xFFEEF5F7),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFDFECEF),
-    border: Color(0xFFBFD2D7),
-    text: Color(0xFF111F23),
-    textMuted: Color(0xFF52666C),
-    accent: Color(0xFF0B6F85),
-    onAccent: Color(0xFFFFFFFF),
-    green: Color(0xFF317538),
-    yellow: Color(0xFF905C00),
-    red: Color(0xFFC2321F),
-    velvet: Color(0xFF0E5868),
-  ),
-  CnvPalette(
-    id: 'ottone',
-    name: 'Ottone',
-    brightness: Brightness.light,
-    background: Color(0xFFF8F3E7),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFF1E8D2),
-    border: Color(0xFFDACBA8),
-    text: Color(0xFF241D10),
-    textMuted: Color(0xFF6A5F48),
-    accent: Color(0xFF855900),
-    onAccent: Color(0xFFFFFFFF),
-    green: Color(0xFF357438),
-    yellow: Color(0xFFB0450F),
-    red: Color(0xFFB8262E),
-    velvet: Color(0xFF7A4C0C),
-  ),
-  CnvPalette(
-    id: 'pellicola',
-    name: 'Pellicola',
-    brightness: Brightness.light,
-    background: Color(0xFFF3F3F3),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFE8E8E8),
-    border: Color(0xFFCECECE),
-    text: Color(0xFF161616),
-    textMuted: Color(0xFF5E5E5E),
-    accent: Color(0xFF1C1C1C),
-    onAccent: Color(0xFFFFFFFF),
-    green: Color(0xFF2D7439),
-    yellow: Color(0xFF8E5D00),
-    red: Color(0xFFC0311E),
-    velvet: Color(0xFF262626),
-  ),
-];
-
 /// The colours of CNV, the same on the phone and in the browser: those of the chosen theme.
 /// When the theme changes the whole app is built again (main.dart), so every page reads the new ones.
 abstract final class CnvColors {
   static CnvPalette palette = cnvPalettes.first;
 
-  static bool get light => palette.brightness == Brightness.light;
   static Color get background => palette.background;
   static Color get surface => palette.surface;
   static Color get surface2 => palette.surface2;
@@ -335,14 +191,6 @@ abstract final class CnvColors {
   static Color get yellow => palette.yellow;
   static Color get red => palette.red;
   static Color get velvet => palette.velvet;
-
-  /// The icons of the phone at the top and at the bottom: dark ones on a light page.
-  static SystemUiOverlayStyle get phoneBars => light
-      ? SystemUiOverlayStyle.dark.copyWith(
-          systemNavigationBarColor: surface,
-          systemNavigationBarIconBrightness: Brightness.dark,
-        )
-      : SystemUiOverlayStyle.light;
 }
 
 /// Corners and heights shared by every page.
@@ -448,7 +296,7 @@ final _button = ButtonStyle(
 );
 
 ThemeData cnvTheme() {
-  final scheme = (CnvColors.light ? ColorScheme.light : ColorScheme.dark)(
+  final scheme = ColorScheme.dark(
     primary: CnvColors.accent,
     onPrimary: CnvColors.onAccent,
     secondary: CnvColors.accent,
@@ -475,7 +323,6 @@ ThemeData cnvTheme() {
     appBarTheme: AppBarTheme(
       backgroundColor: CnvColors.background,
       foregroundColor: CnvColors.text,
-      systemOverlayStyle: CnvColors.phoneBars, // the film page has a transparent bar
       elevation: 0,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
@@ -490,7 +337,7 @@ ThemeData cnvTheme() {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(minimumSize: const Size(CnvSizes.touchTarget, CnvSizes.touchTarget)),
     ),
-    // The short messages at the bottom: light on a dark page and dark on a light one, so they are seen
+    // The short messages at the bottom: light on the dark page, so they are seen
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: CnvColors.text,

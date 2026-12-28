@@ -152,15 +152,14 @@ class _Bulbs extends CustomPainter {
 
 /// A strip of film: black, with the holes above and below. What goes on it leaves [edge] free.
 class FilmStripPainter extends CustomPainter {
-  const FilmStripPainter(this.color, {this.back = Colors.black});
+  const FilmStripPainter(this.color);
 
   static const edge = 15.0;
   final Color color; // of the holes
-  final Color back; // of the strip
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = back);
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
     final hole = Paint()..color = color;
     for (var x = 7.0; x < size.width; x += 17) {
       for (final y in [4.0, size.height - 11]) {
@@ -170,7 +169,7 @@ class FilmStripPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(FilmStripPainter old) => old.color != color || old.back != back;
+  bool shouldRepaint(FilmStripPainter old) => old.color != color;
 }
 
 /// A film reel, on the empty pages: the round case with five holes and the hub.

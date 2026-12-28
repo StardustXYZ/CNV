@@ -218,30 +218,6 @@ class ThemeSheet extends StatelessWidget {
           tr.coloursOnlyHere(onThisDevice, _iconNote).trim(),
           style: CnvText.body.copyWith(color: CnvColors.textMuted),
         ),
-        SegmentedButton<Look>(
-          showSelectedIcon: false,
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, CnvSizes.touchTarget)),
-            side: WidgetStatePropertyAll(BorderSide(color: CnvColors.border)),
-            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6)),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(CnvSizes.buttonRadius)),
-            ),
-            backgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected) ? CnvColors.accent : CnvColors.surface2,
-            ),
-            foregroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected) ? CnvColors.onAccent : CnvColors.text,
-            ),
-          ),
-          segments: [
-            ButtonSegment(value: Look.phone, label: Text(tr.lookPhone)),
-            ButtonSegment(value: Look.light, label: Text(tr.lookLight)),
-            ButtonSegment(value: Look.dark, label: Text(tr.lookDark)),
-          ],
-          selected: {choice.look},
-          onSelectionChanged: (picked) => choice.chooseLook(picked.first),
-        ),
         LayoutBuilder(
           builder: (context, box) {
             const space = 8.0;
@@ -252,7 +228,7 @@ class ThemeSheet extends StatelessWidget {
               spacing: space,
               runSpacing: space,
               children: [
-                for (final p in choice.all)
+                for (final p in cnvPalettes)
                   SizedBox(
                     width: width,
                     child: _ThemeSample(

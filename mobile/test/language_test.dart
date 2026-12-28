@@ -75,7 +75,7 @@ void main() {
     await tester.pumpWidget(CnvApp(
       personal: PersonalStore(storage: MemoryStorage()),
       store: await storeWith(LoadResult(data, offline: false)),
-      followPhone: true,
+      followLanguage: true,
     ));
     await tester.pumpAndSettle();
     expect(find.text('In uscita'), findsWidgets);
