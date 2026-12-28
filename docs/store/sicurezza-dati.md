@@ -7,8 +7,8 @@ Se aggiungi una di queste cose, le risposte cambiano.
 
 ## Prima di tutto
 
-1. In `mobile/web/privacy.html` e `mobile/web/elimina-account.html` sostituisci i riquadri rossi
-   **NOME DA INSERIRE** e **EMAIL DI CONTATTO DA INSERIRE** (meglio un'email fatta apposta per CNV).
+1. Nome ed email di contatto sono già in `mobile/web/privacy.html` e `mobile/web/elimina-account.html`
+   (28 dicembre 2026), anche in inglese (`privacy-en.html`, `elimina-account-en.html`). Il nome deve essere lo stesso dell'account Google Play.
 2. Dopo il prossimo giro notturno le pagine sono online:
    - Privacy: `https://stardustxyz.github.io/CNV/privacy.html`
    - Eliminazione account: `https://stardustxyz.github.io/CNV/elimina-account.html`
@@ -34,7 +34,7 @@ Se aggiungi una di queste cose, le risposte cambiano.
 | Informazioni personali → Nome | nome, solo se entri con Google | Gestione dell'account |
 | Informazioni personali → ID utente | l'ID dell'account Firebase | Gestione dell'account, Funzionalità dell'app |
 | Attività nelle app → Altri contenuti generati dagli utenti | voti, film visti con giorno e cinema, cosa hai portato su Letterboxd, cinema chiesti con "Manca un cinema?" (nome, paese, link) | Funzionalità dell'app |
-| ID dispositivo o altri ID → ID dispositivo o altri ID | il codice del telefono per le notifiche (token FCM) | Funzionalità dell'app (notifiche) |
+| ID dispositivo o altri ID → ID dispositivo o altri ID | il codice del telefono per le notifiche (token FCM), con la lingua del telefono | Funzionalità dell'app (notifiche) |
 
 **Non** spuntare: posizione, contatti, foto, file, cronologia di navigazione, diagnostica, dati
 finanziari, salute.
