@@ -15,6 +15,7 @@ import '../widgets/cinema_request_sheet.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/wide.dart';
+import '../l10n/tr.dart';
 
 /// Further than this from every cinema, the user is out of the area of CNV.
 const farKm = 50.0;
@@ -95,15 +96,14 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
     final near = await showDialog<bool>(
       context: context,
       builder: (dialog) => CnvDialog(
-        title: 'Tieni quest’ordine?',
-        confirm: 'Per distanza',
-        cancel: 'Alfabetico',
+        title: tr.keepOrder,
+        confirm: tr.byDistance,
+        cancel: tr.alphabetical,
         onCancel: () => Navigator.of(dialog).pop(false),
         onConfirm: () => Navigator.of(dialog).pop(true),
         children: [
           Text(
-            'Ora i cinema sono dal più vicino a te. Se scegli “Per distanza” li trovi sempre così: CNV legge la '
-            'posizione quando apri questa pagina. Puoi cambiare idea quando vuoi.',
+            tr.keepOrderText,
             style: CnvText.body,
           ),
         ],
@@ -115,7 +115,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
   Future<void> _keep(bool near) async {
     setState(() => _near = _order = near);
     final saved = await cinemaOrder.choose(near: near);
-    if (!saved && mounted) say(context, 'Scelta non salvata $onThisDevice: libera un po’ di spazio e riprova.');
+    if (!saved && mounted) say(context, tr.choiceNotSaved(onThisDevice));
   }
 
   Future<void> _find() async {
@@ -162,7 +162,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
           if (!on.contains(c.slug)) c.slug,
       });
       if (!mounted) return;
-      if (!saved) say(context, 'Scelta non salvata $onThisDevice: libera un po’ di spazio e riprova.');
+      if (!saved) say(context, tr.choiceNotSaved(onThisDevice));
     }
     widget.onDone(saved);
   }
@@ -178,27 +178,27 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
         final map = mapWanted && !_mapDown;
         final height = MediaQuery.sizeOf(context).height;
         final title = Text(
-          widget.first ? 'QUALI CINEMA SEGUI?' : 'I MIEI CINEMA',
-          semanticsLabel: widget.first ? 'Quali cinema segui?' : 'I miei cinema',
+          widget.first ? tr.whichCinemasUpper : tr.myCinemasUpper,
+          semanticsLabel: widget.first ? tr.whichCinemas : tr.myCinemas,
           style: CnvText.pageTitle,
         );
         final button = FilledButton(
           onPressed: _saving || _on.isEmpty ? null : _save,
-          child: Text(widget.first ? 'Continua' : 'Salva'),
+          child: Text(widget.first ? tr.continueLabel : tr.save),
         );
         final missing = Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, CnvSizes.touchTarget)),
             onPressed: () => openCinemaRequests(context),
-            child: const Text('Manca un cinema?'),
+            child: Text(tr.missingCinema),
           ),
         );
         final content = [
           if (widget.first || wide) ...[title, const SizedBox(height: 10)],
           if (widget.first) ...[
             Text(
-              'Vedi solo i loro spettacoli. Li cambi quando vuoi in Profilo.',
+              tr.onlyTheirShows,
               style: CnvText.body.copyWith(color: CnvColors.textMuted),
             ),
             const SizedBox(height: 14),
@@ -214,7 +214,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
           if (!widget.first) ...[
             const SizedBox(height: 12),
             Text(
-              'Dei cinema spenti non vedi spettacoli e annunci, e non ricevi notifiche. I tuoi voti restano. Almeno uno deve essere acceso.',
+              tr.offCinemas,
               style: CnvText.secondary,
             ),
             if (!(wide && map)) missing,
@@ -249,7 +249,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
           );
         }
         final page = Scaffold(
-          appBar: widget.first ? null : AppBar(title: wide ? null : const Text('I miei cinema')),
+          appBar: widget.first ? null : AppBar(title: wide ? null : Text(tr.myCinemas)),
           body: SafeArea(child: body),
         );
         return widget.first ? Title(title: 'CNV', color: CnvColors.background, child: page) : page;
@@ -274,8 +274,8 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
 
   Widget _noMap() => Row(
         children: [
-          Expanded(child: Text('La mappa non si carica: controlla la connessione.', style: CnvText.secondary)),
-          TextButton(onPressed: () => setState(() => _mapDown = false), child: const Text('Riprova')),
+          Expanded(child: Text(tr.mapNotLoading, style: CnvText.secondary)),
+          TextButton(onPressed: () => setState(() => _mapDown = false), child: Text(tr.retry)),
         ],
       );
 
@@ -286,10 +286,10 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
       return [
         Text(
           _far(cinemas)
-              ? 'Sei lontano: per ora CNV copre Cosenza e Rende.'
+              ? tr.youAreFar
               : _near
-                  ? 'Dal più vicino a te, in linea d’aria. La posizione è approssimativa.'
-                  : 'In ordine alfabetico. Le distanze sono in linea d’aria e approssimative.',
+                  ? tr.nearestFirst
+                  : tr.alphabeticalNote,
           style: CnvText.secondary,
         ),
         Align(
@@ -297,7 +297,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
           child: TextButton(
             style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, CnvSizes.touchTarget)),
             onPressed: () => _keep(!_near),
-            child: Text(_near ? 'Usa l’ordine alfabetico' : 'Ordina per distanza'),
+            child: Text(_near ? tr.useAlphabetical : tr.sortByDistance),
           ),
         ),
       ];
@@ -307,7 +307,7 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
         style: FilledButton.styleFrom(backgroundColor: CnvColors.surface2, foregroundColor: CnvColors.text),
         onPressed: _finding ? null : _find,
         icon: const Icon(Icons.my_location, size: 19),
-        label: Text(_finding ? 'Cerco la posizione…' : 'Usa la mia posizione'),
+        label: Text(_finding ? tr.findingPosition : tr.useMyPosition),
       ),
       const SizedBox(height: 8),
       if (_problem case final problem?) ...[
@@ -315,12 +315,12 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
           liveRegion: true,
           child: StatusNote(
             switch (problem) {
-              PositionProblem.denied => 'Senza la posizione i cinema restano in ordine di nome.',
+              PositionProblem.denied => tr.noPosition,
               PositionProblem.blocked => kIsWeb
-                  ? 'Il browser non dà la posizione a CNV. Puoi permetterla dalle impostazioni del sito.'
-                  : 'CNV non ha il permesso per la posizione. Puoi darlo dalle impostazioni del telefono.',
-              PositionProblem.off => 'La posizione del telefono è spenta. Accendila e riprova.',
-              PositionProblem.unavailable => 'La posizione non arriva. Riprova tra poco, o scegli dall’elenco.',
+                  ? tr.browserNoPosition
+                  : tr.phoneNoPosition,
+              PositionProblem.off => tr.positionOff,
+              PositionProblem.unavailable => tr.positionUnavailable,
             },
             tone: NoteTone.warn,
           ),
@@ -330,11 +330,11 @@ class _MyCinemasPageState extends State<MyCinemasPage> {
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: () => devicePosition.openSettings(problem),
-              child: const Text('Apri le impostazioni'),
+              child: Text(tr.openSettings),
             ),
           ),
       ] else
-        Text('Serve solo a ordinarli per distanza. Resta $onThisDevice.', style: CnvText.secondary),
+        Text(tr.positionWhy(onThisDevice), style: CnvText.secondary),
     ];
   }
 

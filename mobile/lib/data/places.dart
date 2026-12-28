@@ -2,6 +2,8 @@
 library;
 
 import 'dart:math' as math;
+import '../l10n/dates.dart';
+import '../l10n/tr.dart';
 
 typedef Place = ({double lat, double lon});
 
@@ -22,7 +24,7 @@ double kmBetween(Place a, Place b) {
 
 /// "2,2 km", "14 km", "meno di 1 km": the position is approximate, metres would be made up.
 String formatKm(double km) => switch (km) {
-      < 1 => 'meno di 1 km',
-      < 9.95 => '${km.toStringAsFixed(1).replaceAll('.', ',')} km',
+      < 1 => tr.lessThanKm,
+      < 9.95 => '${km.toStringAsFixed(1).replaceAll('.', dateWords.decimal)} km',
       _ => '${km.round()} km',
     };

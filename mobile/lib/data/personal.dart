@@ -5,10 +5,11 @@ import 'package:flutter/widgets.dart';
 import 'schedule.dart' show validDay;
 import 'storage.dart';
 import 'storage.dart' as storage_lib show oldWebVotes;
+import '../l10n/tr.dart';
 
 /// V: voglio vederlo, ?: indeciso, S: visto. The same codes as the web version.
 const votes = ['V', '?', 'S'];
-const voteTitles = {'V': 'Voglio vederlo', '?': 'Indeciso', 'S': 'Visto'};
+Map<String, String> get voteTitles => {'V': tr.voteWant, '?': tr.voteMaybe, 'S': tr.voteSeen};
 const _priority = {'S': 3, 'V': 2, '?': 1}; // two merged copies keep the most interested vote
 const _sections = ['votes', 'seen', 'exported', 'diary'];
 
@@ -259,9 +260,9 @@ class PersonalStore extends ChangeNotifier {
     try {
       j = jsonDecode(text);
     } on FormatException {
-      throw const FormatException('Il file non è una copia dei voti.');
+      throw FormatException(tr.notVotesCopy);
     }
-    if (j is! Map || j['votes'] is! Map) throw const FormatException('Il file non è una copia dei voti.');
+    if (j is! Map || j['votes'] is! Map) throw FormatException(tr.notVotesCopy);
     _read(j);
     await _save();
     return votesById.length;
@@ -381,7 +382,7 @@ class PersonalStore extends ChangeNotifier {
       _watching = remote.watch().listen(_onRemote, onError: (Object err) {
         debugPrint('Voti dell’account non ricevuti: $err');
         sync = SyncState.error;
-        syncError = 'L’account non risponde: esci, rientra e riprova.';
+        syncError = tr.accountNoAnswer;
         notifyListeners();
       });
     } catch (err) {
@@ -390,8 +391,8 @@ class PersonalStore extends ChangeNotifier {
       _remote = null;
       sync = SyncState.error;
       syncError = err is _NoRoom
-          ? 'Non riesco a mettere da parte i voti dell’altro account. Libera un po’ di spazio e riprova.'
-          : 'Non riesco a raggiungere l’account. Controlla la connessione e riprova.';
+          ? tr.cantSetAside
+          : tr.cantReachAccount;
       notifyListeners();
     }
   }
@@ -580,7 +581,7 @@ class PersonalStore extends ChangeNotifier {
     unawaited(remote.send(changes).catchError((Object err) {
       debugPrint('Voti non mandati all’account: $err');
       sync = SyncState.error;
-      syncError = 'Le ultime modifiche non sono arrivate all’account.';
+      syncError = tr.changesNotSent;
       notifyListeners();
     }));
   }

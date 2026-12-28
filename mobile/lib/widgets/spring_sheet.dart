@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import '../theme.dart';
+import '../l10n/tr.dart';
   
 /// Shows a modal sheet anchored to the bottom edge of the screen.
 ///
@@ -71,7 +72,7 @@ class SpringSheetRoute<T> extends PopupRoute<T> {
   bool get barrierDismissible => true;
   
   @override
-  String? get barrierLabel => 'Chiudi';
+  String? get barrierLabel => tr.close;
   
   @override
   Duration get transitionDuration => const Duration(milliseconds: 300);

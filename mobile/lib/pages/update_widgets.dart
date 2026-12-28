@@ -9,6 +9,7 @@ import '../widgets/letterboxd_widgets.dart' show say;
 import '../widgets/spring_sheet.dart';
 import 'account_page.dart' show AccountScope;
 import 'privacy_page.dart';
+import '../l10n/tr.dart';
 
 /// Gives the pages the update check (null in the tests).
 class UpdateScope extends InheritedNotifier<UpdateStore> {
@@ -24,9 +25,8 @@ Future<void> downloadUpdate(BuildContext context, AppRelease release) async {
   say(
     context,
     opened
-        ? 'Quando il download finisce, apri il file e tocca Aggiorna. Se Android lo chiede, permetti '
-            'l’installazione dal browser. I tuoi voti restano.'
-        : 'Non riesco ad aprire il browser. Scarica la versione da $releasesPage',
+        ? tr.downloadHow
+        : tr.cantOpenBrowser(releasesPage),
   );
 }
 
@@ -51,7 +51,7 @@ class UpdateBanner extends StatelessWidget {
                 Icon(Icons.system_update, color: CnvColors.accent),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('È uscita la versione ${release.version} di CNV',
+                  child: Text(tr.newVersion(release.version),
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ],
@@ -59,8 +59,8 @@ class UpdateBanner extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(onPressed: store.dismiss, child: const Text('Non ora')),
-                FilledButton(onPressed: () => downloadUpdate(context, release), child: const Text('Scarica')),
+                TextButton(onPressed: store.dismiss, child: Text(tr.notNow)),
+                FilledButton(onPressed: () => downloadUpdate(context, release), child: Text(tr.download)),
               ],
             ),
           ],
@@ -79,23 +79,23 @@ class AppInfoRows extends StatelessWidget {
     final store = UpdateScope.of(context);
     final release = store?.available;
     return RowGroup(
-      title: 'Informazioni',
+      title: tr.information,
       rows: [
         if (release != null)
           ProfileRow(
             icon: Icons.download,
-            title: 'Scarica la versione ${release.version}',
+            title: tr.downloadVersion(release.version),
             onTap: () => downloadUpdate(context, release),
           ),
         ProfileRow(
           icon: Icons.shield_outlined,
-          title: 'Privacy',
+          title: tr.privacy,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyPage())),
         ),
         ProfileRow(
           icon: Icons.info_outline,
           title: store == null ? 'CNV' : 'CNV ${store.versionLabel}',
-          subtitle: 'TMDB, siti dei cinema, licenze',
+          subtitle: tr.infoSubtitle,
           onTap: () => showSpringBottomSheet<void>(context: context, builder: (_) => const _AboutSheet()),
         ),
       ],
@@ -114,9 +114,8 @@ class _AboutSheet extends StatelessWidget {
     return SheetBody(
       title: 'CNV',
       children: [
-        const Text(
-          'CNV è un’app indipendente: i cinema non la gestiscono e non l’hanno approvata. '
-          'Gli orari vengono dai loro siti: prima di uscire controllali lì.',
+        Text(
+          tr.independent,
           style: CnvText.body,
         ),
         // TMDB's own logo, not changed, and the sentence its API terms ask for (paragraph 3), in its own words
@@ -127,41 +126,40 @@ class _AboutSheet extends StatelessWidget {
             child: Image.asset('assets/images/tmdb.png', width: 200, semanticLabel: 'The Movie Database (TMDB)'),
           ),
         ),
-        const Text(
-          'Locandine, trame e cast vengono da TMDB. This application uses TMDB and the TMDB APIs but is not '
-          'endorsed, certified, or otherwise approved by TMDB.',
+        Text(
+          tr.tmdbCredit,
           style: CnvText.body,
         ),
         if (store != null) ...[
           Text(
             store.checkedAt != null && store.available == null
-                ? 'Versione ${store.versionLabel}, l’ultima uscita'
-                : 'Versione ${store.versionLabel}',
+                ? tr.versionLatest(store.versionLabel)
+                : tr.version(store.versionLabel),
             style: CnvText.secondary,
           ),
           OutlinedButton.icon(
             onPressed: store.checking ? null : store.check,
             icon: const Icon(Icons.refresh, size: 20),
-            label: Text(store.checking ? 'Controllo…' : 'Controlla se c’è una versione nuova'),
+            label: Text(store.checking ? tr.checking : tr.checkUpdate),
           ),
           if (store.problem case final p?) StatusNote(p, tone: NoteTone.warn),
         ],
         OutlinedButton(
           onPressed: () => showLicensePage(context: context, applicationName: 'CNV'),
-          child: const Text('Licenze'),
+          child: Text(tr.licences),
         ),
         if (user != null)
           Row(
             children: [
               Expanded(
-                child: Text('Codice utente: ${user.uid}', overflow: TextOverflow.ellipsis, style: CnvText.secondary),
+                child: Text(tr.userCode(user.uid), overflow: TextOverflow.ellipsis, style: CnvText.secondary),
               ),
               IconButton(
-                tooltip: 'Copia il codice utente',
+                tooltip: tr.copyUserCode,
                 icon: const Icon(Icons.copy, size: 20),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: user.uid));
-                  if (context.mounted) say(context, 'Codice utente copiato.');
+                  if (context.mounted) say(context, tr.userCodeCopied);
                 },
               ),
             ],

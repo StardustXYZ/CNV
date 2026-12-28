@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import '../l10n/tr.dart';
   
 /// Friendly replacement for Flutter's red error screen, installed via
 /// [ErrorWidget.builder]. Release builds show no technical details; debug
@@ -66,7 +67,7 @@ class _FriendlyErrorViewState extends State<FriendlyErrorView> {
         type: MaterialType.transparency,
         child: Semantics(
           container: true,
-          label: 'Qualcosa è andato storto. Riavviare l’app di solito risolve.',
+          label: tr.crashLabel,
           child: ExcludeSemantics(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -128,13 +129,13 @@ class _FullView extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         Text(
-          'QUALCOSA È ANDATO STORTO',
+          tr.crashTitle,
           textAlign: TextAlign.center,
           style: CnvText.filmTitle.copyWith(color: CnvColors.text),
         ),
         const SizedBox(height: 8),
         Text(
-          'Riavvia l’app: di solito basta.',
+          tr.crashText,
           textAlign: TextAlign.center,
           style: CnvText.body.copyWith(color: CnvColors.textMuted),
         ),

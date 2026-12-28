@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'data/account.dart';
@@ -22,6 +21,7 @@ import 'data/sync.dart';
 import 'data/theme_choice.dart';
 import 'data/updates.dart';
 import 'home.dart';
+import 'l10n/app_localizations.dart';
 import 'pages/account_page.dart';
 import 'pages/my_cinemas_page.dart';
 import 'pages/update_widgets.dart';
@@ -30,9 +30,11 @@ import 'widgets/cinema_motion.dart';
 import 'widgets/friendly_error_view.dart';
 import 'widgets/page_parts.dart';
 import 'widgets/wide.dart';
+import 'l10n/tr.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  useLanguage(PlatformDispatcher.instance.locales); // before the account, that writes e-mails in it
   // A widget that breaks shows a friendly message instead of an empty grey box
   ErrorWidget.builder = (details) => FriendlyErrorView(details: details);
   AccountBackend? backend;
@@ -68,6 +70,7 @@ Future<void> main() async {
               alarms: defaultTargetPlatform == TargetPlatform.android ? AndroidReleaseAlarms() : null)
           : null,
       foreground: kIsWeb ? null : push?.foreground(),
+      followLanguage: true,
     ),
   );
 }
@@ -87,6 +90,7 @@ class CnvApp extends StatefulWidget {
     this.updates,
     this.theme,
     this.firstRun,
+    this.followLanguage = false,
   });
 
   final DataStore? store; // given by the tests; otherwise the app downloads the real data
@@ -96,6 +100,7 @@ class CnvApp extends StatefulWidget {
   final Stream<String>? foreground; // notifications arrived with the app open
   final UpdateStore? updates; // newer versions on GitHub (none in the tests)
   final ThemeChoice? theme; // the colours picked in Profilo (the first theme in the tests)
+  final bool followLanguage; // the words change with the language of the phone (in the tests they are Italian)
   final FirstRun? firstRun; // given by the tests; with their data and without it, nothing is asked
 
   @override
@@ -116,6 +121,7 @@ class _CnvAppState extends State<CnvApp> {
   Timer? _updateCheck;
   Timer? _midnight;
   late final AppLifecycleListener _lifecycle;
+  late final _language = _LanguageObserver(() => setState(() {}));
 
   @override
   void initState() {
@@ -124,6 +130,7 @@ class _CnvAppState extends State<CnvApp> {
       _refreshTime();
       unawaited(_store.myCinemas.retry()); // the connection may be back
     });
+    if (widget.followLanguage) WidgetsBinding.instance.addObserver(_language);
     _waitForMidnight();
     _store.addListener(_applyMerges);
     _personal.addListener(_checkSaved);
@@ -184,7 +191,7 @@ class _CnvAppState extends State<CnvApp> {
   void _checkSaved() {
     if (_personal.saveFailed == _saveFailed) return;
     _saveFailed = _personal.saveFailed;
-    if (_saveFailed) _showNotice('Voti non salvati $onThisDevice\nLibera un po’ di spazio, poi cambia di nuovo un voto.');
+    if (_saveFailed) _showNotice(tr.votesNotSaved(onThisDevice));
   }
 
   /// Votes given to a duplicate that the sync merged move to the film that absorbed it.
@@ -196,6 +203,7 @@ class _CnvAppState extends State<CnvApp> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    WidgetsBinding.instance.removeObserver(_language);
     _midnight?.cancel();
     _store.removeListener(_applyMerges);
     _personal.removeListener(_checkSaved);
@@ -225,14 +233,14 @@ class _CnvAppState extends State<CnvApp> {
           child: PersonalScope(
             store: _personal,
             child: MaterialApp(
-              key: ValueKey(_theme.palette.id), // a new theme: everything built again
+              key: ValueKey((_theme.palette.id, tr.localeName)), // a new theme or language: everything built again
               title: 'CNV',
               debugShowCheckedModeBanner: false,
               theme: cnvTheme(),
               scrollBehavior: const CnvScrollBehavior(), // scrollbar on the vertical lists of the phone
-              locale: const Locale('it'),
-              supportedLocales: const [Locale('it')],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              locale: Locale(tr.localeName),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
               // On a wide screen (the browser on a PC) the app keeps a phone's width, centered.
               // The system text size is followed only up to x1.3, so the layouts do not break
               builder: (context, child) => MediaQuery.withClampedTextScaling(
@@ -285,5 +293,17 @@ class _CnvAppState extends State<CnvApp> {
       ),
       ),
     );
+  }
+}
+
+/// Changing the language in the settings, with the app open, changes the words at once.
+class _LanguageObserver with WidgetsBindingObserver {
+  _LanguageObserver(this.onChanged);
+
+  final VoidCallback onChanged;
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (locales != null && useLanguage(locales)) onChanged();
   }
 }

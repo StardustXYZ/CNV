@@ -18,6 +18,8 @@ import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'cinema_page.dart';
 import 'film_page.dart';
+import '../l10n/dates.dart';
+import '../l10n/tr.dart';
 
 /// "In sala": the day chosen among the next ones (today at first) and the films in
 /// theaters with their shows. The filters are in the search bar.
@@ -130,11 +132,11 @@ class _InSalaPageState extends State<InSalaPage> {
             if (filtered && showing.isEmpty)
               _NoResults(onClear: _clearFilters)
             else if (nothing)
-              const EmptyPage(text: 'Nessun film in programmazione.')
+              EmptyPage(text: tr.noneShowing)
             else if (filtered)
-              Text('${showing.length} film', style: CnvText.secondary)
+              Text(tr.filmCount(showing.length), style: CnvText.secondary)
             else
-              const SectionTitle('Tutti i film', margin: EdgeInsets.zero),
+              SectionTitle(tr.allFilms, margin: EdgeInsets.zero),
             if (showing.isNotEmpty) CardGrid(children: [for (final f in showing) card(f)]),
             if (coming != null) _ComingRow(coming: coming, onTap: widget.onOpenComing),
             if (gone.isNotEmpty) _GoneSection(films: gone, data: data, today: programme.day, store: widget.store),
@@ -186,19 +188,19 @@ class _InSalaPageState extends State<InSalaPage> {
             if (filtered && showing.isEmpty)
               _Block(child: _NoResults(onClear: _clearFilters))
             else if (nothing)
-              const EmptyPage(text: 'Nessun film in programmazione.')
+              EmptyPage(text: tr.noneShowing)
             else if (filtered)
               _Block(
                 gap: 8,
                 child: Row(
                   children: [
-                    Expanded(child: Text('${showing.length} film', style: CnvText.secondary)),
-                    TextButton(onPressed: _clearFilters, child: const Text('Togli filtri')),
+                    Expanded(child: Text(tr.filmCount(showing.length), style: CnvText.secondary)),
+                    TextButton(onPressed: _clearFilters, child: Text(tr.clearFilters)),
                   ],
                 ),
               )
             else
-              const _Block(top: 6, child: SectionTitle('Tutti i film', margin: EdgeInsets.zero)),
+              _Block(top: 6, child: SectionTitle(tr.allFilms, margin: EdgeInsets.zero)),
             for (final f in showing)
               _Block(key: ValueKey(f.id), child: card(f)),
             if (coming != null) _Block(child: _ComingRow(coming: coming, onTap: widget.onOpenComing)),
@@ -228,31 +230,31 @@ class _InSalaPageState extends State<InSalaPage> {
           children: [
             Row(
               children: [
-                const Expanded(child: Text('Filtri', style: TextStyle(fontWeight: FontWeight.w600))),
-                TextButton(onPressed: _clearFilters, child: const Text('Togli filtri')),
+                Expanded(child: Text(tr.filters, style: TextStyle(fontWeight: FontWeight.w600))),
+                TextButton(onPressed: _clearFilters, child: Text(tr.clearFilters)),
               ],
             ),
             const SizedBox(height: 8),
-            Text('Voto', style: CnvText.secondary),
+            Text(tr.vote, style: CnvText.secondary),
             const SizedBox(height: 4),
             chips<String?>(
-              [(null, 'Tutti'), ('', 'Da votare'), for (final v in const ['V', '?']) (v, voteTitles[v]!)],
+              [(null, tr.voteAny), ('', tr.voteNone), for (final v in const ['V', '?']) (v, voteTitles[v]!)],
               _vote,
               (v) => _vote = v,
               icons: voteIcons,
             ),
             const SizedBox(height: 8),
-            Text('Orario', style: CnvText.secondary),
+            Text(tr.time, style: CnvText.secondary),
             const SizedBox(height: 4),
             chips<DayPart?>(
-              [(null, 'A qualsiasi ora'), for (final p in DayPart.values) (p, p.label)],
+              [(null, tr.timeAny), for (final p in DayPart.values) (p, p.label)],
               _dayPart,
               (p) => _dayPart = p,
             ),
             const SizedBox(height: 8),
             _FilterButton(
-              name: 'Cinema',
-              value: data.cinemasBySlug[_cinema]?.name ?? 'Tutti i cinema',
+              name: tr.cinema,
+              value: data.cinemasBySlug[_cinema]?.name ?? tr.allCinemas,
               onTap: () async {
                 final slug = await chooseCinema(context, widget.store, current: _cinema);
                 if (slug != null && mounted) setState(() => _cinema = slug.isEmpty ? null : slug);
@@ -260,15 +262,15 @@ class _InSalaPageState extends State<InSalaPage> {
             ),
             const SizedBox(height: 12),
             _FilterMenu(
-              name: 'Genere',
+              name: tr.genre,
               value: _genre,
-              all: 'Tutti i generi',
+              all: tr.allGenres,
               options: genres,
               onChanged: (v) => setState(() => _genre = v),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Solo V.O.', style: CnvText.body),
+              title: Text(tr.onlyOriginal, style: CnvText.body),
               value: _originalLanguage,
               onChanged: (on) => setState(() => _originalLanguage = on),
             ),
@@ -277,7 +279,7 @@ class _InSalaPageState extends State<InSalaPage> {
               const SizedBox(height: 4),
               FilledButton(
                 onPressed: () => setState(() => _filtersOpen = false),
-                child: Text('Mostra $count film'),
+                child: Text(tr.showFilms(count)),
               ),
             ],
           ],
@@ -312,13 +314,13 @@ class _PageHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final today = programme.today;
-    final when = day == today ? 'Oggi' : (day == addDays(today, 1) ? 'Domani' : capitalize(longWeekday(day)));
+    final when = day == today ? tr.today : (day == addDays(today, 1) ? tr.tomorrow : capitalize(longWeekday(day)));
     final shows = [for (final f in inSala) ?programme.showsOn(f, day)];
     final cinemas = {for (final s in shows) ...s.byCinema.keys};
     final count = shows.isEmpty
-        ? (day == today ? 'nessun altro spettacolo oggi' : 'nessuno spettacolo')
-        : '${shows.length} film in ${cinemas.length} cinema';
-    final title = '$when in sala';
+        ? (day == today ? tr.noMoreToday : tr.noShows)
+        : tr.filmsInCinemas(shows.length, cinemas.length);
+    final title = tr.dayInCinemas(when);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -415,11 +417,11 @@ class _FilterMenu extends StatelessWidget {
       isExpanded: true,
       icon: Icon(Icons.expand_more, size: 20, color: CnvColors.textMuted),
       decoration: _filterBox(),
-      selectedItemBuilder: (_) => [for (final label in [all, ...options]) _filterText(name, label)],
+      selectedItemBuilder: (_) => [for (final label in [all, ...options.map(genreName)]) _filterText(name, label)],
       items: [
         DropdownMenuItem<String?>(value: null, child: Text(all, style: CnvText.body)),
         for (final o in options)
-          DropdownMenuItem<String?>(value: o, child: Text(o, overflow: TextOverflow.ellipsis, style: CnvText.body)),
+          DropdownMenuItem<String?>(value: o, child: Text(genreName(o), overflow: TextOverflow.ellipsis, style: CnvText.body)),
       ],
       onChanged: onChanged,
     );
@@ -467,7 +469,7 @@ class _NoResults extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
         children: [
-          const Text('Nessun film in sala con questi filtri.', textAlign: TextAlign.center),
+          Text(tr.noneWithFilters, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -476,7 +478,7 @@ class _NoResults extends StatelessWidget {
               foregroundColor: CnvColors.text,
             ),
             onPressed: onClear,
-            child: const Text('Togli filtri'),
+            child: Text(tr.clearFilters),
           ),
         ],
       ),
@@ -525,7 +527,7 @@ class _ComingRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'IN USCITA${coming.film.event ? ' · EVENTO' : ''}',
+                      coming.film.event ? '${tr.comingSoonUpper} · ${tr.event.toUpperCase()}' : tr.comingSoonUpper,
                       style: CnvText.small.copyWith(fontWeight: FontWeight.w600, letterSpacing: 1.2),
                     ),
                     const SizedBox(height: 3),
@@ -576,7 +578,7 @@ class FilmCard extends StatelessWidget {
               children: [
                 Semantics(
                   button: true,
-                  label: 'Apri la scheda del film',
+                  label: tr.openFilm,
                   child: GestureDetector(onTap: () => _open(context), child: Poster(url: film.poster, width: 87)),
                 ),
                 const SizedBox(width: 14),
@@ -594,7 +596,7 @@ class FilmCard extends StatelessWidget {
                         if (since == programme.today)
                           const OutTodayBadge()
                         else
-                          Text('In sala dal ${longDate(since, programme.today)}', style: CnvText.secondary),
+                          Text(tr.inCinemasSince(longDate(since, programme.today)), style: CnvText.secondary),
                       const SizedBox(height: 12),
                       VoteButtons(film: film, data: store.data!, today: programme.day, hidden: store.myCinemas.hidden, look: VoteLook.squares),
                     ],
@@ -610,7 +612,7 @@ class FilmCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
-                    'PROSSIMI SPETTACOLI: ${formatDay(next.day, programme.today).toUpperCase()}',
+                    tr.nextShows(formatDay(next.day, programme.today).toUpperCase()),
                     style: CnvText.small.copyWith(
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.6,
@@ -628,7 +630,7 @@ class FilmCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  'In arrivo anche: ${elsewhere.map((r) => '${store.data!.cinemasBySlug[r.cinema]?.nameOnly ?? r.cinema}${r.date != null ? ' (dal ${longDate(r.date!, programme.day)})' : ''}').join(', ')}',
+                  tr.alsoComing(elsewhere.map((r) { final name = store.data!.cinemasBySlug[r.cinema]?.nameOnly ?? r.cinema; return r.date == null ? name : '$name${tr.fromDayBrackets(longDate(r.date!, programme.day))}'; }).join(', ')),
                   style: CnvText.small,
                 ),
               ),
@@ -657,8 +659,8 @@ class _GoneSection extends StatelessWidget {
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          title: Text('Non più in programmazione (${films.length})', style: CnvText.body),
-          subtitle: Text('Spariti dai siti dei cinema, in attesa di essere segnati come usciti',
+          title: Text(tr.noLongerShowing(films.length), style: CnvText.body),
+          subtitle: Text(tr.noLongerText,
               style: TextStyle(fontSize: 12, color: CnvColors.textMuted)),
           children: [
             for (final f in films)
@@ -677,7 +679,6 @@ class _GoneSection extends StatelessWidget {
   String _exitText(Film f) {
     if (f.lastSeen == null) return '';
     final days = f.event ? data.settings.daysToUscitoEvento : data.settings.daysToUscito;
-    return "Visto l'ultima volta ${formatDay(f.lastSeen!, today)} · uscito dalle sale dal "
-        '${longDate(addDays(f.lastSeen!, days), today)} se non ricompare';
+    return tr.lastSeenShowing(formatDay(f.lastSeen!, today), longDate(addDays(f.lastSeen!, days), today));
   }
 }

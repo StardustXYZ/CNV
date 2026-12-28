@@ -1,0 +1,8 @@
+# I testi dell'app: un file per lingua in lib/l10n (app_it.arb comanda, le altre hanno le stesse chiavi).
+# Per una lingua nuova: copiare app_en.arb, tradurlo, aggiungerla a dates.dart e in app/services/words.py.
+arb-dir: lib/l10n
+template-arb-file: app_it.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
+untranslated-messages-file: build/testi-mancanti.json

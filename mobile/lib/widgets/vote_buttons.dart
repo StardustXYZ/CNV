@@ -6,6 +6,7 @@ import '../data/models.dart';
 import '../data/personal.dart';
 import '../theme.dart';
 import 'spring_sheet.dart';
+import '../l10n/tr.dart';
 
 /// The symbol of each vote, and the one of the vote given.
 const voteIcons = {'V': Icons.bookmark_outline, '?': Icons.question_mark, 'S': Icons.visibility_outlined};
@@ -53,7 +54,7 @@ class VoteButtons extends StatelessWidget {
               // On a narrow phone the squares give up a little of their width
               Flexible(
                 child: Tooltip(
-                  message: current == v ? 'Togli il voto' : voteTitles[v]!,
+                  message: current == v ? tr.removeVote : voteTitles[v]!,
                   excludeFromSemantics: true, // a screen reader hears which vote it is, and if it is on
                   child: MergeSemantics(
                     child: Semantics(
@@ -87,7 +88,7 @@ class VoteButtons extends StatelessWidget {
             padding: const EdgeInsets.only(top: 5),
             child: Text(
               seenWords,
-              semanticsLabel: seen?.date != null ? 'Visto il $seenWords' : 'Visto · $seenWords',
+              semanticsLabel: seen?.date != null ? tr.seenOn(seenWords) : tr.seenDot(seenWords),
               style: TextStyle(fontSize: 12, color: CnvColors.green),
             ),
           ),
@@ -195,7 +196,7 @@ Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, Persona
   ];
   String detail(Cinema c) {
     final times = [for (final s in data.shows) if (s.filmId == film.id && s.cinema == c.slug && s.day == today) s.time]..sort();
-    return [if (c.city case final city?) city, if (times.isNotEmpty) 'oggi ${times.join(', ')}'].join(' · ');
+    return [if (c.city case final city?) city, if (times.isNotEmpty) tr.todayAt(times.join(', '))].join(' · ');
   }
 
   final choice = await showSpringBottomSheet<String>(
@@ -207,9 +208,9 @@ Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, Persona
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text("DOVE L'HAI VISTO?", semanticsLabel: "Dove hai visto ${film.title}?", style: CnvText.filmTitle),
+            Text(tr.whereSeenTitle, semanticsLabel: tr.whereSeenFilm(film.title), style: CnvText.filmTitle),
             const SizedBox(height: 12),
-            const Text('Tocca il cinema: lo salvo con la data di oggi. Puoi correggere tutto in Visti.', style: CnvText.body),
+            Text(tr.whereSeenHint, style: CnvText.body),
             for (final c in cinemas) ...[
               const SizedBox(height: 12),
               Material(
@@ -248,7 +249,7 @@ Future<void> askWhereSeen(BuildContext context, Film film, CnvData data, Persona
                 textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
               ),
               onPressed: () => Navigator.of(sheet).pop(''),
-              child: const Text('Salta, senza cinema'),
+              child: Text(tr.skipCinema),
             ),
           ],
         ),

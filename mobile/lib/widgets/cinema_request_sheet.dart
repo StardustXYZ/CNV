@@ -7,6 +7,7 @@ import '../theme.dart';
 import 'labeled_field.dart';
 import 'page_parts.dart';
 import 'spring_sheet.dart';
+import '../l10n/tr.dart';
 
 /// "Manca un cinema?": the sheet to ask for one. "Accedi" closes it, and it comes back once
 /// signed in.
@@ -101,7 +102,7 @@ class _CinemaRequestSheetState extends State<CinemaRequestSheet> {
       problem = err.message;
     } catch (err) {
       debugPrint('$failed $err');
-      problem = '$failed Controlla la connessione e riprova.';
+      problem = tr.checkConnection(failed);
     }
     if (!mounted || remote != _remote) return; // another account meanwhile: the sheet started again
     await _read();
@@ -119,11 +120,11 @@ class _CinemaRequestSheetState extends State<CinemaRequestSheet> {
     final name = cleanRequestText(_name.text), town = cleanRequestText(_town.text), typed = _link.text.trim();
     final link = typed.isEmpty ? null : requestLink(typed);
     final problem = name.length < 2
-        ? 'Scrivi il nome del cinema.'
+        ? tr.requestNeedsName
         : town.length < 2
-            ? 'Scrivi in che paese si trova.'
+            ? tr.requestNeedsTown
             : typed.isNotEmpty && link == null
-                ? 'Il link non è valido. Puoi anche lasciarlo vuoto.'
+                ? tr.requestBadLink
                 : null;
     if (problem != null) return setState(() => _note = (problem, NoteTone.warn));
     final id = freeRequestId([for (final r in _sent!) r.id])!; // with none free there is no button
@@ -132,8 +133,8 @@ class _CinemaRequestSheetState extends State<CinemaRequestSheet> {
       (remote) => remote.send(CinemaRequest(id: id, name: name, town: town, url: link)),
       arrived: (sent) => sent.any((r) => r.id == id && r.name == name && r.town == town && r.url == link),
       onDone: _clear,
-      done: 'Richiesta mandata. Grazie!',
-      failed: 'Richiesta non mandata.',
+      done: tr.requestSent,
+      failed: tr.requestNotSent,
     );
   }
 
@@ -144,26 +145,26 @@ class _CinemaRequestSheetState extends State<CinemaRequestSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom), // above the keyboard
       child: SheetBody(
-        title: 'Manca un cinema?',
+        title: tr.missingCinema,
         children: [
-          const Text('Dicci quale: se il suo sito si può leggere, lo aggiungiamo.', style: CnvText.body),
+          Text(tr.requestIntro, style: CnvText.body),
           if (!account.available)
-            const StatusNote('Per chiederlo serve l’account, che ora non è disponibile.', tone: NoteTone.warn)
+            StatusNote(tr.requestAccountOff, tone: NoteTone.warn)
           else if (account.user == null) ...[
-            const StatusNote('Per mandare una richiesta serve l’account.'),
-            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Accedi')),
+            StatusNote(tr.requestNeedsAccount),
+            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr.signIn)),
           ] else if (_uid == null)
-            const StatusNote('Prima conferma la tua email: trovi come fare in Profilo.', tone: NoteTone.warn)
+            StatusNote(tr.requestConfirmEmail, tone: NoteTone.warn)
           else if (_unread) ...[
-            const StatusNote('Le tue richieste non si caricano: controlla la connessione. Quello che hai scritto resta qui.', tone: NoteTone.warn),
-            OutlinedButton(onPressed: _read, child: const Text('Riprova')),
+            StatusNote(tr.requestsNotLoaded, tone: NoteTone.warn),
+            OutlinedButton(onPressed: _read, child: Text(tr.retry)),
           ] else if (sent == null)
-            const StatusNote('Carico le tue richieste…')
+            StatusNote(tr.requestsLoading)
           else ...[
             if (sent.length < maxRequests)
               ..._form()
             else
-              const StatusNote('Hai già $maxRequests richieste: per mandarne un’altra ritirane una.'),
+              StatusNote(tr.requestsFull(maxRequests)),
             if (_note case (final text, final tone)) Semantics(liveRegion: true, child: StatusNote(text, tone: tone)),
             if (sent.isNotEmpty) _list(sent),
           ],
@@ -173,11 +174,11 @@ class _CinemaRequestSheetState extends State<CinemaRequestSheet> {
   }
 
   List<Widget> _form() => [
-        _field('Nome', _name, maxRequestName, hint: 'Cinema Moderno'),
-        _field('Paese', _town, maxRequestTown),
-        _field('Link del sito, se lo conosci', _link, maxRequestUrl, hint: 'https://', link: true),
-        FilledButton(onPressed: _busy ? null : _send, child: Text(_busy ? 'Un momento…' : 'Manda la richiesta')),
-        Text('La richiesta resta nel tuo account e la legge chi gestisce CNV.', style: CnvText.secondary),
+        _field(tr.fieldName, _name, maxRequestName, hint: tr.fieldNameHint),
+        _field(tr.fieldTown, _town, maxRequestTown),
+        _field(tr.fieldLink, _link, maxRequestUrl, hint: 'https://', link: true),
+        FilledButton(onPressed: _busy ? null : _send, child: Text(_busy ? tr.oneMoment : tr.sendRequest)),
+        Text(tr.requestWhoReads, style: CnvText.secondary),
       ];
 
   Widget _field(String label, TextEditingController text, int max, {String? hint, bool link = false}) => LabeledField(
@@ -200,7 +201,7 @@ class _CinemaRequestSheetState extends State<CinemaRequestSheet> {
   Widget _list(List<CinemaRequest> sent) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Le tue richieste', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          Text(tr.yourRequests, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           for (final r in sent)
             Row(
               children: [
@@ -210,8 +211,8 @@ class _CinemaRequestSheetState extends State<CinemaRequestSheet> {
                       ? null
                       : () => _do((remote) => remote.withdraw(r),
                           arrived: (sent) => !sent.any((other) => other.id == r.id),
-                          done: 'Richiesta ritirata.', failed: 'Richiesta non ritirata.'),
-                  child: Text('Ritira', semanticsLabel: 'Ritira la richiesta di ${r.name}'),
+                          done: tr.requestTakenBack, failed: tr.requestNotTakenBack),
+                  child: Text(tr.takeBack, semanticsLabel: tr.takeBackOf(r.name)),
                 ),
               ],
             ),

@@ -185,7 +185,7 @@ def test_notification_needs_to_be_asked_for():
     assert push.notification_for(NEWS, {"2": "V"}, "off") is None
     assert push.notification_for(NEWS, {}, "boh") is None
     assert push.notification_for({}, {}, "all") is None
-    assert push.notification_for({"title": "CNV", "body": "prova"}, {}, "v") == ("CNV", "prova")
+    assert push.notification_for({"title": "CNV", "body": {"it": "prova"}}, {}, "v") == ("CNV", "prova")
 
 
 def test_notification_text_stays_short():
@@ -213,6 +213,7 @@ class FakeFirebase:
         self.phones = {"capo": [("a1", "tok-vivo"), ("a2", "tok-morto"), ("a3", "")],
                        "nuovo": [("n1", "tok-n")]}
         self.local_releases = {}
+        self.languages = {}
         self.sent, self.removed, self.tags = [], [], []
         self.kept, self.broken = {}, True  # "tok-guasto" fails while broken
 
@@ -223,7 +224,7 @@ class FakeFirebase:
         return self.users[uid]
 
     def devices(self, uid):
-        return [(device, token, self.local_releases.get(device, {})) for device, token in self.phones.get(uid, [])]
+        return [(device, token, self.local_releases.get(device, {}), self.languages.get(device, "it")) for device, token in self.phones.get(uid, [])]
 
     def remove_device(self, uid, device):
         self.removed.append((uid, device))
@@ -673,3 +674,30 @@ def test_send_command_without_secret_still_marks_the_films(tmp_path, monkeypatch
     with make_session() as db:
         assert [[a.film_id, a.cinema_id] for a in db.query(FilmAnnounced)] == [hope]
     engine.dispose()
+
+
+def test_the_words_follow_the_language_of_the_phone():
+    assert push.notification_for(NEWS, {"2": "V", "3": "?"}, "all", language="en")[1] == "Hope · and also: Clayface, Dune"
+    assert push.notification_for(NEWS, {"2": "V", "1": "V"}, "v", language="en")[0] == "🎬 2 films you wanted to see are in cinemas"
+    # A language without words here, or a phone registered before there were others: Italian
+    assert push.notification_for(NEWS, {"2": "V"}, "v", language="fr") == push.notification_for(NEWS, {"2": "V"}, "v")
+    leaving = {"today": "2026-11-20", "last_days": [{"id": 2, "title": "Hope", "last_day": "2026-11-23"}]}
+    assert push.last_days_notification(leaving, {"2": "V"}, True, "en") == ("⏳ Last days: Hope", "In cinemas until Mon 23/11.")
+
+
+def test_two_phones_of_an_account_each_in_its_language():
+    client = FakeFirebase()
+    client.phones["capo"] = [("a1", "tok-vivo"), ("a2", "tok-inglese")]
+    client.languages["a2"] = "en"
+    push.send_fcm(NEWS, client)
+    titles = {tokens[0]: title for tokens, title, _ in client.sent}
+    assert titles == {"tok-vivo": "🎬 In sala: Hope", "tok-inglese": "🎬 In cinemas: Hope"}
+
+
+def test_every_language_of_the_app_has_its_notifications():
+    from pathlib import Path
+
+    from app.services.words import WORDS
+
+    texts = Path(__file__).parent.parent / "mobile" / "lib" / "l10n"
+    assert {p.stem.removeprefix("app_") for p in texts.glob("app_*.arb")} == set(WORDS)

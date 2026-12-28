@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'storage.dart';
+import '../l10n/tr.dart';
 
 /// Where the versions of the app are published: the Releases of the GitHub repository, with
 /// tags "app-v1.2.3" and the APK attached.
@@ -116,7 +117,7 @@ class UpdateStore extends ChangeNotifier {
       checkedAt = DateTime.now();
     } catch (err) {
       debugPrint('Aggiornamenti non controllati: $err');
-      problem = 'Non riesco a controllare se ci sono versioni nuove.';
+      problem = tr.updateCheckFailed;
     } finally {
       checking = false;
       notifyListeners();

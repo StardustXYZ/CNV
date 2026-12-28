@@ -14,6 +14,8 @@ import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'cinema_page.dart';
 import 'film_page.dart';
+import '../l10n/dates.dart';
+import '../l10n/tr.dart';
 
 void _openFilm(BuildContext context, Film film, DataStore store) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilmPage(film: film, store: store)));
@@ -45,7 +47,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
     final all = comingFilms(programme, '');
     final title = Semantics(
       header: true,
-      child: Text('IN USCITA', semanticsLabel: 'In uscita', style: CnvText.pageTitle),
+      child: Text(tr.comingSoonUpper, semanticsLabel: tr.tabSoon, style: CnvText.pageTitle),
     );
     // On a PC both views together: the calendar on the left, the list by date on the right
     if (isWide(context) && all.isNotEmpty) {
@@ -60,7 +62,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
               children: [
                 title,
                 const SizedBox(height: 6),
-                Text('I film annunciati dai cinema', style: CnvText.body.copyWith(color: CnvColors.textMuted)),
+                Text(tr.announced, style: CnvText.body.copyWith(color: CnvColors.textMuted)),
               ],
             ),
             TitleSearchBar(controller: _search, onChanged: () => setState(() {})),
@@ -80,9 +82,9 @@ class _InUscitaPageState extends State<InUscitaPage> {
           title,
           const SizedBox(height: 6),
           if (all.isEmpty)
-            const EmptyPage(text: 'Nessun film in uscita al momento.')
+            EmptyPage(text: tr.noneComing)
           else ...[
-            Text('I film annunciati dai cinema', style: CnvText.body.copyWith(color: CnvColors.textMuted)),
+            Text(tr.announced, style: CnvText.body.copyWith(color: CnvColors.textMuted)),
             const SizedBox(height: 16),
             _ViewChoice(calendar: _calendar, onChanged: (c) => setState(() => _calendar = c)),
             const SizedBox(height: 16),
@@ -101,7 +103,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
 
   List<Widget> _list(List<ComingFilm> films, String today) {
     if (films.isEmpty) {
-      return const [EmptyPage(text: 'Nessun film in uscita con questo titolo.')];
+      return [EmptyPage(text: tr.noneComingTitle)];
     }
     final byDate = <String, List<ComingFilm>>{}; // in order, as the films
     final undated = <ComingFilm>[];
@@ -113,7 +115,7 @@ class _InUscitaPageState extends State<InUscitaPage> {
         _DateGroup(key: ValueKey(e.key), date: e.key, films: e.value, today: today, store: widget.store),
       if (undated.isNotEmpty) ...[
         const SizedBox(height: 6),
-        const SectionTitle('Data da definire', margin: EdgeInsets.zero),
+        SectionTitle(tr.dateTbd, margin: EdgeInsets.zero),
         const SizedBox(height: 16),
         _UndatedFilms(films: undated, today: today, store: widget.store),
       ],
@@ -138,7 +140,7 @@ class _ViewChoice extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final (value, label) in const [(false, 'Elenco'), (true, 'Calendario')])
+          for (final (value, label) in [(false, tr.list), (true, tr.calendar)])
             Expanded(
               child: Semantics(
                 button: true,
@@ -193,7 +195,7 @@ class _DateGroup extends StatelessWidget {
             width: 44,
             child: Semantics(
               header: true,
-              label: 'Dal ${longDate(date, today)}',
+              label: tr.fromDay(longDate(date, today)),
               excludeSemantics: true,
               child: Padding(
                 padding: const EdgeInsets.only(top: 2),
@@ -245,7 +247,7 @@ class _ComingRow extends StatelessWidget {
       children: [
         Semantics(
           button: true,
-          label: 'Apri la scheda del film',
+          label: tr.openFilm,
           child: GestureDetector(
             onTap: () => _openFilm(context, film, store),
             child: Poster(url: film.poster, width: posterWidth),
@@ -275,8 +277,8 @@ class _ComingRow extends StatelessWidget {
                   store: store,
                   small: true,
                   note: r.date == null
-                      ? 'data da definire'
-                      : (r.date == coming.first ? null : 'dal ${parseDay(r.date!).day}/${parseDay(r.date!).month}'),
+                      ? tr.dateTbdSmall
+                      : (r.date == coming.first ? null : tr.fromDaySmall(parseDay(r.date!).day, parseDay(r.date!).month)),
                 ),
               const SizedBox(height: 4),
               VoteButtons(film: film, data: store.data!, today: today, hidden: store.myCinemas.hidden, look: VoteLook.squares),
@@ -341,11 +343,6 @@ class _UndatedFilms extends StatelessWidget {
   }
 }
 
-const _monthNames = [
-  'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
-  'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre',
-];
-
 /// The month calendar, Monday to Sunday: a dot for each film (up to three) on its first date,
 /// and under it the films of the chosen day.
 class _MonthCalendar extends StatefulWidget {
@@ -396,19 +393,19 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         Row(
           children: [
             IconButton(
-              tooltip: 'Mese precedente',
+              tooltip: tr.previousMonth,
               onPressed: _shift > 0 ? () => _move(-1) : null,
               icon: const Icon(Icons.chevron_left),
             ),
             Expanded(
               child: Text(
-                '${_monthNames[month.month - 1]} ${month.year}'.toUpperCase(),
+                '${longMonth(month.month)} ${month.year}'.toUpperCase(),
                 textAlign: TextAlign.center,
                 style: CnvText.number,
               ),
             ),
             IconButton(
-              tooltip: 'Mese successivo',
+              tooltip: tr.nextMonth,
               onPressed: nextKey.compareTo(lastMonth) <= 0 ? () => _move(1) : null,
               icon: const Icon(Icons.chevron_right),
             ),
@@ -418,7 +415,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         ExcludeSemantics(
           child: Row(
             children: [
-              for (final name in const ['L', 'M', 'M', 'G', 'V', 'S', 'D'])
+              for (final name in [for (final d in dateWords.weekdays) d[0].toUpperCase()])
                 Expanded(
                   child: Text(
                     name,
@@ -453,7 +450,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
         const SizedBox(height: 22),
         if (selected == null)
           Text(
-            'Nessun film in uscita questo mese.',
+            tr.noneThisMonth,
             textAlign: TextAlign.center,
             style: CnvText.body.copyWith(color: CnvColors.textMuted),
           )
@@ -467,7 +464,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text('${byDay[selected]!.length} film', style: CnvText.secondary),
+              Text(tr.filmCount(byDay[selected]!.length), style: CnvText.secondary),
             ],
           ),
           const SizedBox(height: 16),
@@ -518,7 +515,7 @@ class _DayCell extends StatelessWidget {
     return Semantics(
       button: films > 0,
       selected: selected,
-      label: '${longDate(iso, today)}${isToday ? ', oggi' : ''}${films > 0 ? ', $films film' : ''}',
+      label: [longDate(iso, today), if (isToday) formatDay(today, today), if (films > 0) tr.filmCount(films)].join(', '),
       excludeSemantics: true,
       onTap: films > 0 ? onTap : null,
       child: Material(
@@ -602,7 +599,7 @@ class ComingCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   FilmMeta(film: film),
                   const SizedBox(height: 6),
-                  Text(coming.first == null ? 'Data da definire' : 'Dal ${longDate(coming.first!, today)}',
+                  Text(coming.first == null ? tr.dateTbd : tr.fromDay(longDate(coming.first!, today)),
                         style: TextStyle(fontSize: 13, color: CnvColors.accent)),
                   const SizedBox(height: 10),
                   VoteButtons(film: film, data: store.data!, today: today, hidden: store.myCinemas.hidden),

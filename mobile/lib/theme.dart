@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'l10n/tr.dart';
+
 /// A set of colours for the whole app: the user picks one in Profilo (only dark ones, like a
 /// cinema). Every text colour is checked for a contrast of at least 4.5 on the cards.
 class CnvPalette {
@@ -22,7 +24,8 @@ class CnvPalette {
   });
 
   final String id; // saved on the device
-  final String name; // shown in Profilo
+  final String name; // for who reads the code
+  String get label => tr.themeName(id); // shown in Profilo
   final Color background;
   final Color surface;
   final Color surface2;

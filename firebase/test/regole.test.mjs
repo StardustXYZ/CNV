@@ -100,6 +100,9 @@ test("ognuno registra i suoi telefoni e sceglie le notifiche", async () => {
     await assertSucceeds(updateDoc(phone, { localReleases: { "42": "2026-12-19" } }));
     await assertSucceeds(updateDoc(phone, { localReleases: {} }));
     await assertFails(updateDoc(phone, { localReleases: true }));
+    await assertSucceeds(updateDoc(phone, { lang: "en" }));
+    await assertFails(updateDoc(phone, { lang: "inglese" }));
+    await assertFails(updateDoc(phone, { lang: 1 }));
     await assertSucceeds(getDoc(phone));
     await assertSucceeds(deleteDoc(phone));
     await assertSucceeds(setDoc(doc(db, "utenti/amico"), { notify: "v" }, { merge: true }));

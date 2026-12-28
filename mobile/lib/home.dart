@@ -14,6 +14,7 @@ import 'theme.dart';
 import 'widgets/cinema_motion.dart';
 import 'widgets/cinema_shapes.dart';
 import 'widgets/wide.dart';
+import 'l10n/tr.dart';
 
 /// One page of the app, as listed in the bottom menu.
 class CnvPage {
@@ -25,29 +26,29 @@ class CnvPage {
 }
 
 /// The pages, in the same order as the menu of the web version.
-const cnvPages = [
+List<CnvPage> get cnvPages => [
   CnvPage(
-    'In sala',
+    tr.tabNow,
     Icons.local_movies_outlined,
     Icons.local_movies,
   ),
   CnvPage(
-    'In uscita',
+    tr.tabSoon,
     Icons.event_outlined,
     Icons.event,
   ),
   CnvPage(
-    'Watchlist',
+    tr.tabWatchlist,
     Icons.bookmark_outline,
     Icons.bookmark,
   ),
   CnvPage(
-    'Visti',
+    tr.tabSeen,
     Icons.visibility_outlined,
     Icons.visibility,
   ),
   CnvPage(
-    'Profilo',
+    tr.tabProfile,
     Icons.person_outline,
     Icons.person,
   ),
@@ -229,7 +230,7 @@ class _LoadingMessageState extends State<LoadingMessage> {
             children: [
               const FilmLeader(),
               const SizedBox(height: 22),
-              Text('Scarico gli orari dei cinema', style: CnvText.secondary),
+              Text(tr.loadingShowtimes, style: CnvText.secondary),
             ],
           ),
         );
@@ -282,7 +283,7 @@ class CnvHeader extends StatelessWidget implements PreferredSizeWidget {
                       ),
                     ),
                   IconButton(
-                    tooltip: 'Aggiorna i dati',
+                    tooltip: tr.refreshData,
                     onPressed: store.refreshing ? null : store.refresh,
                     icon: const Icon(Icons.refresh),
                   ),
@@ -336,18 +337,18 @@ class DataStatus extends StatelessWidget {
     String text;
     Color color = CnvColors.textMuted;
     if (data == null) {
-      text = store.refreshing ? 'Scarico i dati…' : 'Nessun dato';
+      text = store.refreshing ? tr.loadingData : tr.noData;
     } else {
       final when = data.generatedAt.toLocal();
-      text = 'Dati aggiornati il ${when.day}/${when.month} alle ${_two(when.hour)}:${_two(when.minute)}';
+      text = tr.dataUpdated(when.day, when.month, _two(when.hour), _two(when.minute));
       if (store.offline) {
-        text = 'Senza connessione · copia del ${when.day}/${when.month}';
+        text = tr.offlineCopy(when.day, when.month);
         color = CnvColors.yellow;
       } else if (store.stale) {
         // Calendar days, in UTC so that a clock change does not count
         final now = store.now;
         final days = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(when.year, when.month, when.day)).inDays;
-        text = days == 1 ? 'Dati di ieri · ↻' : 'Dati di $days giorni fa · ↻';
+        text = days == 1 ? tr.dataYesterday : tr.dataDaysAgo(days);
         color = CnvColors.yellow;
       }
     }
@@ -382,10 +383,10 @@ class NoDataMessage extends StatelessWidget {
           children: [
             const FilmReel(),
             const SizedBox(height: 20),
-            Text('NESSUN DATO', textAlign: TextAlign.center, style: CnvText.section.copyWith(fontSize: 28)),
+            Text(tr.noDataTitle, textAlign: TextAlign.center, style: CnvText.section.copyWith(fontSize: 28)),
             const SizedBox(height: 8),
             Text(
-              'Non riesco a scaricare i dati.\nControlla la connessione e riprova.',
+              tr.noDataText,
               textAlign: TextAlign.center,
               style: CnvText.body.copyWith(color: CnvColors.textMuted),
             ),
@@ -393,7 +394,7 @@ class NoDataMessage extends StatelessWidget {
             FilledButton.icon(
               onPressed: retrying ? null : onRetry,
               icon: const Icon(Icons.refresh),
-              label: Text(retrying ? 'Riprovo…' : 'Riprova'),
+              label: Text(retrying ? tr.retrying : tr.retry),
             ),
           ],
         ),

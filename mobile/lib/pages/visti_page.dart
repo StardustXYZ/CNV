@@ -14,6 +14,7 @@ import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
 import '../widgets/wide.dart';
 import 'film_page.dart';
+import '../l10n/tr.dart';
 
 /// "Visti": films marked ✓, with day and cinema to correct, the statistics, and the file
 /// for the Letterboxd diary.
@@ -34,23 +35,23 @@ class VistiPage extends StatelessWidget {
 
     final title = Semantics(
       header: true,
-      child: Text('VISTI', semanticsLabel: 'Visti', style: CnvText.pageTitle),
+      child: Text(tr.seenUpper, semanticsLabel: tr.tabSeen, style: CnvText.pageTitle),
     );
-    const nothing = EmptyPage(
-      text: 'Nessun film visto per ora.',
-      detail: 'Quando vedi un film al cinema, segnalo con l’occhio.',
+    final nothing = EmptyPage(
+      text: tr.noneSeen,
+      detail: tr.noneSeenText,
     );
     final intro = Text(
-      'I film che hai visto, con giorno e cinema. Da qui vanno nel diario di Letterboxd.',
+      tr.seenText,
       style: CnvText.body.copyWith(color: CnvColors.textMuted),
     );
     final steps = ExportSteps(
       count: ready.length,
-      label: 'film per il diario',
-      note: 'con il giorno in cui li hai visti',
-      downloadLabel: 'Scarica CSV per il diario',
-      importNote: 'Impostazioni → Importa ed esporta → Importa i tuoi dati.',
-      doneTitle: 'Segnali come importati',
+      label: tr.filmsForDiary,
+      note: tr.diaryNote,
+      downloadLabel: tr.csvForDiary,
+      importNote: tr.diaryImport,
+      doneTitle: tr.markImported,
       onDownload: () => shareTextFile(context, 'letterboxd_diario_$today.csv', diaryCsv(ready, personal.seen), 'text/csv'),
       onImported: () async {
         if (await confirmImported(context)) await personal.markDiary([for (final f in ready) f.id], today);
@@ -59,10 +60,10 @@ class VistiPage extends StatelessWidget {
     final listHeader = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        SectionTitle('Elenco', margin: EdgeInsets.zero),
+        SectionTitle(tr.list, margin: EdgeInsets.zero),
         SizedBox(width: 8),
         Expanded(
-          child: Text('giorno e cinema si correggono qui', textAlign: TextAlign.right, style: CnvText.secondary),
+          child: Text(tr.editHere, textAlign: TextAlign.right, style: CnvText.secondary),
         ),
       ],
     );
@@ -150,7 +151,7 @@ class _SeenCard extends StatelessWidget {
       initialDate: initial.isAfter(last) ? last : initial,
       firstDate: initial.isBefore(oldest) ? initial : oldest, // a restored copy may have older days
       lastDate: last,
-      helpText: "Quando l'hai visto?",
+      helpText: tr.whenSeen,
     );
     if (picked != null) await personal.setSeen(film.id, date: isoDate(picked));
   }
@@ -174,7 +175,7 @@ class _SeenCard extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text("Dove l'hai visto?", style: CnvText.section),
+              child: Text(tr.whereSeen, style: CnvText.section),
             ),
             for (final e in cinemas.entries)
               ListTile(
@@ -185,7 +186,7 @@ class _SeenCard extends StatelessWidget {
               ),
             ListTile(
               leading: Icon(Icons.close, color: CnvColors.textMuted),
-              title: Text('Non indicato', style: TextStyle(color: CnvColors.textMuted)),
+              title: Text(tr.notGiven, style: TextStyle(color: CnvColors.textMuted)),
               onTap: () => Navigator.of(sheet).pop(''),
             ),
           ],
@@ -231,14 +232,14 @@ class _SeenCard extends StatelessWidget {
                       children: [
                         _PillButton(
                           icon: Icons.calendar_today_outlined,
-                          label: info?.date != null ? longDate(info!.date!, today) : 'Giorno?',
+                          label: info?.date != null ? longDate(info!.date!, today) : tr.dayAsk,
                           onTap: () => _pickDate(context, personal, info?.date),
                         ),
                         _PillButton(
                           icon: Icons.place_outlined,
                           label: cinema != null
                               ? _shortCinema(store.data!.cinemasBySlug[cinema]?.name ?? cinema)
-                              : 'Cinema?',
+                              : tr.cinemaAsk,
                           onTap: () => _pickCinema(context, personal, cinema),
                         ),
                       ],
@@ -267,15 +268,15 @@ class _SeenCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   inDiary
-                      ? 'Nel diario di Letterboxd'
+                      ? tr.inDiary
                       : film.tmdbId != null
-                          ? 'Nel prossimo file per il diario'
-                          : 'Senza abbinamento TMDB',
+                          ? tr.inNextFile
+                          : tr.noTmdb,
                   style: CnvText.secondary,
                 ),
               ),
               if (inDiary)
-                TextButton(onPressed: () => personal.diaryAgain(film.id), child: const Text('Esporta di nuovo')),
+                TextButton(onPressed: () => personal.diaryAgain(film.id), child: Text(tr.exportAgain)),
             ],
           ),
         ],
@@ -328,12 +329,12 @@ class SeenStatsView extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: _Number('${stats.total}', 'film visti')),
+                Expanded(child: _Number('${stats.total}', tr.filmsSeen)),
                 const SizedBox(width: 12),
-                Expanded(child: _Number('${stats.thisMonth}', 'questo mese')),
+                Expanded(child: _Number('${stats.thisMonth}', tr.thisMonth)),
                 if (stats.topCinema case final c?) ...[
                   const SizedBox(width: 12),
-                  Expanded(flex: 2, child: _Number(_shortCinema(c), 'cinema più frequentato')),
+                  Expanded(flex: 2, child: _Number(_shortCinema(c), tr.topCinema)),
                 ],
               ],
             ),
@@ -341,7 +342,7 @@ class SeenStatsView extends StatelessWidget {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Text('Genere più visto', style: CnvText.secondary),
+                  Text(tr.topGenre, style: CnvText.secondary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -358,10 +359,10 @@ class SeenStatsView extends StatelessWidget {
         const SizedBox(height: 16),
         _Panel(
           children: [
-            Text('Statistiche', style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
-            _Bars(title: 'Per mese', rows: stats.byMonth),
-            _Bars(title: 'Per cinema', rows: [for (final (name, n) in stats.byCinema) (_shortCinema(name), n)]),
-            _Bars(title: 'Per genere', rows: stats.byGenre),
+            Text(tr.statistics, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+            _Bars(title: tr.perMonth, rows: stats.byMonth),
+            _Bars(title: tr.perCinema, rows: [for (final (name, n) in stats.byCinema) (_shortCinema(name), n)]),
+            _Bars(title: tr.perGenre, rows: stats.byGenre),
           ],
         ),
       ],

@@ -4,6 +4,7 @@ import '../data/format.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
 import 'cinema_shapes.dart';
+import '../l10n/tr.dart';
 
 /// The next days with shows, to choose from. Five fit on the screen, the others scroll.
 class DayRow extends StatelessWidget {
@@ -64,7 +65,7 @@ class DayRow extends StatelessWidget {
     return Semantics(
       button: true,
       selected: on,
-      label: d == today ? 'Oggi' : '${capitalize(longWeekday(d))} ${longDate(d, today)}',
+      label: d == today ? tr.today : '${capitalize(longWeekday(d))} ${longDate(d, today)}',
       excludeSemantics: true,
       onTap: () => onSelected(d),
       child: Material(
@@ -80,7 +81,7 @@ class DayRow extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  d == today ? 'Oggi' : capitalize(shortWeekday(d)),
+                  d == today ? tr.today : capitalize(shortWeekday(d)),
                   style: CnvText.small.copyWith(fontWeight: FontWeight.w600, color: color),
                 ),
                 const SizedBox(height: 2),

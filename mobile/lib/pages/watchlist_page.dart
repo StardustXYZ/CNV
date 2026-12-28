@@ -14,6 +14,7 @@ import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'film_page.dart';
+import '../l10n/tr.dart';
 
 /// "Watchlist": films marked V or ? that left the cinemas, to add to the watchlist on Letterboxd.
 class WatchlistPage extends StatelessWidget {
@@ -40,14 +41,14 @@ class WatchlistPage extends StatelessWidget {
     );
     final empty = ready.isEmpty && missing.isEmpty;
     final intro = Text(
-      'Film usciti dalle sale che volevi vedere, da aggiungere alla watchlist di Letterboxd.',
+      tr.watchlistText,
       style: CnvText.body.copyWith(color: CnvColors.textMuted),
     );
     final steps = ExportSteps(
       count: ready.length,
-      note: 'usciti dalle sale, non ancora visti',
-      downloadLabel: 'Scarica CSV per Letterboxd',
-      importNote: 'Nella tua watchlist, con l’importazione da CSV.',
+      note: tr.watchlistNote,
+      downloadLabel: tr.csvForLetterboxd,
+      importNote: tr.watchlistImport,
       onDownload: () => shareTextFile(context, 'letterboxd_watchlist_$today.csv', watchlistCsv(ready), 'text/csv'),
       onImported: () async {
         if (await confirmImported(context)) await personal.markExported([for (final f in ready) f.id], today);
@@ -73,9 +74,9 @@ class WatchlistPage extends StatelessWidget {
     final elsewherePart = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle('Non nei tuoi cinema', margin: EdgeInsets.zero),
+        SectionTitle(tr.notInYours, margin: EdgeInsets.zero),
         const SizedBox(height: 10),
-        Text('Sono solo nei cinema che hai spento in Profilo.', style: CnvText.secondary),
+        Text(tr.onlyInOff, style: CnvText.secondary),
         const SizedBox(height: 12),
         rows(elsewhere),
       ],
@@ -91,15 +92,15 @@ class WatchlistPage extends StatelessWidget {
         ),
         child: ExpansionTile(
           leading: Icon(Icons.folder_outlined, size: 20, color: CnvColors.textMuted),
-          title: Text('Già esportati (${done.length})', style: CnvText.body),
+          title: Text(tr.alreadyExported(done.length), style: CnvText.body),
           children: [
             for (final f in done)
               ListTile(
                 title: Text(f.year != null ? '${f.title} (${f.year})' : f.title, style: CnvText.body),
-                subtitle: Text('esportato ${formatDay(personal.exported[f.id]!, today)}', style: CnvText.secondary),
+                subtitle: Text(tr.exportedOn(formatDay(personal.exported[f.id]!, today)), style: CnvText.secondary),
                 trailing: TextButton(
                   onPressed: () => personal.exportAgain(f.id),
-                  child: const Text('Esporta di nuovo'),
+                  child: Text(tr.exportAgain),
                 ),
                 onTap: () => _open(context, f.id),
               ),
@@ -108,9 +109,9 @@ class WatchlistPage extends StatelessWidget {
       ),
     );
 
-    const nothing = EmptyPage(
-      text: 'Nessun film da esportare per ora.',
-      detail: 'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.',
+    final nothing = EmptyPage(
+      text: tr.nothingToExport,
+      detail: tr.nothingToExportText,
     );
     if (isWide(context) && empty && elsewhere.isEmpty) {
       return ClapRefresh(
@@ -130,7 +131,7 @@ class WatchlistPage extends StatelessWidget {
             if (ready.isNotEmpty) steps,
           ],
           main: [
-            if (ready.isNotEmpty) ...[const SectionTitle('Da esportare', margin: EdgeInsets.zero), list],
+            if (ready.isNotEmpty) ...[SectionTitle(tr.toExport, margin: EdgeInsets.zero), list],
             if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
             if (elsewhere.isNotEmpty) elsewherePart,
             if (done.isNotEmpty) exported,
@@ -156,7 +157,7 @@ class WatchlistPage extends StatelessWidget {
           if (ready.isNotEmpty) ...[
             steps,
             const SizedBox(height: 22),
-            const SectionTitle('Da esportare', margin: EdgeInsets.zero),
+            SectionTitle(tr.toExport, margin: EdgeInsets.zero),
             const SizedBox(height: 16),
             list,
             const SizedBox(height: 16),
@@ -206,7 +207,7 @@ class _WatchRow extends StatelessWidget {
                   children: [
                     VoteBadge(vote),
                     if (film.left != null)
-                      Text('Uscito dalle sale il ${longDate(film.left!, today)}', style: CnvText.secondary),
+                      Text(tr.leftOn(longDate(film.left!, today)), style: CnvText.secondary),
                   ],
                 ),
               ],

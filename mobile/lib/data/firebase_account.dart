@@ -7,12 +7,13 @@ import 'account.dart';
 import 'cinema_requests.dart';
 import 'my_cinemas.dart';
 import 'personal.dart';
+import '../l10n/tr.dart';
 
 /// The account on Firebase: login with Google or e-mail and password, open to everyone with a
 /// confirmed e-mail, as the Firestore rules decide it (firebase/firestore.rules).
 class FirebaseAccountBackend implements AccountBackend {
   FirebaseAccountBackend() {
-    _auth.setLanguageCode('it'); // confirmation and password e-mails in Italian
+    _auth.setLanguageCode(tr.localeName); // confirmation and password e-mails
   }
 
   final _auth = FirebaseAuth.instance;
@@ -46,11 +47,11 @@ class FirebaseAccountBackend implements AccountBackend {
       }
       final account = await google.authenticate();
       final idToken = account.authentication.idToken;
-      if (idToken == null) throw const AccountError('Google non ha dato il permesso di accesso. Riprova.');
+      if (idToken == null) throw AccountError(tr.googleNoPermission);
       await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
     } on GoogleSignInException catch (err) {
       if (err.code == GoogleSignInExceptionCode.canceled) return; // closed by the user
-      throw AccountError('Accesso con Google non riuscito (${err.code.name}). Riprova.');
+      throw AccountError(tr.googleFailed(err.code.name));
     } on FirebaseAuthException catch (err) {
       throw AccountError(_authMessage(err));
     }
@@ -139,7 +140,7 @@ class FirebaseAccountBackend implements AccountBackend {
   @override
   Future<void> savePhone(String uid, String phone, String token) =>
       _db.doc('utenti/$uid/telefoni/$phone').set(
-        {'token': token, 'updated': FieldValue.serverTimestamp()},
+        {'token': token, 'lang': tr.localeName, 'updated': FieldValue.serverTimestamp()},
         SetOptions(merge: true),
       );
 
@@ -153,7 +154,7 @@ class FirebaseAccountBackend implements AccountBackend {
       if (!mapEquals(saved, next)) await ref.update({'localReleases': next});
     } on FirebaseException catch (err) {
       if (err.code == 'permission-denied' || err.code == 'not-found') {
-        throw const AccountError('Il telefono non ha potuto registrare le uscite locali.');
+        throw AccountError(tr.phoneReleasesFailed);
       }
       rethrow;
     }
@@ -178,15 +179,15 @@ class FirebaseAccountBackend implements AccountBackend {
           _googleReady = true;
         }
         final idToken = (await google.authenticate()).authentication.idToken;
-        if (idToken == null) throw const AccountError('Google non ha dato il permesso di accesso. Riprova.');
+        if (idToken == null) throw AccountError(tr.googleNoPermission);
         await user.reauthenticateWithCredential(GoogleAuthProvider.credential(idToken: idToken));
       }
     } on GoogleSignInException catch (err) {
-      if (err.code == GoogleSignInExceptionCode.canceled) throw const AccountError('Conferma annullata: l’account non è stato eliminato.');
-      throw AccountError('Accesso con Google non riuscito (${err.code.name}). Riprova.');
+      if (err.code == GoogleSignInExceptionCode.canceled) throw AccountError(tr.deleteCancelled);
+      throw AccountError(tr.googleFailed(err.code.name));
     } on FirebaseAuthException catch (err) {
       if (err.code == 'popup-closed-by-user' || err.code == 'cancelled-popup-request') {
-        throw const AccountError('Conferma annullata: l’account non è stato eliminato.');
+        throw AccountError(tr.deleteCancelled);
       }
       throw AccountError(_authMessage(err));
     }
@@ -212,7 +213,7 @@ class FirebaseAccountBackend implements AccountBackend {
       await _db.doc('utenti/${user.uid}').delete();
     } on FirebaseException catch (err) {
       if (err.code != 'permission-denied') {
-        throw AccountError('Dati non cancellati (${err.code}). Controlla la connessione e riprova.');
+        throw AccountError(tr.dataNotDeleted(err.code));
       }
     }
     try {
@@ -244,18 +245,18 @@ class FirebaseAccountBackend implements AccountBackend {
   }
 
   static String _authMessage(FirebaseAuthException err) => switch (err.code) {
-        'invalid-email' => 'L’indirizzo email non è valido.',
-        'user-disabled' => 'Questo account è stato disattivato.',
-        'user-not-found' || 'wrong-password' || 'invalid-credential' => 'Email o password sbagliate.',
-        'email-already-in-use' => 'Esiste già un account con questa email: accedi, o recupera la password.',
-        'weak-password' => 'La password è troppo debole: usane una di almeno 6 caratteri.',
-        'too-many-requests' => 'Troppi tentativi: aspetta qualche minuto e riprova.',
-        'network-request-failed' => 'Senza connessione: riprova quando sei online.',
+        'invalid-email' => tr.errInvalidEmail,
+        'user-disabled' => tr.errUserDisabled,
+        'user-not-found' || 'wrong-password' || 'invalid-credential' => tr.errWrongPassword,
+        'email-already-in-use' => tr.errEmailInUse,
+        'weak-password' => tr.errWeakPassword,
+        'too-many-requests' => tr.errTooMany,
+        'network-request-failed' => tr.errOffline,
         'account-exists-with-different-credential' =>
-          'Questa email ha già un account con un altro modo di accesso: usa quello.',
-        'popup-blocked' => 'Il browser ha bloccato la finestra di Google: permetti le finestre di questo sito e riprova.',
-        'unauthorized-domain' => 'Questo indirizzo non è autorizzato per l’accesso: va aggiunto nella console di Firebase.',
-        _ => 'Accesso non riuscito (${err.code}).',
+          tr.errOtherProvider,
+        'popup-blocked' => tr.errPopupBlocked,
+        'unauthorized-domain' => tr.errDomain,
+        _ => tr.errSignIn(err.code),
       };
 }
 
@@ -336,7 +337,7 @@ class FirebaseRequestRemote implements RequestRemote {
   Future<void> send(CinemaRequest request) => _requests.firestore.runTransaction((t) async {
         final ref = _requests.doc(request.id);
         // Sent meanwhile from another phone: the rules would refuse it anyway
-        if ((await t.get(ref)).exists) throw const AccountError('Riprova: l’elenco delle richieste era cambiato.');
+        if ((await t.get(ref)).exists) throw AccountError(tr.requestsChanged);
         t.set(ref, {
           'name': request.name,
           'town': request.town,
@@ -351,7 +352,7 @@ class FirebaseRequestRemote implements RequestRemote {
         final saved = (await t.get(ref)).data();
         if (saved == null) return; // already taken back
         if (saved['name'] != request.name || saved['town'] != request.town || saved['url'] != request.url) {
-          throw const AccountError('Riprova: l’elenco delle richieste era cambiato.');
+          throw AccountError(tr.requestsChanged);
         }
         t.delete(ref);
       }, timeout: _wait);

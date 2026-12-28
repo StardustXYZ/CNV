@@ -3,8 +3,10 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/tr.dart';
+
 /// "su questo telefono" / "in questo browser"
-const onThisDevice = kIsWeb ? 'in questo browser' : 'su questo telefono';
+String get onThisDevice => kIsWeb ? tr.onThisBrowser : tr.onThisPhone;
 
 /// "sul telefono" / "nel browser"
-const onDevice = kIsWeb ? 'nel browser' : 'sul telefono';
+String get onDevice => kIsWeb ? tr.inBrowser : tr.onPhone;

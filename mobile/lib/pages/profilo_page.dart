@@ -18,6 +18,7 @@ import 'account_page.dart';
 import 'my_cinemas_box.dart';
 import 'update_widgets.dart';
 import '../data/device_words.dart';
+import '../l10n/tr.dart';
 
 /// "Profilo": the ticket with who is signed in and the votes, then a row for each thing to set,
 /// which opens its sheet.
@@ -33,7 +34,7 @@ class ProfiloPage extends StatelessWidget {
     final who = [
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
-        child: Text('PROFILO', semanticsLabel: 'Profilo', style: CnvText.pageTitle),
+        child: Text(tr.profileUpper, semanticsLabel: tr.tabProfile, style: CnvText.pageTitle),
       ),
       const AccountTicket(),
       const AccountStatus(),
@@ -43,11 +44,11 @@ class ProfiloPage extends StatelessWidget {
       if (NotificationsRow.shown(context)) const NotificationsRow(),
     ];
     final settings = [
-      if (follow.isNotEmpty) RowGroup(title: 'Cosa segui', rows: follow),
+      if (follow.isNotEmpty) RowGroup(title: tr.whatYouFollow, rows: follow),
       if (store.myCinemas.notInAccount) ...[
         const SizedBox(height: 10),
-        const StatusNote(
-          'I cinema scelti valgono $onThisDevice, ma non sono arrivati al tuo account. Riprovo quando riapri l’app.',
+        StatusNote(
+          tr.cinemasNotInAccount(onThisDevice),
           tone: NoteTone.warn,
         ),
       ],
@@ -56,18 +57,18 @@ class ProfiloPage extends StatelessWidget {
         rows: [
           ProfileRow(
             icon: Icons.palette_outlined,
-            title: 'Colori',
+            title: tr.colours,
             value: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final v in votes) ...[_Dot(voteColors[v]!), const SizedBox(width: 4)],
                 const SizedBox(width: 2),
-                Flexible(child: Text(theme.name, overflow: TextOverflow.ellipsis)),
+                Flexible(child: Text(theme.label, overflow: TextOverflow.ellipsis)),
               ],
             ),
             onTap: () => showSpringBottomSheet<void>(context: context, builder: (_) => const ThemeSheet()),
           ),
-          ProfileRow(icon: Icons.save_outlined, title: 'Copia dei voti', onTap: () => _openCopy(context)),
+          ProfileRow(icon: Icons.save_outlined, title: tr.votesCopy, onTap: () => _openCopy(context)),
         ],
       ),
     ];
@@ -107,20 +108,18 @@ class ProfiloPage extends StatelessWidget {
     final save = await showSpringBottomSheet<bool>(
       context: context,
       builder: (sheet) => SheetBody(
-        title: 'Copia dei voti',
+        title: tr.votesCopy,
         children: [
           Text(
             personal.linked
-                ? 'I tuoi voti li vedi solo tu: sono $onThisDevice e nel tuo account.'
-                : 'I tuoi voti li vedi solo tu e restano $onThisDevice.',
+                ? tr.votesPrivateAccount(onThisDevice)
+                : tr.votesPrivate(onThisDevice),
             style: CnvText.body,
           ),
-          const Text(
+          Text(
             kIsWeb
-                ? 'Salva una copia ogni tanto: se cambi browser o PC, o cancelli i dati del sito, la ripristini da qui. '
-                      'Va bene anche la copia fatta con l’app sul telefono o con la vecchia versione web.'
-                : 'Salva una copia ogni tanto (su Drive, per email…): se cambi telefono o reinstalli l’app la ripristini da qui. '
-                      'Va bene anche la copia fatta con la versione web.',
+                ? tr.copyWhyWeb
+                : tr.copyWhyPhone,
             style: CnvText.body,
           ),
           Row(
@@ -129,7 +128,7 @@ class ProfiloPage extends StatelessWidget {
                 child: FilledButton.tonalIcon(
                   onPressed: () => Navigator.of(sheet).pop(true),
                   icon: const Icon(Icons.save_outlined, size: 19),
-                  label: const Text('Salva'),
+                  label: Text(tr.save),
                 ),
               ),
               const SizedBox(width: 8),
@@ -137,7 +136,7 @@ class ProfiloPage extends StatelessWidget {
                 child: FilledButton.tonalIcon(
                   onPressed: () => Navigator.of(sheet).pop(false),
                   icon: const Icon(Icons.history, size: 19),
-                  label: const Text('Ripristina'),
+                  label: Text(tr.restore),
                 ),
               ),
             ],
@@ -154,7 +153,7 @@ class ProfiloPage extends StatelessWidget {
     try {
       picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
     } catch (err) {
-      if (context.mounted) say(context, 'Non riesco ad aprire i file: $err');
+      if (context.mounted) say(context, tr.cantOpenFiles(err));
       return;
     }
     final bytes = picked?.files.single.bytes;
@@ -162,15 +161,14 @@ class ProfiloPage extends StatelessWidget {
     final text = utf8.decode(bytes, allowMalformed: true);
     final count = PersonalStore.votesIn(text);
     if (count < 0) {
-      say(context, 'Il file non è una copia dei voti.');
+      say(context, tr.notVotesCopy);
       return;
     }
     final ok = await askConfirm(
       context,
-      title: 'Ripristinare la copia?',
-      text: 'La copia ha $count ${count == 1 ? 'voto' : 'voti'} e prende il posto dei '
-          '${personal.votesById.length} che hai ora $onThisDevice.',
-      confirm: 'Ripristina',
+      title: tr.restoreAsk,
+      text: tr.restoreText(count, personal.votesById.length, onThisDevice),
+      confirm: tr.restore,
     );
     if (!ok) return;
     try {
@@ -178,10 +176,10 @@ class ProfiloPage extends StatelessWidget {
       final merged = store.data?.merged;
       if (merged != null && merged.isNotEmpty) await personal.applyMerges(merged);
       if (personal.saveFailed) {
-        if (context.mounted) say(context, 'Copia letta ma non salvata $onThisDevice: libera un po’ di spazio e ripristinala di nuovo.');
+        if (context.mounted) say(context, tr.restoredNotSaved(onThisDevice));
         return;
       }
-      if (context.mounted) say(context, 'Ripristinati $restored ${restored == 1 ? 'voto' : 'voti'}.');
+      if (context.mounted) say(context, tr.restored(restored));
     } on FormatException catch (err) {
       if (context.mounted) say(context, err.message);
     }
@@ -204,9 +202,9 @@ class ThemeSheet extends StatelessWidget {
   const ThemeSheet({super.key});
 
   static String get _iconNote => kIsWeb
-      ? 'Cambia anche l’icona nella scheda del browser.'
+      ? tr.iconNoteWeb
       : defaultTargetPlatform == TargetPlatform.android
-      ? 'Cambia anche l’icona di CNV sul telefono, quando esci dall’app.'
+      ? tr.iconNotePhone
       : '';
 
   @override
@@ -214,10 +212,10 @@ class ThemeSheet extends StatelessWidget {
     final choice = ThemeScope.of(context);
     // Picking one builds the whole app again (main.dart), so the sheet closes by itself
     return SheetBody(
-      title: 'Colori',
+      title: tr.colours,
       children: [
         Text(
-          'Valgono solo $onThisDevice. $_iconNote'.trim(),
+          tr.coloursOnlyHere(onThisDevice, _iconNote).trim(),
           style: CnvText.body.copyWith(color: CnvColors.textMuted),
         ),
         LayoutBuilder(
@@ -262,7 +260,7 @@ class _ThemeSample extends StatelessWidget {
     return Semantics(
       button: true,
       selected: chosen,
-      label: 'Tema ${p.name}',
+      label: tr.themeLabel(p.label),
       excludeSemantics: true,
       child: Material(
         color: p.background,
@@ -310,7 +308,7 @@ class _ThemeSample extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(p.name, style: CnvText.body.copyWith(color: p.text, fontWeight: FontWeight.w600)),
+                      child: Text(p.label, style: CnvText.body.copyWith(color: p.text, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),

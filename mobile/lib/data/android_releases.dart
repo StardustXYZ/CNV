@@ -1,5 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../l10n/tr.dart';
 import 'release_notifications.dart';
 
 class AndroidReleaseAlarms implements ReleaseAlarms {
@@ -25,8 +26,8 @@ class AndroidReleaseAlarms implements ReleaseAlarms {
     notice.title,
     notice.body,
     notice.midnight,
-    const NotificationDetails(
-      android: AndroidNotificationDetails('cnv-uscite', 'Esce oggi', importance: Importance.high),
+    NotificationDetails(
+      android: AndroidNotificationDetails('cnv-uscite', tr.outToday, importance: Importance.high),
     ),
     androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     payload: notice.payload,

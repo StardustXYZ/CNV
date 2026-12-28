@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import json
 
 from app.services.news import for_account, hidden_cinemas, last_days_notification, notification_for
+from app.services.words import DEFAULT
 
 TTL_FCM = timedelta(hours=12)  # a phone switched off for longer gets nothing: by then the news is old
 
@@ -68,11 +69,12 @@ class FirebaseClient:
             return None, False
         return user.email, bool(user.email_verified)
 
-    def devices(self, uid: str) -> list[tuple[str, str, dict]]:
+    def devices(self, uid: str) -> list[tuple[str, str, dict, str]]:
+        """(name, token, releases it announces by itself, language) of each phone."""
         devices = []
         for snap in self._db.collection(f"utenti/{uid}/telefoni").stream():
             phone = snap.to_dict() or {}
-            devices.append((snap.id, phone.get("token", ""), phone.get("localReleases", {})))
+            devices.append((snap.id, phone.get("token", ""), phone.get("localReleases", {}), phone.get("lang") or DEFAULT))
         return devices
 
     def remove_device(self, uid: str, device: str) -> None:
@@ -134,7 +136,7 @@ def send_kept(client, today: date) -> dict:
     counts = {"sent": 0, "expired": 0, "errors": 0}
     for uid, key, notice in client.kept_for_later():
         device, tag = notice.get("device", ""), notice.get("tag", "")
-        token = next((t for d, t, _ in client.devices(uid) if d == device), "")
+        token = next((t for d, t, *_ in client.devices(uid) if d == device), "")
         if notice.get("day") != today.isoformat() or not token:  # too late, or signed out
             client.forget_kept(uid, key)
             counts["expired"] += 1
@@ -171,14 +173,14 @@ def send_fcm(payload: dict, client, today: date | None = None) -> dict:
             continue
         # Raggruppa i telefoni che devono ricevere lo stesso testo, anche con versioni diverse.
         groups: dict[tuple[str, str, str], dict[str, str]] = {}
-        for device, token, local in client.devices(uid):
+        for device, token, local, language in client.devices(uid):
             if not token:
                 continue
-            notice = notification_for(mine, votes, mode, local) if local and news else news
+            notice = notification_for(mine, votes, mode, local, language)
             if notice:
                 groups.setdefault((*notice, "cnv-novita"), {})[device] = token
-            if last:
-                groups.setdefault((*last, "cnv-ultimi-giorni"), {})[device] = token
+            if last and (leaving := last_days_notification(mine, votes, True, language)):
+                groups.setdefault((*leaving, "cnv-ultimi-giorni"), {})[device] = token
         if not groups:
             continue
         counts["accounts"] += 1

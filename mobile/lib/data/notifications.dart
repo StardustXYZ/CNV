@@ -8,11 +8,12 @@ import 'personal.dart';
 import 'release_notifications.dart';
 import 'repository.dart';
 import 'storage.dart';
+import '../l10n/tr.dart';
 
 /// Which notifications the account wants: every film new in theaters, only its V ones, none.
 const notifyModes = ['all', 'v', 'off'];
 // {V}: the bookmark of "Voglio vederlo", drawn by TextWithBookmark
-const notifyLabels = {'all': 'Tutti i film nuovi', 'v': 'Solo i miei {V}', 'off': 'Nessuna'};
+Map<String, String> get notifyLabels => {'all': tr.notifyAll, 'v': tr.notifyMine('{V}'), 'off': tr.notifyNone};
 
 /// Firebase Cloud Messaging behind an interface, so the tests can do without it.
 abstract class PushBackend {
@@ -144,7 +145,7 @@ class NotificationStore extends ChangeNotifier {
           // A new phone, or the app installed again: Android has to give the permission first
           mode = 'off';
           lastDays = false;
-          problem = 'Su questo telefono le notifiche non sono ancora attive: scegli di nuovo quali vuoi.';
+          problem = tr.notifyNotOnHere;
         }
       } else {
         _registered = false;
@@ -162,9 +163,9 @@ class NotificationStore extends ChangeNotifier {
 
   Future<void> _register(String uid) async {
     await _dropToken();
-    if (_mustDrop ?? false) throw const AccountError('Non riesco ad attivare le notifiche. Controlla la connessione e riprova.');
+    if (_mustDrop ?? false) throw AccountError(tr.notifyCantTurnOn);
     final token = await _push.token();
-    if (token == null || token.isEmpty) throw const AccountError('Il telefono non ha dato il codice per le notifiche.');
+    if (token == null || token.isEmpty) throw AccountError(tr.notifyNoToken);
     _registered = true;
     await _backend.savePhone(uid, await _phoneId(), token);
     _savedDates = null; // Il telefono potrebbe essere stato rimosso e registrato di nuovo.
@@ -183,7 +184,7 @@ class NotificationStore extends ChangeNotifier {
         if (!lastDays) await _backend.removePhone(uid, await _phoneId()); // nothing else to send here
       } else {
         if (!await _push.requestPermission()) {
-          problem = 'Android non ha dato il permesso: attiva le notifiche di CNV dalle impostazioni del telefono, poi riprova.';
+          problem = tr.notifyNoPermission;
           return;
         }
         await _register(uid);
@@ -194,7 +195,7 @@ class NotificationStore extends ChangeNotifier {
       problem = err.message;
     } catch (err) {
       debugPrint('Notifiche non cambiate: $err');
-      problem = 'Non riesco a salvare la scelta. Controlla la connessione e riprova.';
+      problem = tr.choiceNotSavedOnline;
     } finally {
       busy = false;
       notifyListeners();
@@ -211,7 +212,7 @@ class NotificationStore extends ChangeNotifier {
     try {
       if (on) {
         if (!await _push.requestPermission()) {
-          problem = 'Android non ha dato il permesso: attiva le notifiche di CNV dalle impostazioni del telefono, poi riprova.';
+          problem = tr.notifyNoPermission;
           return;
         }
         await _register(uid);
@@ -225,7 +226,7 @@ class NotificationStore extends ChangeNotifier {
       problem = err.message;
     } catch (err) {
       debugPrint('Ultimi giorni non cambiati: $err');
-      problem = 'Non riesco a salvare la scelta. Controlla la connessione e riprova.';
+      problem = tr.choiceNotSavedOnline;
     } finally {
       busy = false;
       notifyListeners();

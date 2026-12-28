@@ -3,6 +3,7 @@ library;
 
 import 'models.dart';
 import 'schedule.dart';
+import '../l10n/tr.dart';
 
 class UpcomingShow {
   const UpcomingShow({required this.start, required this.url, this.end, this.originalLanguage = false, this.age});
@@ -17,13 +18,15 @@ class UpcomingShow {
 /// The part of the day a show starts in, for the "Quando" filter. Shows after midnight
 /// belong to the evening before, so they are late ones.
 enum DayPart {
-  beforeSix('Prima delle 18'),
-  sixToNine('Dalle 18 alle 21'),
-  afterNine('Dalle 21 in poi');
+  beforeSix,
+  sixToNine,
+  afterNine;
 
-  const DayPart(this.label);
-
-  final String label;
+  String get label => switch (this) {
+        beforeSix => tr.partBeforeSix,
+        sixToNine => tr.partSixToNine,
+        afterNine => tr.partAfterNine,
+      };
 
   static DayPart of(DateTime start) =>
       start.hour < 6 || start.hour >= 21 ? afterNine : (start.hour >= 18 ? sixToNine : beforeSix);

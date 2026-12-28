@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../l10n/tr.dart';
 
 /// A clapperboard. [open] is how far the stick is lifted: 0 closed, 1 wide open.
 class Clapper extends StatelessWidget {
@@ -60,7 +61,7 @@ class OutTodayBadge extends StatelessWidget {
           children: [
             Clapper(size: 15, color: CnvColors.onAccent),
             const SizedBox(width: 6),
-            Text('Esce oggi', style: CnvText.secondary.copyWith(color: CnvColors.onAccent, fontWeight: FontWeight.w600)),
+            Text(tr.outToday, style: CnvText.secondary.copyWith(color: CnvColors.onAccent, fontWeight: FontWeight.w600)),
           ],
         ),
       );

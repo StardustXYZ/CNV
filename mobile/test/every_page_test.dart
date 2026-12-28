@@ -10,6 +10,7 @@ import 'package:cnv/data/notifications.dart';
 import 'package:cnv/data/personal.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/data/storage.dart';
+import 'package:cnv/l10n/tr.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/cinema_page.dart';
 import 'package:cnv/pages/film_page.dart';
@@ -72,6 +73,11 @@ Future<PersonalStore> _votes() async {
   return p;
 }
 
+void _speak(String language) {
+  useLanguage([Locale(language)]);
+  addTearDown(() => useLanguage([const Locale('it')]));
+}
+
 void main() {
   setUpAll(() async {
     // The real letters: those of the tests are all as wide as they are tall
@@ -92,8 +98,13 @@ void main() {
     'phone on its side': Size(740, 340),
     'PC': Size(1280, 800),
   };
-  for (final MapEntry(key: name, value: size) in screens.entries) {
-    testWidgets('every page fits on a $name, with long titles and big text', (tester) async {
+  final cases = [
+    for (final language in ['it', 'en'])
+      for (final screen in screens.entries) (language, screen.key, screen.value),
+  ];
+  for (final (language, name, size) in cases) {
+    testWidgets('every page fits on a $name, with long titles and big text ($language)', (tester) async {
+      _speak(language);
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 2; // the app follows it up to 1.3
@@ -146,10 +157,10 @@ void main() {
 
       await look('In sala');
       if (size.width < 900) {
-        await tap(find.text('Filtri'));
+        await tap(find.text(tr.filters));
         await look('In sala, filtri');
       }
-      await tap(find.text('Cinema: Tutti i cinema', findRichText: true));
+      await tap(find.text('${tr.cinema}: ${tr.allCinemas}', findRichText: true));
       await look('scelta del cinema');
       await back();
 
@@ -170,22 +181,22 @@ void main() {
       }
 
       Finder tab(String label) => find.text(label).hitTestable().last;
-      await tap(tab('In uscita'));
+      await tap(tab(tr.tabSoon));
       await look('In uscita');
       if (size.width < 900) {
-        await tap(find.text('Calendario'));
+        await tap(find.text(tr.calendar));
         await look('calendario');
       }
-      await tap(find.byTooltip('Mese successivo'));
-      await tap(find.byTooltip('Mese successivo'));
+      await tap(find.byTooltip(tr.nextMonth));
+      await tap(find.byTooltip(tr.nextMonth));
       await look('calendario di gennaio');
-      await tap(tab('Watchlist'));
+      await tap(tab(tr.tabWatchlist));
       await look('Watchlist');
-      await tap(tab('Visti'));
+      await tap(tab(tr.tabSeen));
       await look('Visti');
-      await tap(tab('Profilo'));
+      await tap(tab(tr.tabProfile));
       await look('Profilo');
-      for (final row in ['I miei cinema', 'Colori', 'Copia dei voti', 'Privacy', 'TMDB, siti dei cinema, licenze']) {
+      for (final row in [tr.myCinemas, tr.colours, tr.votesCopy, tr.privacy, tr.infoSubtitle]) {
         await tap(find.text(row).last);
         await look('Profilo, $row');
         await back();
@@ -193,7 +204,8 @@ void main() {
       expect(problems, isEmpty);
     });
 
-    testWidgets('the pages of the account fit on a $name', (tester) async {
+    testWidgets('the pages of the account fit on a $name ($language)', (tester) async {
+      _speak(language);
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -210,7 +222,7 @@ void main() {
         store: await storeWith(LoadResult(_crowded(), offline: false)),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Profilo').hitTestable().last);
+      await tester.tap(find.text(tr.tabProfile).hitTestable().last);
       await tester.pumpAndSettle();
       final problems = <String>[];
       void check(String page) {
@@ -233,36 +245,36 @@ void main() {
       }
 
       check('Profilo senza account');
-      await tap(find.widgetWithText(FilledButton, 'Accedi'), 'foglio Accedi');
-      await tap(find.text('Accedi con email e password'), 'Accedi');
-      await tap(find.text('Sono nuovo'), 'Crea un account');
+      await tap(find.widgetWithText(FilledButton, tr.signIn), 'foglio Accedi');
+      await tap(find.text(tr.signInEmail), 'Accedi');
+      await tap(find.text(tr.iAmNew), 'Crea un account');
       await tester.enterText(find.byKey(const ValueKey('email')), 'non-una-email');
-      await tap(find.text('Crea l’account'), 'Crea un account, errore');
-      await tap(find.text('Ho già un account'), 'Accedi');
+      await tap(find.text(tr.createTheAccount), 'Crea un account, errore');
+      await tap(find.text(tr.haveAccount), 'Accedi');
       await tester.enterText(find.byKey(const ValueKey('email')), _email);
       await tester.enterText(find.byKey(const ValueKey('password')), 'segreta1');
-      await tap(find.widgetWithText(FilledButton, 'Accedi'), 'e-mail da confermare');
-      expect(find.text('Ho confermato'), findsOneWidget);
+      await tap(find.widgetWithText(FilledButton, tr.signIn), 'e-mail da confermare');
+      expect(find.text(tr.iConfirmed), findsOneWidget);
 
       backend.verifiedEmails.add(_email);
-      await tap(find.text('Ho confermato'), 'Profilo con l’account');
-      await tap(find.text('Notifiche'), 'Notifiche');
-      expect(find.text('NOTIFICHE'), findsOneWidget);
+      await tap(find.text(tr.iConfirmed), 'Profilo con l’account');
+      await tap(find.text(tr.notifications), 'Notifiche');
+      expect(find.text(tr.notifications.toUpperCase()), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
-      await tap(find.text('I miei cinema'), 'I miei cinema');
-      await tap(find.text('Manca un cinema?'), 'Manca un cinema?');
-      await tester.enterText(find.byKey(const ValueKey('Nome')), 'Cinema Teatro Comunale di San Giovanni');
-      await tester.enterText(find.byKey(const ValueKey('Paese')), 'San Giovanni in Fiore');
-      await tap(find.text('Manda la richiesta'), 'Manca un cinema?, mandata');
-      expect(find.text('Ritira'), findsOneWidget);
+      await tap(find.text(tr.myCinemas), 'I miei cinema');
+      await tap(find.text(tr.missingCinema), 'Manca un cinema?');
+      await tester.enterText(find.byKey(ValueKey(tr.fieldName)), 'Cinema Teatro Comunale di San Giovanni');
+      await tester.enterText(find.byKey(ValueKey(tr.fieldTown)), 'San Giovanni in Fiore');
+      await tap(find.text(tr.sendRequest), 'Manca un cinema?, mandata');
+      expect(find.text(tr.takeBack), findsOneWidget);
       for (var i = 0; i < 2; i++) {
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await tester.pumpAndSettle();
       }
-      await tap(find.text('Esci'), 'conferma di uscita');
-      await tap(find.text('Annulla'), 'Profilo con l’account');
-      await tap(find.text('Elimina l’account'), 'conferma di eliminazione');
+      await tap(find.text(tr.signOut), 'conferma di uscita');
+      await tap(find.text(tr.cancel), 'Profilo con l’account');
+      await tap(find.text(tr.deleteAccount), 'conferma di eliminazione');
       expect(problems, isEmpty);
     });
   }

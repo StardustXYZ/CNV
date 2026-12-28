@@ -6,6 +6,7 @@ import '../data/schedule.dart';
 import '../theme.dart';
 import 'page_parts.dart';
 import 'save_file_io.dart' if (dart.library.js_interop) 'save_file_web.dart';
+import '../l10n/tr.dart';
 
 /// Gives the file: on the phone the share menu (Drive, email, Files…), where it can be
 /// saved; in the browser a download. The tests replace it.
@@ -19,7 +20,7 @@ Future<void> _shareTextFile(BuildContext context, String name, String content, S
   try {
     await saveTextFile(name, content, mime);
   } catch (err) {
-    if (context.mounted) say(context, 'Non riesco a preparare il file: $err');
+    if (context.mounted) say(context, tr.fileFailed(err));
   }
 }
 
@@ -28,10 +29,10 @@ void say(BuildContext context, String text) => ScaffoldMessenger.of(context).sho
 /// "Hai importato il file?" on Letterboxd.
 Future<bool> confirmImported(BuildContext context) => askConfirm(
       context,
-      title: 'Hai importato il file?',
-      text: 'I film segnati come importati non finiscono nel prossimo file per Letterboxd.',
-      cancel: 'Non ancora',
-      confirm: 'Sì, importati',
+      title: tr.importedAsk,
+      text: tr.importedText,
+      cancel: tr.notYet,
+      confirm: tr.yesImported,
     );
 
 /// How many films to bring to Letterboxd, and the three steps to do it.
@@ -39,21 +40,21 @@ class ExportSteps extends StatelessWidget {
   const ExportSteps({
     super.key,
     required this.count,
-    this.label = 'film da esportare',
+    this.label,
     required this.note,
     required this.downloadLabel,
     required this.importNote,
-    this.doneTitle = 'Segnali come esportati',
+    this.doneTitle,
     required this.onDownload,
     required this.onImported,
   });
 
   final int count;
-  final String label;
+  final String? label; // "film da esportare" when not given
   final String note; // which films they are
   final String downloadLabel;
   final String importNote; // where to import the file
-  final String doneTitle; // the last step
+  final String? doneTitle; // the last step; "Segnali come esportati" when not given
   final VoidCallback onDownload;
   final VoidCallback onImported;
 
@@ -76,7 +77,7 @@ class ExportSteps extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+                    Text(label ?? tr.filmsToExport, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
                     Text(note, style: CnvText.secondary),
                   ],
                 ),
@@ -86,7 +87,7 @@ class ExportSteps extends StatelessWidget {
           Divider(height: 33, thickness: 1, color: CnvColors.border),
           _Step(
             number: 1,
-            title: 'Scarica il file CSV',
+            title: tr.stepDownload,
             button: FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: onDownload,
@@ -94,12 +95,12 @@ class ExportSteps extends StatelessWidget {
               label: Text(downloadLabel),
             ),
           ),
-          _Step(number: 2, title: 'Importalo su Letterboxd', note: importNote),
+          _Step(number: 2, title: tr.stepImport, note: importNote),
           _Step(
             number: 3,
             last: true,
-            title: doneTitle,
-            note: 'Così non finiscono nel prossimo file.',
+            title: doneTitle ?? tr.markExported,
+            note: tr.stepDoneNote,
             button: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(46),
@@ -108,7 +109,7 @@ class ExportSteps extends StatelessWidget {
               ),
               onPressed: onImported,
               icon: const Icon(Icons.check, size: 19),
-              label: const Text('Li ho importati'),
+              label: Text(tr.importedThem),
             ),
           ),
         ],
@@ -192,8 +193,7 @@ class MissingTmdbNotice extends StatelessWidget {
         border: Border.all(color: CnvColors.yellow.withValues(alpha: 0.6)),
       ),
       child: Text(
-        '${films.length} film senza abbinamento TMDB non ${films.length == 1 ? 'è' : 'sono'} nel file: '
-        '${films.map((f) => f.title).join(', ')}. ${films.length == 1 ? 'Sistemalo' : 'Sistemali'} dalla versione di CNV sul PC.',
+        tr.noTmdbMatch(films.length, films.map((f) => f.title).join(', ')),
         style: const TextStyle(fontSize: 13, height: 1.35),
       ),
     );

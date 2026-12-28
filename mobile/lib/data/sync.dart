@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'account.dart';
 import 'device_words.dart';
 import 'my_cinemas.dart';
+import '../l10n/tr.dart';
 import 'personal.dart';
 
 /// Links the votes and the cinemas chosen to the account while it is signed in and admitted,
@@ -30,16 +31,14 @@ class VoteSync {
   /// itself, or in another tab, does not pass from here: then they stay, so nothing is lost.
   Future<void> _leave(String uid) async {
     if (await personal.leave(uid)) return;
-    throw AccountError('Sei uscito, ma i voti restano $onThisDevice: le ultime modifiche non sono ancora '
-        'nell’account e non c’è spazio per metterle da parte.');
+    throw AccountError(tr.leftVotesStay(onThisDevice));
   }
 
   /// The account [uid] was deleted by the user: its votes leave the phone, the choice of cinemas stays.
   Future<void> _forget(String uid) async {
     await cinemas?.forgetAccount();
     if (await personal.forgetAccount(uid)) return;
-    throw AccountError('Account eliminato, ma $onThisDevice non sono riuscito a cancellare i voti: '
-        'libera un po’ di spazio e ${kIsWeb ? 'cancella i dati del sito' : 'cancella i dati di CNV dalle impostazioni'}.');
+    throw AccountError(tr.deletedVotesStay(onThisDevice, kIsWeb ? tr.clearSiteDo : tr.clearAppDo));
   }
 
   void _update() {

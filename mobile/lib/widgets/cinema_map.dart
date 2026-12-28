@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../data/places.dart';
 import '../theme.dart';
 import 'film_widgets.dart' show openLink;
+import '../l10n/tr.dart';
 
 /// The map with the cinemas numbered as in the list, and where the user is. The cinemas
 /// without a place are not on it.
@@ -154,7 +155,7 @@ class _CinemaMapState extends State<CinemaMap> {
                       child: Semantics(
                         button: true,
                         selected: p.cinema.slug == widget.selected,
-                        label: '${p.number}, ${p.cinema.nameOnly} sulla mappa',
+                        label: tr.onTheMap(p.number, p.cinema.nameOnly),
                         excludeSemantics: true,
                         onTap: () => widget.onSelect(p.cinema.slug),
                         child: IgnorePointer(
@@ -234,7 +235,7 @@ class _Me extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'La tua posizione',
+        label: tr.yourPosition,
         child: IgnorePointer(
           child: DecoratedBox(
             decoration: BoxDecoration(shape: BoxShape.circle, color: _blue.withValues(alpha: 0.25)),

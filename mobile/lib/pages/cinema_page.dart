@@ -19,6 +19,7 @@ import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'film_page.dart';
 import 'in_uscita_page.dart' show ComingCard;
+import '../l10n/tr.dart';
 
 /// Opens a cinema's page (from the choice of the cinema or by touching its name).
 void openCinema(BuildContext context, String slug, DataStore store) =>
@@ -101,7 +102,7 @@ class _CinemaPageState extends State<CinemaPage> {
               ),
               onPressed: () => openLink(context, cinema.url),
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: const Text('Sito del cinema'),
+              label: Text(tr.cinemaSite),
             ),
           ],
           NotUpdatedNotice(data: data, cinema: widget.slug),
@@ -110,7 +111,7 @@ class _CinemaPageState extends State<CinemaPage> {
           if (days.isEmpty)
             Padding(
               padding: EdgeInsets.fromLTRB(CnvSizes.pageMargin, wide ? 0 : 30, CnvSizes.pageMargin, 0),
-              child: Text('Il sito del cinema non ha spettacoli in programma.',
+              child: Text(tr.siteNoShows,
                   textAlign: TextAlign.center, style: TextStyle(color: CnvColors.textMuted)),
             )
           else ...[
@@ -124,11 +125,11 @@ class _CinemaPageState extends State<CinemaPage> {
             ),
             block([
               const SizedBox(height: 12),
-              Text('Tocca un orario: si apre la pagina d’acquisto sul sito del cinema.', style: CnvText.secondary),
+              Text(tr.tapTimeOpens, style: CnvText.secondary),
               if (todayOver) ...[
                 const SizedBox(height: 12),
                 StatusNote(
-                  'Oggi non ci sono altri spettacoli: ecco quelli di ${formatDay(selected, programme.today)}.',
+                  tr.noMoreHere(formatDay(selected, programme.today)),
                   tone: NoteTone.warn,
                 ),
               ],
@@ -143,8 +144,8 @@ class _CinemaPageState extends State<CinemaPage> {
         final arriving = [
           if (coming.isNotEmpty)
             block([
-              SectionTitle('In arrivo qui', margin: EdgeInsets.only(top: wide ? 12 : 28, bottom: 8)),
-              Text('I film che questo cinema proietterà o annuncia.', style: CnvText.secondary),
+              SectionTitle(tr.comingHere, margin: EdgeInsets.only(top: wide ? 12 : 28, bottom: 8)),
+              Text(tr.comingHereText, style: CnvText.secondary),
               const SizedBox(height: 12),
               for (final c in coming) ComingCard(coming: c, today: programme.today, store: widget.store),
             ]),
@@ -154,7 +155,7 @@ class _CinemaPageState extends State<CinemaPage> {
           title: '${cinema?.name ?? widget.slug} · CNV',
           color: CnvColors.background,
           child: Scaffold(
-            appBar: AppBar(title: const Text('Cinema')),
+            appBar: AppBar(title: Text(tr.cinema)),
             body: ClapRefresh(
               onRefresh: widget.store.refresh,
               // On a PC: the cinema and what is coming on the left, the shows on the right
@@ -198,7 +199,7 @@ class _CinemaFilmCard extends StatelessWidget {
           children: [
             Semantics(
               button: true,
-              label: 'Apri la scheda del film',
+              label: tr.openFilm,
               child: GestureDetector(onTap: () => _open(context), child: Poster(url: film.poster, width: 74)),
             ),
             const SizedBox(width: 14),
@@ -302,7 +303,7 @@ class _CinemaSheetState extends State<_CinemaSheet> {
     final programme = Programme.build(data, widget.store.now);
     String? todayLine(Cinema c) {
       final n = programme.byCinemaDay[c.slug]?[programme.today]?.length ?? 0;
-      return [if (c.city case final city?) city, if (n > 0) '$n film ancora oggi'].join(' · ');
+      return [if (c.city case final city?) city, if (n > 0) tr.filmsLeftToday(n)].join(' · ');
     }
 
     return SafeArea(
@@ -312,14 +313,14 @@ class _CinemaSheetState extends State<_CinemaSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('CINEMA', semanticsLabel: 'Cinema', style: CnvText.filmTitle),
+            Text(tr.cinemaUpper, semanticsLabel: tr.cinema, style: CnvText.filmTitle),
             const SizedBox(height: 10),
-            Text('Scegli quali spettacoli vedere. Con › apri la pagina del cinema.',
+            Text(tr.chooseShows,
                 style: CnvText.body.copyWith(color: CnvColors.textMuted)),
             const SizedBox(height: 8),
             _CinemaChoice(
-              name: 'Tutti i cinema',
-              detail: '${data.cinemas.length} cinema',
+              name: tr.allCinemas,
+              detail: tr.cinemaCount(data.cinemas.length),
               selected: _marked.isEmpty,
               onChoose: () => setState(() => _marked = ''),
             ),
@@ -336,7 +337,7 @@ class _CinemaSheetState extends State<_CinemaSheet> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop((_marked, false)),
-              child: const Text('Mostra gli spettacoli'),
+              child: Text(tr.showShows),
             ),
           ],
         ),
@@ -407,7 +408,7 @@ class _CinemaChoice extends StatelessWidget {
         if (onOpen != null) ...[
           const SizedBox(width: 8),
           IconButton(
-            tooltip: 'Pagina di $name',
+            tooltip: tr.pageOf(name),
             style: IconButton.styleFrom(
               backgroundColor: CnvColors.surface2,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

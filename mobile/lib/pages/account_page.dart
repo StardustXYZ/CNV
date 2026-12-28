@@ -14,6 +14,7 @@ import '../widgets/letterboxd_widgets.dart' show saveVotesCopy, say;
 import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import '../data/device_words.dart';
+import '../l10n/tr.dart';
 
 /// Gives the pages the account (and rebuilds them when it changes).
 class AccountScope extends InheritedNotifier<AccountStore> {
@@ -38,7 +39,7 @@ Future<bool> _attempt(BuildContext context, Future<void> Function() action) asyn
   } on AccountError catch (err) {
     if (context.mounted) say(context, err.message);
   } catch (err) {
-    if (context.mounted) say(context, 'Qualcosa non ha funzionato: $err');
+    if (context.mounted) say(context, tr.somethingWrong(err));
   }
   return false;
 }
@@ -49,13 +50,11 @@ Future<void> _signOut(BuildContext context, AccountStore account) async {
   final inAccount = user != null && personal.belongsTo(user.uid);
   final ok = await askConfirm(
     context,
-    title: 'Uscire dall’account?',
+    title: tr.signOutAsk,
     text: inAccount
-        ? 'I voti, i film visti e quello che hai portato su Letterboxd restano nell’account e spariscono '
-            '$onThisDevice. Li ritrovi quando rientri.'
-            '${personal.unsent ? ' Le ultime modifiche non sono ancora arrivate: le tengo da parte e le mando quando rientri da qui.' : ''}'
-        : 'I voti restano $onThisDevice: non sono collegati a questo account.',
-    confirm: 'Esci',
+        ? tr.signOutText(onThisDevice, personal.unsent ? tr.signOutUnsent : '')
+        : tr.signOutNotLinked(onThisDevice),
+    confirm: tr.signOut,
   );
   if (ok && context.mounted) await _attempt(context, account.signOut);
 }
@@ -67,21 +66,18 @@ Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
   final inAccount = personal.belongsTo(user.uid);
   final ok = await askConfirm(
     context,
-    title: 'Eliminare l’account?',
-    text: 'Cancello da Firebase i tuoi voti, i film visti, i cinema chiesti, i telefoni registrati per le notifiche e '
-        'l’account stesso. Non si può annullare. '
-        '${inAccount ? 'I voti spariscono anche $onThisDevice: se vuoi tenerli, salva prima una copia. '
-            'La ripristini da Profilo, “Copia dei voti”.' : 'I voti $onThisDevice restano: non sono collegati a questo account.'}',
+    title: tr.deleteAsk,
+    text: tr.deleteText(inAccount ? tr.deleteVotesGone(onThisDevice) : tr.deleteVotesStay(onThisDevice)),
     extra: !inAccount
         ? null
         : Builder(
             builder: (dialog) => FilledButton.tonalIcon(
               onPressed: () => saveVotesCopy(dialog, personal, DateTime.now()),
               icon: const Icon(Icons.save_outlined, size: 19),
-              label: const Text('Salva una copia'),
+              label: Text(tr.saveCopy),
             ),
           ),
-    confirm: 'Elimina',
+    confirm: tr.delete,
     danger: true,
   );
   if (!ok || !context.mounted) return;
@@ -103,7 +99,7 @@ Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
     deleted = true;
   }
 
-  if (await _attempt(context, delete) && deleted && context.mounted) say(context, 'Account eliminato.');
+  if (await _attempt(context, delete) && deleted && context.mounted) say(context, tr.accountDeleted);
 }
 
 /// The password again, before deleting an e-mail account (null if the window is closed).
@@ -132,13 +128,13 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return CnvDialog(
-      title: 'Conferma chi sei',
-      confirm: 'Conferma',
+      title: tr.confirmWho,
+      confirm: tr.confirm,
       onConfirm: () => Navigator.of(context).pop(_field.text),
       children: [
-        Text('Per sicurezza scrivi di nuovo la password di ${widget.email}.', style: CnvText.body),
+        Text(tr.confirmPassword(widget.email), style: CnvText.body),
         LabeledField(
-          label: 'Password',
+          label: tr.password,
           child: TextField(
             key: const ValueKey('password'),
             controller: _field,
@@ -148,7 +144,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             onSubmitted: (v) => Navigator.of(context).pop(v),
             decoration: fieldDecoration(
               suffix: IconButton(
-                tooltip: _hidden ? 'Mostra la password' : 'Nascondi la password',
+                tooltip: _hidden ? tr.showPassword : tr.hidePassword,
                 icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
                 onPressed: () => setState(() => _hidden = !_hidden),
               ),
@@ -174,8 +170,8 @@ class AccountTicket extends StatelessWidget {
     final user = account.user;
     final name = user?.name ?? '';
     // Without a name (an account made with the e-mail) the e-mail is enough
-    final title = user == null ? 'Senza account' : name;
-    final subtitle = user?.email ?? (account.available ? 'I voti restano $onThisDevice' : "L'accesso non è disponibile $onThisDevice.");
+    final title = user == null ? tr.noAccount : name;
+    final subtitle = user?.email ?? (account.available ? tr.votesStay(onThisDevice) : tr.signInUnavailableHere(onThisDevice));
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: CnvColors.surface,
@@ -309,22 +305,21 @@ Future<void> openSignIn(BuildContext context) async {
   final google = await showSpringBottomSheet<bool>(
     context: context,
     builder: (sheet) => SheetBody(
-      title: 'Accedi',
+      title: tr.signIn,
       children: [
-        const Text(
-          '${kIsWeb ? "Con l'account i tuoi voti si salvano anche online e sono gli stessi dell’app sul telefono." : "Con l'account i tuoi voti si salvano anche online e li ritrovi su un altro telefono, e puoi ricevere le notifiche dei film nuovi in sala."} '
-          'CNV funziona anche senza.',
+        Text(
+          tr.signInWhy(kIsWeb ? tr.signInWhyWeb : tr.signInWhyPhone),
           style: CnvText.body,
         ),
         FilledButton.icon(
           onPressed: () => Navigator.of(sheet).pop(true),
           icon: const Icon(Icons.person_outline),
-          label: const Text('Accedi con Google'),
+          label: Text(tr.signInGoogle),
         ),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(sheet).pop(false),
           icon: const Icon(Icons.mail_outline),
-          label: const Text('Accedi con email e password'),
+          label: Text(tr.signInEmail),
         ),
       ],
     ),
@@ -352,15 +347,14 @@ class AccountStatus extends StatelessWidget {
     if (user == null) {
       if (account.available) {
         children.add(
-          FilledButton(onPressed: account.busy ? null : () => openSignIn(context), child: const Text('Accedi')),
+          FilledButton(onPressed: account.busy ? null : () => openSignIn(context), child: Text(tr.signIn)),
         );
       }
     } else {
       if (!user.verified) {
         children.addAll([
           StatusNote(
-            'Ti ho mandato un’email di conferma a ${user.email}. Apri il link che contiene (guarda anche nello spam), '
-            'poi torna qui e tocca “Ho confermato”.',
+            tr.confirmEmailSent(user.email),
             tone: NoteTone.warn,
           ),
           FilledButton(
@@ -368,48 +362,48 @@ class AccountStatus extends StatelessWidget {
                 ? null
                 : () => _attempt(context, () async {
                     if (!await account.reloadVerified() && context.mounted) {
-                      say(context, 'L’email non risulta ancora confermata.');
+                      say(context, tr.emailNotConfirmed);
                     }
                   }),
-            child: const Text('Ho confermato'),
+            child: Text(tr.iConfirmed),
           ),
           OutlinedButton(
             onPressed: account.busy
                 ? null
                 : () => _attempt(context, () async {
                     await account.sendVerification();
-                    if (context.mounted) say(context, 'Email di conferma mandata di nuovo.');
+                    if (context.mounted) say(context, tr.emailSentAgain);
                   }),
-            child: const Text('Rimanda l’email'),
+            child: Text(tr.sendEmailAgain),
           ),
         ]);
       } else {
         switch (account.admission) {
           case Admission.checking:
           case Admission.none:
-            children.add(const StatusNote('Controllo l’account…'));
+            children.add(StatusNote(tr.checkingAccount));
           case Admission.admitted:
             if (personal.sync == SyncState.error || (personal.sync == SyncState.connected && personal.pending)) {
               children.add(const SyncStatus());
             }
           case Admission.notAdmitted:
             children.add(
-              const StatusNote(
-                'Firebase non accetta ancora questo account: esci, rientra e tocca “Riprova”.',
+              StatusNote(
+                tr.accountRefused,
                 tone: NoteTone.warn,
               ),
             );
           case Admission.error:
             children.add(
-              const StatusNote(
-                'Non riesco a controllare l’account. Controlla la connessione e riprova.',
+              StatusNote(
+                tr.cantCheckAccount,
                 tone: NoteTone.warn,
               ),
             );
         }
         if (account.admission == Admission.notAdmitted || account.admission == Admission.error) {
           children.add(
-            OutlinedButton(onPressed: account.busy ? null : account.checkAdmission, child: const Text('Riprova')),
+            OutlinedButton(onPressed: account.busy ? null : account.checkAdmission, child: Text(tr.retry)),
           );
         }
       }
@@ -444,7 +438,7 @@ class AccountActions extends StatelessWidget {
             ),
             onPressed: account.busy ? null : () => _signOut(context, account),
             icon: const Icon(Icons.logout, size: 18),
-            label: const Text('Esci'),
+            label: Text(tr.signOut),
           ),
           TextButton(
             style: TextButton.styleFrom(
@@ -452,7 +446,7 @@ class AccountActions extends StatelessWidget {
               minimumSize: const Size(0, CnvSizes.touchTarget),
             ),
             onPressed: account.busy ? null : () => _deleteAccount(context, account),
-            child: const Text('Elimina l’account'),
+            child: Text(tr.deleteAccount),
           ),
         ],
       ),
@@ -487,9 +481,9 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
   Future<void> _submit() async {
     final email = _email.text.trim(), password = _password.text;
     setState(() => _problem = !looksLikeEmail(email)
-        ? 'Scrivi un indirizzo email valido.'
+        ? tr.badEmail
         : password.length < 6
-            ? 'La password deve avere almeno 6 caratteri.'
+            ? tr.shortPassword
             : null);
     if (_problem != null) return;
     try {
@@ -498,18 +492,18 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
     } on AccountError catch (err) {
       if (mounted) setState(() => _problem = err.message); // under the fields, where the eyes are
     } catch (err) {
-      if (mounted) setState(() => _problem = 'Qualcosa non ha funzionato: $err');
+      if (mounted) setState(() => _problem = tr.somethingWrong(err));
     }
   }
 
   Future<void> _reset() async {
     final email = _email.text.trim();
     if (!looksLikeEmail(email)) {
-      setState(() => _problem = 'Scrivi prima la tua email, poi tocca di nuovo “Password dimenticata?”.');
+      setState(() => _problem = tr.emailFirst);
       return;
     }
     final ok = await _attempt(context, () => widget.account.sendPasswordReset(email));
-    if (ok && mounted) say(context, 'Ti ho mandato un’email per scegliere una nuova password.');
+    if (ok && mounted) say(context, tr.resetSent);
   }
 
   Future<void> _google() async {
@@ -527,7 +521,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
         const gap = SizedBox(height: 16);
         final side = sideMargin(context, 440);
         return Title(
-          title: 'Accedi · CNV',
+          title: tr.signInTitle,
           color: CnvColors.background,
           child: Scaffold(
             appBar: AppBar(),
@@ -535,19 +529,18 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.fromLTRB(side, 8, side, BottomPadding.of(context, minimum: 24)),
               children: [
-                Text(_register ? 'CREA UN ACCOUNT' : 'ACCEDI',
-                    semanticsLabel: _register ? 'Crea un account' : 'Accedi', style: CnvText.pageTitle),
+                Text(_register ? tr.createAccountUpper : tr.signInUpper,
+                    semanticsLabel: _register ? tr.createAccount : tr.signIn, style: CnvText.pageTitle),
                 const SizedBox(height: 6),
                 Text(
-                  'Con l’account i voti si salvano anche online e li ritrovi su un altro '
-                  '${kIsWeb ? 'dispositivo' : 'telefono'}.',
+                  tr.signInIntro(kIsWeb ? tr.aDevice : tr.aPhone),
                   style: CnvText.body.copyWith(color: CnvColors.textMuted),
                 ),
                 gap,
                 FilledButton.tonalIcon(
                   onPressed: busy ? null : _google,
                   icon: const Icon(Icons.person_outline, size: 19),
-                  label: const Text('Accedi con Google'),
+                  label: Text(tr.signInGoogle),
                 ),
                 gap,
                 Row(
@@ -555,7 +548,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                     Expanded(child: Divider(height: 1)),
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('oppure con email', style: CnvText.secondary),
+                      child: Text(tr.orWithEmail, style: CnvText.secondary),
                     ),
                     Expanded(child: Divider(height: 1)),
                   ],
@@ -567,9 +560,9 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                     minimumSize: const Size(0, CnvSizes.touchTarget),
                     textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
                   ),
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Ho già un account')),
-                    ButtonSegment(value: true, label: Text('Sono nuovo')),
+                  segments: [
+                    ButtonSegment(value: false, label: Text(tr.haveAccount)),
+                    ButtonSegment(value: true, label: Text(tr.iAmNew)),
                   ],
                   selected: {_register},
                   onSelectionChanged: (s) => setState(() {
@@ -579,7 +572,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                 ),
                 gap,
                 LabeledField(
-                  label: 'Email',
+                  label: tr.email,
                   child: TextField(
                     key: const ValueKey('email'),
                     controller: _email,
@@ -588,12 +581,12 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                     autocorrect: false,
                     textInputAction: TextInputAction.next,
                     style: CnvText.body,
-                    decoration: fieldDecoration(hint: 'nome@esempio.it'),
+                    decoration: fieldDecoration(hint: tr.emailHint),
                   ),
                 ),
                 gap,
                 LabeledField(
-                  label: 'Password',
+                  label: tr.password,
                   child: TextField(
                     key: const ValueKey('password'),
                     controller: _password,
@@ -604,7 +597,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                     style: CnvText.body,
                     decoration: fieldDecoration(
                       suffix: IconButton(
-                        tooltip: _hidden ? 'Mostra la password' : 'Nascondi la password',
+                        tooltip: _hidden ? tr.showPassword : tr.hidePassword,
                         icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
                         onPressed: () => setState(() => _hidden = !_hidden),
                       ),
@@ -613,7 +606,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                 ),
                 if (_register) ...[
                   const SizedBox(height: 6),
-                  Text('Almeno 6 caratteri', style: CnvText.secondary),
+                  Text(tr.sixCharacters, style: CnvText.secondary),
                 ],
                 if (_problem != null) ...[
                   gap,
@@ -632,12 +625,12 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                 gap,
                 FilledButton(
                   onPressed: busy ? null : _submit,
-                  child: Text(busy ? 'Un momento…' : (_register ? 'Crea l’account' : 'Accedi')),
+                  child: Text(busy ? tr.oneMoment : (_register ? tr.createTheAccount : tr.signIn)),
                 ),
                 if (_register) ...[
                   gap,
                   Text(
-                    'Ti arriva un’email di conferma: l’account vale solo dopo aver aperto il suo link.',
+                    tr.confirmEmailNote,
                     style: CnvText.secondary,
                   ),
                 ] else ...[
@@ -648,7 +641,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                       foregroundColor: CnvColors.accent,
                       textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
                     ),
-                    child: const Text('Password dimenticata?'),
+                    child: Text(tr.forgotPassword),
                   ),
                 ],
               ],
@@ -668,13 +661,13 @@ class SyncStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final personal = PersonalScope.of(context);
     final (text, tone) = switch (personal.sync) {
-      SyncState.off || SyncState.connecting => ('Collego i tuoi voti all’account…', NoteTone.info),
+      SyncState.off || SyncState.connecting => (tr.linkingVotes, NoteTone.info),
       SyncState.connected when personal.pending => (
-        'Voti salvati $onDevice: arrivano all’account appena c’è connessione.',
+        tr.votesSavedOffline(onDevice),
         NoteTone.warn,
       ),
-      SyncState.connected => ('I tuoi voti sono salvati anche nell’account.', NoteTone.ok),
-      SyncState.error => (personal.syncError ?? 'I voti non arrivano all’account.', NoteTone.warn),
+      SyncState.connected => (tr.votesInAccount, NoteTone.ok),
+      SyncState.error => (personal.syncError ?? tr.votesNotArriving, NoteTone.warn),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -682,7 +675,7 @@ class SyncStatus extends StatelessWidget {
         StatusNote(text, tone: tone),
         if (personal.sync == SyncState.error) ...[
           const SizedBox(height: 16),
-          OutlinedButton(onPressed: personal.reconnect, child: const Text('Riprova a collegare i voti')),
+          OutlinedButton(onPressed: personal.reconnect, child: Text(tr.linkAgain)),
         ],
       ],
     );
@@ -704,11 +697,11 @@ class NotificationsRow extends StatelessWidget {
     final signedIn = (account.user?.verified ?? false) && account.admission == Admission.admitted;
     return ProfileRow(
       icon: Icons.notifications_none,
-      title: 'Notifiche',
+      title: tr.notifications,
       value: !signedIn
-          ? const Text('Serve l’account')
+          ? Text(tr.needsAccount)
           : store.problem != null
-          ? Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.yellow, semanticLabel: 'C’è un problema')
+          ? Icon(Icons.warning_amber_rounded, size: 20, color: CnvColors.yellow, semanticLabel: tr.thereIsProblem)
           : TextWithBookmark(notifyLabels[store.mode]!, textAlign: TextAlign.end),
       onTap: signedIn
           ? () => showSpringBottomSheet<void>(context: context, builder: (_) => const _NotificationsSheet())
@@ -730,10 +723,10 @@ class _NotificationsSheet extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: SheetBody(
-        title: 'Notifiche',
+        title: tr.notifications,
         children: [
-        const TextWithBookmark(
-          'Quando arrivano film nuovi nei cinema che segui. Con “Solo i miei {V}” solo quelli segnati {V}.',
+        TextWithBookmark(
+          tr.notificationsText('{V}'),
           style: CnvText.body,
         ),
         SegmentedButton<String>(
@@ -762,10 +755,10 @@ class _NotificationsSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextWithBookmark('Ultimi giorni dei miei {V}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                      TextWithBookmark(tr.lastDaysTitle('{V}'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
                       SizedBox(height: 2),
                       TextWithBookmark(
-                        'Un avviso quando un film segnato {V} sta per lasciare tutti i cinema.',
+                        tr.lastDaysText('{V}'),
                         style: CnvText.secondary,
                       ),
                     ],

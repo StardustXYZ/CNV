@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'cinema_requests.dart';
 import 'my_cinemas.dart';
 import 'personal.dart';
+import '../l10n/tr.dart';
 
 /// The signed-in account, as the app needs it.
 @immutable
@@ -48,15 +49,15 @@ class AccountChanged extends AccountError {
   static void check(String? current, String expected) {
     if (current == expected) return;
     throw AccountChanged(current == null
-        ? 'Mi sono fermato: nel frattempo sei uscito dall’account. Per eliminarlo rientra e riprova.'
-        : 'Mi sono fermato: nel frattempo è entrato un altro account. Per eliminare quello di prima rientra e riprova.');
+        ? tr.deleteStoppedSignedOut
+        : tr.deleteStoppedOther);
   }
 }
 
 /// Firebase wants a recent sign-in before deleting the account: the app asks for it again
 /// (Google's window, or the password) and then retries.
 class ReauthNeeded extends AccountError {
-  const ReauthNeeded({required this.google}) : super('Per sicurezza conferma di nuovo chi sei.');
+  ReauthNeeded({required this.google}) : super(tr.reauthNeeded);
 
   final bool google; // signed in with Google (else e-mail and password)
 }
@@ -189,7 +190,7 @@ class AccountStore extends ChangeNotifier {
   /// Runs an account action, showing it as busy; errors come back with words for the user.
   Future<void> _run(Future<void> Function(AccountBackend backend) action) async {
     final backend = _backend;
-    if (backend == null) throw const AccountError("L'accesso non è disponibile in questa versione.");
+    if (backend == null) throw AccountError(tr.signInUnavailable);
     busy = true;
     notifyListeners();
     try {

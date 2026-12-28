@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'cinema_shapes.dart';
+import '../l10n/tr.dart';
 
 /// The search by title, with the button of the filters when there are some.
 class TitleSearchBar extends StatelessWidget {
@@ -41,7 +42,7 @@ class TitleSearchBar extends StatelessWidget {
               onChanged: (_) => onChanged(),
               style: CnvText.body,
               decoration: InputDecoration(
-                hintText: 'Cerca un titolo',
+                hintText: tr.searchTitle,
                 hintStyle: CnvText.body.copyWith(color: CnvColors.textMuted),
                 border: InputBorder.none,
                 isDense: true,
@@ -51,7 +52,7 @@ class TitleSearchBar extends StatelessWidget {
           ),
           if (controller.text.isNotEmpty)
             IconButton(
-              tooltip: 'Cancella',
+              tooltip: tr.clear,
               icon: const Icon(Icons.close, size: 20),
               onPressed: () {
                 controller.clear();
@@ -70,7 +71,7 @@ class TitleSearchBar extends StatelessWidget {
                   textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 icon: const Icon(Icons.filter_list, size: 18),
-                label: const Text('Filtri'),
+                label: Text(tr.filters),
               ),
             ),
           ],
@@ -231,7 +232,7 @@ class CnvDialog extends StatelessWidget {
     required this.children,
     required this.confirm,
     required this.onConfirm,
-    this.cancel = 'Annulla',
+    this.cancel,
     this.onCancel,
     this.danger = false,
   });
@@ -240,7 +241,7 @@ class CnvDialog extends StatelessWidget {
   final List<Widget> children;
   final String confirm;
   final VoidCallback onConfirm;
-  final String cancel;
+  final String? cancel; // "Annulla" when not given
   final VoidCallback? onCancel; // null: close the window
   final bool danger; // the action cannot be undone: bordered in red, with the warning sign
 
@@ -286,7 +287,7 @@ class CnvDialog extends StatelessWidget {
                       textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                     onPressed: onCancel ?? () => Navigator.of(context).pop(),
-                    child: Text(cancel),
+                    child: Text(cancel ?? tr.cancel),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -306,7 +307,7 @@ Future<bool> askConfirm(
   required String title,
   required String text,
   required String confirm,
-  String cancel = 'Annulla',
+  String? cancel,
   bool danger = false,
   Widget? extra, // under the text: something to do before answering
 }) async =>
@@ -339,7 +340,7 @@ class NotificationNotice extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       button: true,
-      hint: 'Tocca per chiudere',
+      hint: tr.tapToClose,
       child: Material(
         color: CnvColors.surface2,
         shape: RoundedRectangleBorder(

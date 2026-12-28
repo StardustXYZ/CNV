@@ -24,6 +24,7 @@ dependencies:
   geolocator: 14.0.2
   google_sign_in: ^7.2.0
   http: ^1.6.0
+  intl: any # the version comes with flutter_localizations
   latlong2: 0.10.1
   package_info_plus: ^9.0.1
   path_provider: ^2.1.5
@@ -39,6 +40,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true # the texts in lib/l10n (l10n.yaml)
   # The two fonts are under the OFL licence, shipped with the app
   assets:
     - assets/images/tmdb.png  # TMDB's logo, from themoviedb.org/about/logos-attribution

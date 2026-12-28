@@ -4,6 +4,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../widgets/page_parts.dart';
 import 'my_cinemas_page.dart';
+import '../l10n/tr.dart';
 
 /// The row "I miei cinema" in Profilo: how many are followed, and the page to choose them.
 class MyCinemasRow extends StatelessWidget {
@@ -19,8 +20,8 @@ class MyCinemasRow extends StatelessWidget {
     final every = followed.length == all.length;
     return ProfileRow(
       icon: Icons.theaters_outlined,
-      title: 'I miei cinema',
-      value: Text(every ? 'Tutti e ${all.length}' : '${followed.length} su ${all.length}'),
+      title: tr.myCinemas,
+      value: Text(every ? tr.allOf(all.length) : tr.someOf(followed.length, all.length)),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (page) => MyCinemasPage(

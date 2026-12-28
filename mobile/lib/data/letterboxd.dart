@@ -5,6 +5,8 @@ library;
 import 'format.dart';
 import 'models.dart';
 import 'personal.dart';
+import '../l10n/dates.dart';
+import '../l10n/tr.dart';
 
 /// Films marked V or ? that left the cinemas: they go to the watchlist on Letterboxd.
 List<Film> watchlistFilms(CnvData data, PersonalStore p) =>
@@ -37,8 +39,8 @@ String diaryCsv(List<Film> films, Map<int, SeenInfo> seen) => '${[
       for (final f in films) '${f.tmdbId},${_quote(f.title)},${f.year ?? ''},${seen[f.id]?.date ?? ''}',
     ].join('\n')}\n';
 
-const noCinema = 'Non indicato';
-const noGenre = 'Non noto';
+String get noCinema => tr.notGiven;
+String get noGenre => tr.genreUnknown;
 
 /// Numbers and bars of the films seen.
 class SeenStats {
@@ -90,7 +92,7 @@ class SeenStats {
       thisMonth: months[today.substring(0, 7)] ?? 0,
       byMonth: [for (var i = first; i <= now; i++) ('${shortMonth(i % 12 + 1)} ${i ~/ 12}', months[key(i)] ?? 0)],
       byCinema: ranked(cinemas, noCinema),
-      byGenre: ranked(count([for (final f in films) f.genre ?? noGenre]), noGenre),
+      byGenre: ranked(count([for (final f in films) f.genre == null ? noGenre : genreName(f.genre!)]), noGenre),
     );
   }
 }

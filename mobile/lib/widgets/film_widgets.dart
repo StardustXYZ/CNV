@@ -9,13 +9,15 @@ import '../data/programme.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
 import 'cinema_shapes.dart';
+import '../l10n/dates.dart';
+import '../l10n/tr.dart';
 
 /// Opens a cinema's page (where to buy the ticket) in the browser.
 Future<void> openLink(BuildContext context, String url) async {
   final uri = Uri.tryParse(url);
   final opened = uri != null && uri.hasScheme && await launchUrl(uri, mode: LaunchMode.externalApplication);
   if (!opened && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Non riesco ad aprire la pagina del cinema')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.cinemaPageFailed)));
   }
 }
 
@@ -81,7 +83,7 @@ class FilmMeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final parts = [
       if (film.year != null) '${film.year}',
-      if (film.genre != null) film.genre!,
+      if (film.genre case final g?) genreName(g),
       if (film.runtime != null) formatRuntime(film.runtime!),
     ];
     return Wrap(
@@ -107,7 +109,7 @@ class EventBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
         decoration: BoxDecoration(border: Border.all(color: color ?? CnvColors.accent), borderRadius: BorderRadius.circular(4)),
-        child: Text('Evento', style: TextStyle(fontSize: 11, color: color ?? CnvColors.accent)),
+        child: Text(tr.event, style: TextStyle(fontSize: 11, color: color ?? CnvColors.accent)),
       );
 }
 
@@ -127,7 +129,7 @@ class NotUpdatedNotice extends StatelessWidget {
     if (list.isEmpty) return const SizedBox.shrink();
     final today = programmeDay(DateTime.now());
     final names = [
-      for (final e in list) '${data.cinemasBySlug[e.key]!.name}${e.value != null ? ' (orari del ${longDate(e.value!, today)})' : ''}',
+      for (final e in list) e.value == null ? data.cinemasBySlug[e.key]!.name : tr.nameTimesOf(data.cinemasBySlug[e.key]!.name, longDate(e.value!, today)),
     ].join(', ');
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -138,9 +140,7 @@ class NotUpdatedNotice extends StatelessWidget {
         border: Border(left: BorderSide(color: CnvColors.red, width: 3)),
       ),
       child: Text(
-        "⚠️ All'ultimo aggiornamento non ha risposto il sito di $names: "
-        '${list.length == 1 ? 'i suoi orari' : 'i loro orari'} potrebbero essere cambiati. '
-        'Controlla sul sito del cinema prima di andare.',
+        tr.sitesNotAnswering(names, list.length),
         style: const TextStyle(fontSize: 13, height: 1.4),
       ),
     );
@@ -157,12 +157,11 @@ class TimePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final place = sala.isEmpty ? 'Sala' : sala;
+    final place = sala.isEmpty ? tr.screen : sala;
     final ends = showEnd && show.end != null;
     return Semantics(
       button: true,
-      label: "Spettacolo delle ${hhmm(show.start)}, $place${ends ? ', finisce verso le ${hhmm(show.end!)}' : ''}${show.originalLanguage ? ', in lingua originale' : ''}"
-          "${show.age != null ? ', dai ${show.age} anni' : ''}: apre la pagina d'acquisto",
+      label: [tr.showLabel(hhmm(show.start), place), if (ends) tr.showLabelEnds(hhmm(show.end!)), if (show.originalLanguage) tr.showLabelOriginal, if (show.age case final age?) tr.showLabelAge(age)].join(', ') + tr.showLabelOpens,
       excludeSemantics: true,
       onTap: show.url.isEmpty ? null : () => openLink(context, show.url),
       child: Material(

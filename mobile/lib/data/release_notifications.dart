@@ -5,6 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'models.dart';
 import 'schedule.dart';
+import '../l10n/tr.dart';
 
 final _rome = _loadRome();
 
@@ -25,7 +26,7 @@ class ReleaseNotice {
   static const prefix = 'cnv-uscite:';
   int get id => int.parse(day.replaceAll('-', ''));
   String get payload => '$prefix${films.map((film) => film.id).join(',')}';
-  String get title => films.length == 1 ? '🎬 Esce oggi: ${films.single.title}' : '🎬 Escono oggi ${films.length} film';
+  String get title => films.length == 1 ? tr.outTodayOne(films.single.title) : tr.outTodayMany(films.length);
   String get body => films.map((film) => film.title).join(', ');
 
   tz.TZDateTime get midnight {

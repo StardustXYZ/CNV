@@ -15,6 +15,7 @@ import '../widgets/poster_glow.dart';
 import '../widgets/vote_buttons.dart';
 import '../widgets/wide.dart';
 import 'cinema_page.dart';
+import '../l10n/tr.dart';
 
 /// One film: poster, data, votes, and the shows still to come on the chosen day, by cinema.
 class FilmPage extends StatefulWidget {
@@ -26,13 +27,13 @@ class FilmPage extends StatefulWidget {
   /// Above the title: since when it is in theaters, when it comes out, or when it left.
   static String statusLine(Film film, List<CinemaRelease> releases, String today, {String? inSalaSince}) {
     final since = inSalaSince ?? (film.inSala ? film.since : null);
-    if (since != null) return 'In sala dal ${longDate(since, today)}';
+    if (since != null) return tr.inCinemasSince(longDate(since, today));
     if (film.inUscita) {
       final first = releases.where((r) => r.date != null).map((r) => r.date!).firstOrNull;
-      return first != null ? 'In uscita dal ${longDate(first, today)}' : 'In uscita, data da definire';
+      return first != null ? tr.comingFrom(longDate(first, today)) : tr.comingTbd;
     }
-    if (film.status == 'uscito' && film.left != null) return 'Uscito dalle sale il ${longDate(film.left!, today)}';
-    if (film.status == 'uscito' && film.since == null) return 'Non è arrivato in sala';
+    if (film.status == 'uscito' && film.left != null) return tr.leftOn(longDate(film.left!, today));
+    if (film.status == 'uscito' && film.since == null) return tr.neverArrived;
     return '';
   }
 
@@ -81,7 +82,7 @@ class _FilmPageState extends State<FilmPage> {
         final elsewhere = [for (final r in releases) if (r.announced) r];
         final days = programme.daysOf(film);
         final status = notHere
-            ? 'Non nei tuoi cinema'
+            ? tr.notInYours
             : FilmPage.statusLine(film, releases, programme.today, inSalaSince: programme.inSalaSince(film));
         _wide = isWide(context);
         // The film: poster, votes, credits and plot
@@ -93,8 +94,8 @@ class _FilmPageState extends State<FilmPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (film.director case final d?) _Credit(label: 'Regia', names: d),
-                  if (film.cast case final c?) _Credit(label: 'Con', names: c),
+                  if (film.director case final d?) _Credit(label: tr.director, names: d),
+                  if (film.cast case final c?) _Credit(label: tr.castWith, names: c),
                   if (film.plot case final p?) PlotText(p),
                 ],
               ),
@@ -111,7 +112,7 @@ class _FilmPageState extends State<FilmPage> {
                   borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
                 ),
                 child: Text(
-                  notHere ? 'Nessuno spettacolo nei tuoi cinema.\nLi scegli in Profilo.' : _noShows(film, programme),
+                  notHere ? tr.noShowsInYours : _noShows(film, programme),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -120,10 +121,10 @@ class _FilmPageState extends State<FilmPage> {
             ..._shows(context, film, programme, days),
           if (elsewhere.isNotEmpty) _block(_elsewhere(data, elsewhere, today, also: days.isNotEmpty)),
           if (_sitePages(data, film, releases) case final pages when pages.isNotEmpty) ...[
-            _block(const SectionTitle('Sui siti dei cinema', margin: EdgeInsets.zero), top: 6, gap: 10),
+            _block(SectionTitle(tr.onCinemaSites, margin: EdgeInsets.zero), top: 6, gap: 10),
             _block(
               Text(
-                'La scheda del film sul sito di ogni cinema che lo proietta o lo annuncia.',
+                tr.onCinemaSitesText,
                 style: CnvText.secondary,
               ),
             ),
@@ -171,11 +172,11 @@ class _FilmPageState extends State<FilmPage> {
                       toolbarHeight: 60,
                       backgroundColor: Colors.transparent,
                       titleSpacing: 0,
-                      title: const Text('Film'),
+                      title: Text(tr.film),
                       actions: [
                         Builder(
                           builder: (context) => IconButton(
-                            tooltip: 'Condividi',
+                            tooltip: tr.share,
                             icon: const Icon(Icons.share_outlined, size: 20),
                             onPressed: () => _share(context, film),
                           ),
@@ -242,7 +243,7 @@ class _FilmPageState extends State<FilmPage> {
                   onPressed: () => openLink(context, _tmdbPage(film)),
                   iconAlignment: IconAlignment.end,
                   icon: const Icon(Icons.open_in_new, size: 15),
-                  label: const Text('Scheda su TMDB'),
+                  label: Text(tr.tmdbPage),
                 ),
             ],
           ),
@@ -258,9 +259,9 @@ class _FilmPageState extends State<FilmPage> {
     final cinemas = programme.showsOn(film, day)!.byCinema.entries.toList()
       ..sort((a, b) => firstStart(a.value).compareTo(firstStart(b.value)));
     return [
-      _block(const SectionTitle('Spettacoli', margin: EdgeInsets.zero), top: 6, gap: 10),
+      _block(SectionTitle(tr.shows, margin: EdgeInsets.zero), top: 6, gap: 10),
       _block(
-        Text("Tocca un orario per aprire la pagina d'acquisto sul sito del cinema.", style: CnvText.secondary),
+        Text(tr.tapTime, style: CnvText.secondary),
       ),
       Padding(
         padding: const EdgeInsets.only(bottom: _gap),
@@ -302,14 +303,14 @@ class _FilmPageState extends State<FilmPage> {
           Expanded(
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: also ? 'In arrivo anche al ' : 'In arrivo al '),
+                TextSpan(text: also ? tr.alsoComingTo : tr.comingTo),
                 for (final (i, r) in releases.indexed) ...[
                   if (i > 0) const TextSpan(text: ', '),
                   TextSpan(
                     text: data.cinemasBySlug[r.cinema]?.nameOnly ?? r.cinema,
                     style: TextStyle(color: CnvColors.text),
                   ),
-                  if (r.date != null) TextSpan(text: ' (dal ${longDate(r.date!, today)})'),
+                  if (r.date != null) TextSpan(text: tr.fromDayBrackets(longDate(r.date!, today))),
                 ],
               ]),
               style: CnvText.body.copyWith(color: CnvColors.textMuted),
@@ -346,9 +347,9 @@ class _FilmPageState extends State<FilmPage> {
     final today = programme.today;
     if (programme.isInSala(film) && film.lastSeen != null) {
       final days = film.event ? data.settings.daysToUscitoEvento : data.settings.daysToUscito;
-      return 'Nessuno spettacolo in programma.\nEsce dalle sale il ${longDate(addDays(film.lastSeen!, days), today)} se non ricompare.';
+      return tr.noShowsLeaving(longDate(addDays(film.lastSeen!, days), today));
     }
-    return 'Nessuno spettacolo in programma.';
+    return tr.noShowsPlanned;
   }
 }
 
@@ -402,7 +403,7 @@ class _PlotTextState extends State<PlotText> {
             TextButton(
               style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
               onPressed: () => setState(() => _open = !_open),
-              child: Text(_open ? 'Meno' : 'Altro'),
+              child: Text(_open ? tr.less : tr.more),
             ),
         ],
       );

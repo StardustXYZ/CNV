@@ -9,14 +9,13 @@ from sqlalchemy.orm import Session
 from app.db.models import Cinema, Film, FilmAnnounced, LeavingGuess
 from app.services.film_status import showing_at
 from app.services.last_days import LeavingFilm, past_pictures, record_leaving
+from app.services.words import DEFAULT, WORDS, words_for
 
 MAX_FILMS = 10  # titles in the text of a notification; the rest is counted ("e altri 3")
 
 MAX_BODY = 300
 
 LAST_DAYS_REPEAT = timedelta(days=7)  # a film announced as leaving is not announced again within a week
-
-WEEKDAYS = ("lun", "mar", "mer", "gio", "ven", "sab", "dom")
 
 MODES = ("all", "v", "off")  # utenti/{uid}.notify: every new film, only my V ones, none
 
@@ -91,7 +90,7 @@ def prepare(db: Session, test: bool = False, today: date | None = None, leaving:
         payload["today"] = today.isoformat()
         payload["every_cinema"] = sorted(slug for (slug,) in db.query(Cinema.slug))
     if test:  # for the accounts without news
-        payload.update(title="CNV", body="Le notifiche funzionano: ti scrivo quando un film nuovo arriva in sala.")
+        payload.update(title="CNV", body={lang: w.test for lang, w in WORDS.items()})
     return payload
 
 
@@ -173,17 +172,22 @@ def _join(titles: list[str]) -> str:
 
 
 def notification_for(
-    payload: dict, votes: dict, mode: str | None, local_releases: dict | None = None
+    payload: dict, votes: dict, mode: str | None, local_releases: dict | None = None, language: str = DEFAULT
 ) -> tuple[str, str] | None:
     """Title and text for one account, or None when it gets nothing.
 
     The films it marked V come first; with "only my V" (mode "v") the others are left out.
+    ``language`` is the one of the phone.
     """
     mode = mode if mode in MODES else "off"  # nobody gets notifications without asking
     if mode == "off" or not payload:
         return None
     # The test message, for who has no news
-    test = (payload.get("title", "CNV"), payload["body"]) if "body" in payload else None
+    test = None
+    if "body" in payload:
+        body = payload["body"]  # one text for each language
+        test = (payload.get("title", "CNV"), body.get(language, body[DEFAULT]))
+    w = words_for(language)
     films = payload.get("films") or []
     if local_releases:
         # Un rinvio o un ritorno in sala deve ancora arrivare via Firebase.
@@ -195,49 +199,50 @@ def notification_for(
     others = [f["title"] for f in films if votes.get(str(f["id"])) != "V"]
     listed = others[: max(0, MAX_FILMS - len(wanted))]
     more = len(others) - len(listed)
-    rest = (f" e altri {more}" if listed else f"altri {more}") if more else ""
+    rest = (w.and_others if listed else w.others).format(n=more) if more else ""
     out_today = {f["title"] for f in films if f.get("today")}
 
     def one(title: str, new: bool) -> str:
-        return f"🎬 Esce oggi: {title}" if title in out_today else (f"🎬 Nuovo in sala: {title}" if new else f"🎬 In sala: {title}")
+        return (w.out_today if title in out_today else w.new if new else w.showing).format(title=title)
 
     if wanted:
-        title = one(wanted[0], new=False) if len(wanted) == 1 else f"🎬 In sala {len(wanted)} film che volevi vedere"
+        title = one(wanted[0], new=False) if len(wanted) == 1 else w.showing_wanted.format(n=len(wanted))
         body = _join(wanted)
         if mode == "all" and others:
-            body += f" · e anche: {_join(listed)}{rest}"
+            body += f"{w.also}{_join(listed)}{rest}"
     elif mode == "v":
         return test
     else:
-        title = one(others[0], new=True) if len(films) == 1 else f"🎬 {len(films)} film nuovi in sala"
+        title = one(others[0], new=True) if len(films) == 1 else w.new_films.format(n=len(films))
         body = _join(listed) + rest
     if len(body) > MAX_BODY:
         body = body[: MAX_BODY - 1].rstrip(", ") + "…"
     return title, body
 
 
-def last_days_notification(payload: dict, votes: dict, wanted: bool) -> tuple[str, str] | None:
+def last_days_notification(payload: dict, votes: dict, wanted: bool, language: str = DEFAULT) -> tuple[str, str] | None:
     """Title and text of the "ultimi giorni" notice for one account (only its V films), or None."""
     films = [f for f in payload.get("last_days") or [] if votes.get(str(f["id"])) == "V"]
     if not wanted or not films:
         return None
     today = date.fromisoformat(payload.get("today") or date.today().isoformat())
+    w = words_for(language)
 
     def until(f: dict) -> str:
         day = date.fromisoformat(f["last_day"])
         if day <= today:
-            return "ultimo giorno oggi"
+            return w.last_day_today
         if day == today + timedelta(days=1):
-            return "fino a domani"
-        return f"fino a {WEEKDAYS[day.weekday()]} {day.day}/{day.month}"
+            return w.until_tomorrow
+        return w.until.format(day=f"{w.weekdays[day.weekday()]} {day.day}/{day.month}")
 
     if len(films) == 1:
         f = films[0]
         last = date.fromisoformat(f["last_day"]) <= today
-        title = f"⏳ Ultimo giorno: {f['title']}" if last else f"⏳ Ultimi giorni: {f['title']}"
-        body = "Oggi è l'ultimo giorno in sala." if last else f"In sala {until(f)}."
+        title = (w.last_day if last else w.last_days).format(title=f["title"])
+        body = w.last_day_text if last else w.last_days_text.format(until=until(f))
     else:
-        title = f"⏳ Ultimi giorni per {len(films)} film che volevi vedere"
+        title = w.last_days_films.format(n=len(films))
         body = ", ".join(f"{f['title']} ({until(f)})" for f in films)
     if len(body) > MAX_BODY:
         body = body[: MAX_BODY - 1].rstrip(", ") + "…"
