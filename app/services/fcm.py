@@ -10,6 +10,10 @@ from app.services.words import DEFAULT
 
 TTL_FCM = timedelta(hours=12)  # a phone switched off for longer gets nothing: by then the news is old
 
+MAX_PHONES = 20  # per account: the rules cannot count the documents, so the limit is here
+
+BATCH = 500  # the most messages Firebase takes in one call: with one more it sends none
+
 RETRY = "da_rimandare"  # utenti/{uid}/da_rimandare: the notices a phone did not get
 
 REQUESTS = "richieste"  # utenti/{uid}/richieste: the cinemas asked for with "Manca un cinema?"
@@ -70,9 +74,11 @@ class FirebaseClient:
         return user.email, bool(user.email_verified)
 
     def devices(self, uid: str) -> list[tuple[str, str, dict, str]]:
-        """(name, token, releases it announces by itself, language) of each phone."""
+        """(name, token, releases it announces by itself, language) of each phone: the
+        ``MAX_PHONES`` seen last, so that one account cannot use up the free reads of all."""
         devices = []
-        for snap in self._db.collection(f"utenti/{uid}/telefoni").stream():
+        phones = self._db.collection(f"utenti/{uid}/telefoni").order_by("updated", direction="DESCENDING")
+        for snap in phones.limit(MAX_PHONES).stream():
             phone = snap.to_dict() or {}
             devices.append((snap.id, phone.get("token", ""), phone.get("localReleases", {}), phone.get("lang") or DEFAULT))
         return devices
@@ -116,9 +122,11 @@ class FirebaseClient:
             )
             for token in tokens
         ]
-        result = messaging.send_each(messages, app=self._app)
+        responses = []
+        for start in range(0, len(messages), BATCH):
+            responses += messaging.send_each(messages[start : start + BATCH], app=self._app).responses
         outcome: list[str | None] = []
-        for response in result.responses:
+        for response in responses:
             err = response.exception
             if err is None:
                 outcome.append(None)

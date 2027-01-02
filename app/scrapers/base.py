@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 import asyncio
 from dataclasses import dataclass, field
 from datetime import date, time
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -13,6 +14,18 @@ import httpx
 DEFAULT_USER_AGENT = "CNV/1.2 (app con gli orari dei cinema di Cosenza; +https://stardustxyz.github.io/CNV/privacy.html)"
 DEFAULT_TIMEOUT = 15.0
 RETRY_DELAY = 30.0  # seconds before asking again a site that did not answer
+
+
+def web_link(url: str | None) -> str:
+    """The link if it is a page of the web, otherwise "": the app opens what the cinemas' sites
+    give, and a site tampered with could give ``javascript:`` or ``intent:``."""
+    url = (url or "").strip()
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return ""
+    readable = url.isprintable() and " " not in url
+    return url if readable and parts.scheme in ("http", "https") and parts.hostname else ""
 
 
 @dataclass
@@ -28,6 +41,9 @@ class ShowtimeData:
     source_url: str = ""  # URL of the movie details sheet
     booking_url: str = ""  # page where this screening can be bought, if the site has one
 
+    def __post_init__(self) -> None:
+        self.source_url, self.booking_url = web_link(self.source_url), web_link(self.booking_url)
+
 
 @dataclass
 class ComingSoonData:
@@ -38,6 +54,9 @@ class ComingSoonData:
     release_date: date | None = None  # release or preview date if known
     tags: list[str] = field(default_factory=list)
     source_url: str = ""  # URL of the movie details sheet
+
+    def __post_init__(self) -> None:
+        self.source_url = web_link(self.source_url)
 
 
 class BaseScraper(ABC):

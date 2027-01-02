@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup, up to Android 11: votes and choices move to a new phone.
+     Not the code of this phone: with the same one on two phones, only the last would get the
+     notifications (lib/data/notifications.dart). -->
+<full-backup-content>
+    <exclude domain="file" path="telefono.txt" />
+    <exclude domain="file" path="codice-da-annullare.txt" />
+</full-backup-content>

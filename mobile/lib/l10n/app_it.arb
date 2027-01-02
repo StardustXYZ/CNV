@@ -836,7 +836,7 @@
       }
     }
   },
-  "privacyNoAccount": "I voti, i film visti e quello che hai portato su Letterboxd restano solo {where}. CNV scarica i programmi dei cinema e le locandine (da TMDB), ma non manda niente di tuo.",
+  "privacyNoAccount": "I voti, i film visti e quello che hai portato su Letterboxd restano {where}. Se su Android è attivo il backup di Google, una copia può finire anche nel tuo account Google. CNV scarica i programmi dei cinema e le locandine. Per scaricarli si collega a GitHub e a TMDB, che come ogni sito vedono l’indirizzo IP del tuo dispositivo. CNV non manda loro i tuoi voti né altri tuoi dati.",
   "@privacyNoAccount": {
     "placeholders": {
       "where": {
@@ -869,7 +869,7 @@
   "privacyWho": "Nell’app nessun altro: ogni account legge e scrive solo i suoi dati. Chi gestisce CNV ha però accesso alla console di Firebase, dove i dati si potrebbero vedere: non li guarda, non li condivide e non li usa per altro. Fanno eccezione le richieste di “Manca un cinema?” (nome, paese e link): chi gestisce CNV le legge per decidere quali cinema aggiungere, senza guardare chi le ha mandate.",
   "privacyNotifications": "Se attivi le notifiche dei film nuovi, su Android CNV programma “Esce oggi” per la mezzanotte del primo spettacolo. Per evitare doppioni salva su Firebase, per ogni telefono, i codici dei film e le date degli avvisi programmati. Il programma su GitHub legge questi dati, le tue scelte, i tuoi voti e i codici dei telefoni. Ti manda le altre novità e, se li hai chiesti, gli ultimi giorni dei film che vuoi vedere. Non salva questi dati altrove e non scrive nel registro né la tua email né i tuoi voti.",
   "privacyNotTitle": "Cosa non fa",
-  "privacyNot": "Niente pubblicità, niente statistiche su come usi l’app, niente dati venduti o dati a terzi oltre a Google (Firebase) e GitHub, che servono per far funzionare account e notifiche, e a OpenStreetMap per la mappa.",
+  "privacyNot": "Niente pubblicità, niente statistiche su come usi l’app, niente dati venduti o dati a terzi oltre a Google (Firebase) e GitHub, che servono per far funzionare account, notifiche e programmi dei cinema, a TMDB per le locandine e a OpenStreetMap per la mappa.",
   "privacyDeleteTitle": "Cancellare i dati",
   "privacyDelete": "In Profilo → Impostazioni, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i cinema chiesti, i telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub lo cancella, di solito entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina {delete}. Eliminando l’account da qui, i suoi voti spariscono anche {where}; su altri dispositivi restano finché non {web}. Senza account basta {how}. Questa informativa è anche sul web: {page}.",
   "@privacyDelete": {

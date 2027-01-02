@@ -9,7 +9,8 @@ Se aggiungi una di queste cose, le risposte cambiano.
 
 1. Nome ed email di contatto sono già in `mobile/web/privacy.html` e `mobile/web/elimina-account.html`
    (28 dicembre 2026), anche in inglese (`privacy-en.html`, `elimina-account-en.html`). Il nome deve essere lo stesso dell'account Google Play.
-2. Dopo il prossimo giro notturno le pagine sono online:
+2. L'AAB si crea con `flutter build appbundle --release --dart-define=CNV_STORE=true`: senza, la build si ferma.
+   Dopo il prossimo giro notturno le pagine sono online:
    - Privacy: `https://stardustxyz.github.io/CNV/privacy.html`
    - Eliminazione account: `https://stardustxyz.github.io/CNV/elimina-account.html`
 3. Usa questi due indirizzi nelle console (Play: "Norme sulla privacy" e "Eliminazione dell'account";
@@ -40,7 +41,14 @@ Se aggiungi una di queste cose, le risposte cambiano.
 finanziari, salute.
 
 Nota: la scelta delle notifiche ("tutti i film", "solo i V", "ultimi giorni"), come quella dei cinema seguiti, è un'impostazione
-dell'account: rientra nei contenuti dell'utente, non serve un tipo a parte.
+dell'account: rientra nei contenuti dell'utente, non serve un tipo a parte. Lo stesso per i codici dei film e le date
+degli avvisi programmati (`localReleases`), salvati accanto al codice del telefono.
+
+Nota: GitHub (dati e sito), TMDB (locandine) e OpenStreetMap (mappa) vedono l'indirizzo IP, come ogni sito. È scritto
+nella privacy. CNV non lo legge, non lo salva e non ne ricava la posizione. Al momento dell'invio rileggi nella console
+la definizione di "Posizione approssimativa", che parla anche di posizione ricavata dall'IP.
+
+Nota: il backup di Android copia voti e scelte nell'account Google dell'utente. Il codice del telefono ne resta fuori.
 
 **Posizione: perché non si spunta.** L'app chiede solo il permesso approssimativo (`ACCESS_COARSE_LOCATION`),
 legge la posizione dopo il tocco su "Usa la mia posizione" o, per chi sceglie l'ordine per distanza, quando si apre "I miei cinema", e la usa sul telefono per ordinare i cinema. Non la

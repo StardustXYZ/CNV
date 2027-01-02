@@ -7,7 +7,7 @@ import pytest
 
 from app.config import CinemaConfig
 from app.db.models import Cinema, DailySnapshot, Film, FilmAnnounced, Showtime, SyncRun
-from app.scrapers.base import ShowtimeData
+from app.scrapers.base import ComingSoonData, ShowtimeData
 from app.services.film_status import is_event_film
 from app.services.sync import SyncResult, run_sync
 from app.services.titles import normalize_title
@@ -189,7 +189,8 @@ async def test_scenario_sparizione_definitiva_7_giorni(db):
     # Missing from Day 2 to Day 7 (6 days missing -> still in_sala)
     for day_num in range(2, 8):
         current_d = date(2026, 10, day_num)
-        other_shows = [ShowtimeData(cinema="andromeda", raw_title="Altro Film", date=current_d, time=time(18, 0))]
+        # Two shows: a single one, against the six still to come, would be taken for a broken site
+        other_shows = [ShowtimeData(cinema="andromeda", raw_title="Altro Film", date=current_d, time=time(h, 0)) for h in (18, 21)]
         await run_sync(db, as_of_date=current_d, cinemas=cinemas, scraper_results={"andromeda": other_shows})
         db.refresh(film)
         assert film.status == "in_sala"
@@ -925,6 +926,45 @@ async def test_zero_shows_with_shows_still_scheduled_is_an_anomaly(db):
     assert "ne erano in programma 1" in res.errors["andromeda"]
     assert db.query(Showtime).count() == 1  # nothing removed from a page that looks broken
     assert db.query(Film).one().status == "in_uscita"
+
+
+def _evenings(title, first, count):
+    return [ShowtimeData("andromeda", title, first + timedelta(days=i), time(21, 0)) for i in range(count)]
+
+
+@pytest.mark.asyncio
+async def test_hardly_any_shows_left_of_many_is_an_anomaly(db):
+    await _sync_day(db, date(2026, 10, 20), _evenings("CLAYFACE", date(2026, 10, 21), 9))
+
+    res = await _sync_day(db, date(2026, 10, 21), _evenings("MENU", date(2026, 10, 21), 2))
+    assert "2 spettacoli" in res.errors["andromeda"] and "ne erano in programma 9" in res.errors["andromeda"]
+    assert db.query(Showtime).count() == 9  # the good ones stay, the wrong ones do not come in
+    assert db.query(SyncRun).order_by(SyncRun.id.desc()).first().status == "drop_anomaly"
+
+    res = await _sync_day(db, date(2026, 10, 22), _evenings("CLAYFACE", date(2026, 10, 22), 8))
+    assert not res.errors  # the site is back
+
+
+@pytest.mark.asyncio
+async def test_fewer_shows_are_believed_when_it_can_be_true(db):
+    await _sync_day(db, date(2026, 10, 20), _evenings("CLAYFACE", date(2026, 10, 21), 8))
+    res = await _sync_day(db, date(2026, 10, 20), _evenings("CLAYFACE", date(2026, 10, 21), 2))  # a quarter
+    assert not res.errors and db.query(Showtime).count() == 2
+    await _sync_day(db, date(2026, 10, 20), _evenings("CLAYFACE", date(2026, 10, 21), 4))
+    res = await _sync_day(db, date(2026, 10, 20), _evenings("CLAYFACE", date(2026, 10, 21), 1)[:1])  # few from the start
+    assert not res.errors
+
+
+@pytest.mark.parametrize("url, kept", [
+    ("https://x.it/film?id=1&d=2", True), ("http://x.it/", True), (" https://x.it/a ", True),
+    ("javascript:alert(1)", False), ("intent://x#Intent;end", False), ("/film/1", False), ("https://", False),
+    ("https://x.it/a\nb", False), ("https://[x", False), ("", False),
+])
+def test_only_links_of_the_web_come_in_from_the_sites(url, kept):
+    expected = url.strip() if kept else ""
+    show = ShowtimeData("a", "F", date(2026, 10, 1), time(21, 0), source_url=url, booking_url=url)
+    assert (show.source_url, show.booking_url) == (expected, expected)
+    assert ComingSoonData("a", "F", source_url=url).source_url == expected
 
 
 @pytest.mark.asyncio

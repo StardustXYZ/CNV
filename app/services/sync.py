@@ -27,8 +27,10 @@ from app.services.tmdb_search import MatchReport
 
 logger = logging.getLogger(__name__)
 
-
-logger = logging.getLogger(__name__)
+# A page that gives less than a quarter of the shows still to come looks broken. Over the 141
+# runs up to 2 January 2027 no cinema ever went below half of the run before.
+DROP_FROM = 5  # with fewer shows to come, losing most of them is normal
+DROP_TO = 0.25
 
 
 @dataclass
@@ -133,23 +135,21 @@ def _judge_cinemas(
             continue
 
         items = fetched[cfg.slug]
-        # Anomaly: 0 showtimes from a cinema that had shows still to come. A cinema with
-        # no upcoming shows that returns 0 is simply closed (e.g. summer), not broken.
-        upcoming_count = (
-            sum(
-                1
-                for show in db.query(Showtime).filter(Showtime.cinema_id == cinema.id, Showtime.date >= local_now.date())
-                if show_datetime(show.date, show.time) >= local_now
-            )
-            if not items
-            else 0
+        # Anomaly: no showtimes, or hardly any, from a cinema that had shows still to come. A cinema
+        # with no upcoming shows that returns 0 is simply closed (e.g. summer), not broken.
+        upcoming_count = sum(
+            1
+            for show in db.query(Showtime).filter(Showtime.cinema_id == cinema.id, Showtime.date >= local_now.date())
+            if show_datetime(show.date, show.time) >= local_now
         )
-        if upcoming_count:
-            err_msg = f"0 spettacoli restituiti in modo anomalo (ne erano in programma {upcoming_count})"
+        listed = sum(1 for item in items if show_datetime(item.date, item.time) >= local_now)
+        dropped = upcoming_count >= DROP_FROM and listed < upcoming_count * DROP_TO
+        if (upcoming_count and not items) or dropped:
+            err_msg = f"{listed} spettacoli restituiti in modo anomalo (ne erano in programma {upcoming_count})"
             logger.error("Cinema %s (%s): %s", cfg.name, cfg.slug, err_msg)
             failed_cinema_slugs.add(cfg.slug)
             sync_errors[cfg.slug] = err_msg
-            db.add(SyncRun(sync_date=today, cinema_id=cinema.id, status="empty_anomaly", error_message=err_msg, created_at=now))
+            db.add(SyncRun(sync_date=today, cinema_id=cinema.id, status="drop_anomaly" if items else "empty_anomaly", error_message=err_msg, created_at=now))
             continue
 
         scraped_data[cfg.slug] = items

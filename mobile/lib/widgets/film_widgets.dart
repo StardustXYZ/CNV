@@ -15,7 +15,7 @@ import '../l10n/tr.dart';
 /// Opens a cinema's page (where to buy the ticket) in the browser.
 Future<void> openLink(BuildContext context, String url) async {
   final uri = Uri.tryParse(url);
-  final opened = uri != null && uri.hasScheme && await launchUrl(uri, mode: LaunchMode.externalApplication);
+  final opened = uri != null && (uri.isScheme('https') || uri.isScheme('http')) && await launchUrl(uri, mode: LaunchMode.externalApplication);
   if (!opened && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.cinemaPageFailed)));
   }

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import sys
+from types import SimpleNamespace
 
 from datetime import date, time, timedelta
 
 from app import push
 from app.db.models import Cinema, Film, FilmAnnounced, LeavingGuess, Showtime
+from app.services import fcm
 
 
 DAY = date(2026, 11, 26)
@@ -701,3 +703,59 @@ def test_every_language_of_the_app_has_its_notifications():
 
     texts = Path(__file__).parent.parent / "mobile" / "lib" / "l10n"
     assert {p.stem.removeprefix("app_") for p in texts.glob("app_*.arb")} == set(WORDS)
+
+
+# ------------------------------------------------------------------ il client vero, con Firebase finto
+
+
+def _client(monkeypatch, phones=()):
+    """FirebaseClient without the library, which is installed only on GitHub."""
+    calls = []
+
+    class Gone(Exception):
+        pass
+
+    def send_each(messages, app):
+        if len(messages) > 500:
+            raise ValueError("messages must not contain more than 500 elements.")
+        calls.append(len(messages))
+        return SimpleNamespace(responses=[SimpleNamespace(exception=Gone() if m.token == "via" else None) for m in messages])
+
+    messaging = SimpleNamespace(
+        Message=SimpleNamespace, Notification=SimpleNamespace, AndroidConfig=SimpleNamespace,
+        AndroidNotification=SimpleNamespace, send_each=send_each, UnregisteredError=Gone, SenderIdMismatchError=Gone)
+    exceptions = SimpleNamespace(InvalidArgumentError=Gone)
+    monkeypatch.setitem(sys.modules, "firebase_admin", SimpleNamespace(messaging=messaging, exceptions=exceptions))
+
+    class Query:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def order_by(self, field, direction):
+            return Query(sorted(self.rows, key=lambda r: r[1][field], reverse=direction == "DESCENDING"))
+
+        def limit(self, count):
+            return Query(self.rows[:count])
+
+        def stream(self):
+            return [SimpleNamespace(id=name, to_dict=lambda row=row: row) for name, row in self.rows]
+
+    client = object.__new__(fcm.FirebaseClient)
+    client._app, client._db = None, SimpleNamespace(collection=lambda path: Query(list(phones)))
+    return client, calls
+
+
+def test_more_than_500_phones_are_sent_in_groups(monkeypatch):
+    client, calls = _client(monkeypatch)
+    tokens = [f"tok-{i}" for i in range(1201)]
+    tokens[700] = "via"
+    outcomes = client.send(tokens, "Titolo", "Testo")
+    assert calls == [500, 500, 201]
+    assert len(outcomes) == 1201 and [i for i, o in enumerate(outcomes) if o] == [700]  # each answer to its phone
+    assert client.send([], "Titolo", "Testo") == []
+
+
+def test_only_the_latest_phones_of_an_account_count(monkeypatch):
+    phones = [(f"telefono-{i}", {"token": f"tok-{i}", "updated": i}) for i in range(50)]
+    client, _ = _client(monkeypatch, phones)
+    assert [name for name, *_ in client.devices("amico")] == [f"telefono-{i}" for i in range(49, 29, -1)]

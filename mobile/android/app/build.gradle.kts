@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -55,7 +56,16 @@ android {
     }
 }
 
+// Google Play forbids an app that updates itself from elsewhere: the bundle for the store needs
+// --dart-define=CNV_STORE=true, which turns off the updates from GitHub (lib/data/updates.dart).
+// Flutter passes each define in base64, with commas between them.
+val forStore = (findProperty("dart-defines") as String?).orEmpty().split(",").filter { it.isNotEmpty() }
+    .any { String(Base64.getDecoder().decode(it)) == "CNV_STORE=true" }
+
 gradle.taskGraph.whenReady {
+    if (!forStore && allTasks.any { it.project == project && it.name == "bundleRelease" }) {
+        throw GradleException("Per il Play Store serve: flutter build appbundle --release --dart-define=CNV_STORE=true")
+    }
     val release = allTasks.any { it.project == project && it.name in listOf("packageRelease", "bundleRelease") }
     if (release && !hasReleaseKey) {
         throw GradleException("Manca la chiave di firma: completa android/key.properties (vedi key.properties.example).")

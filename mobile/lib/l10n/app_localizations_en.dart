@@ -1227,7 +1227,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String privacyNoAccount(Object where) {
-    return 'Your votes, the films you’ve seen and what you took to Letterboxd stay only $where. CNV downloads the cinemas’ programmes and the posters (from TMDB), but sends nothing of yours.';
+    return 'Your votes, the films you’ve seen and what you took to Letterboxd stay $where. If Google’s backup is on in Android, a copy may also be kept in your Google account. CNV downloads the cinemas’ programmes and the posters. To download them it connects to GitHub and TMDB, which like any website see your device’s IP address. CNV doesn’t send them your votes or any other data of yours.';
   }
 
   @override
@@ -1262,7 +1262,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyNot =>
-      'No ads, no statistics on how you use the app, no data sold or given to third parties other than Google (Firebase) and GitHub, which make accounts and notifications work, and OpenStreetMap for the map.';
+      'No ads, no statistics on how you use the app, no data sold or given to third parties other than Google (Firebase) and GitHub, which make accounts, notifications and the cinemas’ programmes work, TMDB for the posters and OpenStreetMap for the map.';
 
   @override
   String get privacyDeleteTitle => 'Deleting your data';

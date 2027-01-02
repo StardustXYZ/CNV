@@ -2051,7 +2051,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyNoAccount.
   ///
   /// In it, this message translates to:
-  /// **'I voti, i film visti e quello che hai portato su Letterboxd restano solo {where}. CNV scarica i programmi dei cinema e le locandine (da TMDB), ma non manda niente di tuo.'**
+  /// **'I voti, i film visti e quello che hai portato su Letterboxd restano {where}. Se su Android è attivo il backup di Google, una copia può finire anche nel tuo account Google. CNV scarica i programmi dei cinema e le locandine. Per scaricarli si collega a GitHub e a TMDB, che come ogni sito vedono l’indirizzo IP del tuo dispositivo. CNV non manda loro i tuoi voti né altri tuoi dati.'**
   String privacyNoAccount(Object where);
 
   /// No description provided for @privacyPositionTitle.
@@ -2105,7 +2105,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyNot.
   ///
   /// In it, this message translates to:
-  /// **'Niente pubblicità, niente statistiche su come usi l’app, niente dati venduti o dati a terzi oltre a Google (Firebase) e GitHub, che servono per far funzionare account e notifiche, e a OpenStreetMap per la mappa.'**
+  /// **'Niente pubblicità, niente statistiche su come usi l’app, niente dati venduti o dati a terzi oltre a Google (Firebase) e GitHub, che servono per far funzionare account, notifiche e programmi dei cinema, a TMDB per le locandine e a OpenStreetMap per la mappa.'**
   String get privacyNot;
 
   /// No description provided for @privacyDeleteTitle.

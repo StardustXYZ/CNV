@@ -1,6 +1,6 @@
 """Tell who runs CNV when a cinema stops giving its programme.
 
-A site that fails, or answers with no films while it had some to come, does not stop the
+A site that fails, or answers with no films (or hardly any) while it had some to come, does not stop the
 nightly update: the shows of the last good reading stay (app/services/sync.py). This runs at
 the end, when the data is already published: it writes how each cinema went in the summary
 of the GitHub run, and fails when one has just gone wrong ``ALERT_AT_RUN`` times in a row, so
@@ -25,7 +25,7 @@ from app.db.models import Cinema, SyncRun
 
 ALERT_AT_RUN = 2  # a site down for an hour is not a fault
 
-OUTCOMES = {"ok": "letto", "empty_anomaly": "zero film", "error": "sito non letto"}
+OUTCOMES = {"ok": "letto", "empty_anomaly": "zero film", "drop_anomaly": "quasi zero spettacoli", "error": "sito non letto"}
 
 
 @dataclass

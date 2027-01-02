@@ -297,7 +297,7 @@ class SyncRun(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     sync_date: Mapped[date] = mapped_column(Date, index=True)
     cinema_id: Mapped[int] = mapped_column(ForeignKey("cinemas.id"), index=True)
-    status: Mapped[str] = mapped_column(String(50))  # "ok", "error", "empty_anomaly"
+    status: Mapped[str] = mapped_column(String(50))  # "ok", "error", "empty_anomaly", "drop_anomaly"
     showtimes_count: Mapped[int] = mapped_column(Integer, default=0)
     error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utc_now)
