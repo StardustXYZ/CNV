@@ -19,7 +19,7 @@ import 'cinema_sync_test.dart' show FakeCinemaCloud, FakeCinemaRemote;
 import 'personal_test.dart' show MemoryPersonal;
 import 'programme_test.dart' show sample;
 import 'sync_test.dart' show FakeCloud, FakeRemote;
-import 'widget_test.dart' show storeWith;
+import 'widget_test.dart' show openSettings, storeWith;
 
 /// The requests of an account, as the rules keep them: ids from 1 to 10, never overwritten.
 class FakeRequests implements RequestRemote {
@@ -219,6 +219,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
       await tester.pumpAndSettle();
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
@@ -355,6 +356,7 @@ void main() {
       expect(find.text('CAPO'), findsOneWidget);
       expect(find.text('capo@gmail.com'), findsOneWidget);
       expect(find.byType(StatusNote), findsNothing); // all is well: nothing to say
+      await openSettings(tester);
       await tester.ensureVisible(find.text('TMDB, siti dei cinema, licenze'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('TMDB, siti dei cinema, licenze'));
@@ -368,6 +370,7 @@ void main() {
       expect(find.text('Codice utente: capo'), findsNothing);
       expect(find.textContaining('ammessi'), findsNothing);
 
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Esci'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Esci'));
@@ -386,6 +389,7 @@ void main() {
       await account.signInWithGoogle();
       await tester.pumpAndSettle();
       expect(personal.belongsTo('capo'), isTrue);
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Esci'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Esci'));
@@ -444,6 +448,7 @@ void main() {
       await openProfilo(tester, account: account, personal: personal);
       await account.signInWithGoogle();
       await tester.pumpAndSettle();
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
@@ -467,6 +472,7 @@ void main() {
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
       backend.cloud.docs['capo'] = {'votes': {'1': 'V'}};
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
@@ -484,6 +490,7 @@ void main() {
       expect(find.textContaining('Non si può annullare'), findsNothing);
       expect(backend.deleted, isEmpty);
 
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
@@ -503,6 +510,7 @@ void main() {
       await tester.tap(find.text('Accedi con Google'));
       await tester.pumpAndSettle();
       backend.needsRecentLogin = true;
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
@@ -526,6 +534,7 @@ void main() {
       await tester.pumpAndSettle();
       backend.needsRecentLogin = true;
 
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));
@@ -538,6 +547,7 @@ void main() {
       expect(backend.deleted, isEmpty);
       expect(find.text('Account eliminato.'), findsNothing);
 
+      await openSettings(tester);
       await tester.ensureVisible(find.text('Elimina l’account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elimina l’account'));

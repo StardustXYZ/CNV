@@ -11,7 +11,7 @@ import 'package:cnv/main.dart';
 import 'package:cnv/pages/film_page.dart';
 
 import 'programme_test.dart' show sample;
-import 'widget_test.dart' show FakeRepository, phoneView;
+import 'widget_test.dart' show openProfileList, openSettings, FakeRepository, phoneView;
 
 /// Wednesday 23/12/2026, made just after midnight. Out today at the Garden, on the 25th at
 /// the Citrigno and at the Andromeda; another film only at the Garden.
@@ -201,6 +201,7 @@ void main() {
       final store = await open(tester);
       expect(find.text('HOPE'), findsOneWidget);
       await page(tester, 'Profilo');
+      await openSettings(tester);
       // The arrows are in a column, with or without a value before them
       final arrows = [for (final e in find.byIcon(Icons.chevron_right).evaluate()) tester.getCenter(find.byWidget(e.widget)).dx];
       expect(arrows.toSet().length, 1, reason: '$arrows');
@@ -218,6 +219,8 @@ void main() {
       expect(store.myCinemas.hidden, {'garden'});
       expect(find.text('1 su 2'), findsOneWidget);
 
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
       await page(tester, 'In sala');
       expect(find.text('CLAYFACE'), findsOneWidget);
       expect(find.text('HOPE'), findsNothing);
@@ -227,7 +230,7 @@ void main() {
     testWidgets('a V only in a cinema off is in Watchlist, and its page says why', (tester) async {
       final store = await open(tester, votes: {2: 'V', 1: 'V'});
       await store.myCinemas.choose({'garden'});
-      await page(tester, 'Watchlist');
+      await openProfileList(tester, 'Watchlist');
       expect(find.bySemanticsLabel(RegExp('non nei tuoi cinema', caseSensitive: false)), findsWidgets);
       expect(find.text('HOPE'), findsOneWidget);
       expect(find.text('CLAYFACE'), findsNothing);
@@ -241,7 +244,7 @@ void main() {
 
     testWidgets('all followed: no extra part in Watchlist', (tester) async {
       await open(tester, votes: {2: 'V'});
-      await page(tester, 'Watchlist');
+      await openProfileList(tester, 'Watchlist');
       expect(find.text('HOPE'), findsNothing);
     });
 

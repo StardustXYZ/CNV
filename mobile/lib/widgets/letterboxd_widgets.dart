@@ -4,6 +4,7 @@ import '../data/models.dart';
 import '../data/personal.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
+import 'film_widgets.dart' show openLink;
 import 'page_parts.dart';
 import 'save_file_io.dart' if (dart.library.js_interop) 'save_file_web.dart';
 import '../l10n/tr.dart';
@@ -35,141 +36,94 @@ Future<bool> confirmImported(BuildContext context) => askConfirm(
       confirm: tr.yesImported,
     );
 
-/// How many films to bring to Letterboxd, and the three steps to do it.
-class ExportSteps extends StatelessWidget {
-  const ExportSteps({
+/// The title of a list of films and, when some go to Letterboxd, the way down to the export.
+class ListHeader extends StatelessWidget {
+  const ListHeader({super.key, required this.title, required this.toExport, required this.onExport});
+
+  final String title;
+  final int toExport;
+  final VoidCallback onExport;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(header: true, child: SectionTitle(title, margin: EdgeInsets.zero)),
+        if (toExport > 0)
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            onPressed: onExport,
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.arrow_downward, size: 16),
+            label: Text(tr.nToExport(toExport)),
+          ),
+      ],
+    );
+  }
+}
+
+/// The export to Letterboxd, small and under the films: the file, the site where to import it, and
+/// "Importati" when it is done.
+class ExportBox extends StatelessWidget {
+  const ExportBox({
     super.key,
-    required this.count,
-    this.label,
-    required this.note,
-    required this.downloadLabel,
-    required this.importNote,
-    this.doneTitle,
+    required this.title,
+    required this.how,
+    required this.site,
     required this.onDownload,
     required this.onImported,
   });
 
-  final int count;
-  final String? label; // "film da esportare" when not given
-  final String note; // which films they are
-  final String downloadLabel;
-  final String importNote; // where to import the file
-  final String? doneTitle; // the last step; "Segnali come esportati" when not given
+  final String title; // how many films, and for what
+  final String how; // where to import the file
+  final String site;
   final VoidCallback onDownload;
   final VoidCallback onImported;
 
   @override
   Widget build(BuildContext context) {
+    final look = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
+      textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600)),
+    );
+    final plain = look.copyWith(
+      foregroundColor: WidgetStatePropertyAll(CnvColors.text),
+      side: WidgetStatePropertyAll(BorderSide(color: CnvColors.border)),
+    );
+    // A long word gets a little smaller instead of being cut
+    Widget words(IconData icon, String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16), const SizedBox(width: 5), Text(text)]),
+    );
+    final buttons = [
+      FilledButton(style: look, onPressed: onDownload, child: words(Icons.download, tr.csvFile)),
+      OutlinedButton(style: plain, onPressed: () => openLink(context, site), child: words(Icons.open_in_new, 'Letterboxd')),
+      OutlinedButton(style: plain, onPressed: onImported, child: words(Icons.check, tr.imported)),
+    ];
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: CnvColors.surface,
+        border: Border.all(color: CnvColors.border),
         borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(title, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
           Row(
             children: [
-              Text('$count', style: CnvText.pageTitle.copyWith(color: CnvColors.accent)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label ?? tr.filmsToExport, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
-                    Text(note, style: CnvText.secondary),
-                  ],
-                ),
-              ),
+              for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: b)],
             ],
           ),
-          Divider(height: 33, thickness: 1, color: CnvColors.border),
-          _Step(
-            number: 1,
-            title: tr.stepDownload,
-            button: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: onDownload,
-              icon: const Icon(Icons.download, size: 19),
-              label: Text(downloadLabel),
-            ),
-          ),
-          _Step(number: 2, title: tr.stepImport, note: importNote),
-          _Step(
-            number: 3,
-            last: true,
-            title: doneTitle ?? tr.markExported,
-            note: tr.stepDoneNote,
-            button: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
-                foregroundColor: CnvColors.text,
-                side: BorderSide(color: CnvColors.border),
-              ),
-              onPressed: onImported,
-              icon: const Icon(Icons.check, size: 19),
-              label: Text(tr.importedThem),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A numbered step, with a line down to the next one.
-class _Step extends StatelessWidget {
-  const _Step({required this.number, required this.title, this.note, this.button, this.last = false});
-
-  final int number;
-  final String title;
-  final String? note;
-  final Widget? button;
-  final bool last;
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: CnvColors.accent, width: 2),
-                ),
-                child: Text(
-                  '$number',
-                  textScaler: TextScaler.noScaling, // it stays in its circle
-                  style: TextStyle(fontSize: 13, height: 1, fontWeight: FontWeight.w700, color: CnvColors.accent),
-                ),
-              ),
-              if (!last)
-                Expanded(
-                  child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 4), color: CnvColors.border),
-                ),
-            ],
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(top: 3, bottom: last ? 0 : 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(title, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
-                  if (note case final n?) Text(n, style: CnvText.secondary),
-                  if (button case final b?) Padding(padding: const EdgeInsets.only(top: 8), child: b),
-                ],
-              ),
-            ),
-          ),
+          const SizedBox(height: 10),
+          Text(how, style: CnvText.small),
         ],
       ),
     );

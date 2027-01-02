@@ -7,11 +7,13 @@ import 'package:cnv/data/personal.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/visti_page.dart';
-import 'package:cnv/pages/watchlist_page.dart';
+import 'package:cnv/pages/account_page.dart';
+import 'package:cnv/pages/profilo_page.dart';
+import 'package:cnv/widgets/page_parts.dart';
 import 'package:cnv/widgets/letterboxd_widgets.dart';
 
 import 'personal_test.dart' show MemoryPersonal;
-import 'widget_test.dart' show storeWith;
+import 'widget_test.dart' show openProfileList, storeWith;
 
 /// Films that left the cinemas, one without TMDB, and some seen ones. Today: 14/11/2026.
 CnvData gone() => CnvData.fromJson({
@@ -119,63 +121,66 @@ void main() {
       addTearDown(tester.view.reset);
       final personal = votes();
       await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(gone(), offline: false)), personal: personal));
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(page)));
-      await tester.pumpAndSettle();
+      await openProfileList(tester, page);
       return personal;
     }
 
-    testWidgets('Watchlist on a PC: the steps on the left, the films on the right', (tester) async {
+    Future<void> onPc(WidgetTester tester, String page) async {
       tester.view.physicalSize = const Size(1400, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(gone(), offline: false)), personal: votes()));
-      await tester.tap(find.text('Watchlist'));
-      await tester.pumpAndSettle();
+      await openProfileList(tester, page);
+    }
 
-      final steps = tester.getCenter(find.text('Scarica CSV per Letterboxd'));
-      final films = tester.getCenter(find.text('DA ESPORTARE'));
-      expect(steps.dx, lessThan(films.dx));
+    testWidgets('Watchlist on a PC: the ticket on the left, the films and then the export on the right', (tester) async {
+      await onPc(tester, 'Watchlist');
+      final ticket = tester.getRect(find.byType(AccountTicket));
+      final films = tester.getRect(find.text('USCITI DALLE SALE'));
+      final export = tester.getRect(find.byType(ExportBox));
+      expect(ticket.right, lessThan(films.left));
+      expect(films.bottom, lessThan(export.top));
       expect(find.text('Già esportati (1)'), findsOneWidget);
     });
 
     testWidgets('Watchlist: the file, the films without TMDB, and the ones already exported', (tester) async {
       final personal = await open(tester, 'Watchlist');
-      final page = find.byType(WatchlistPage);
-      expect(find.descendant(of: page, matching: find.text('DA ESPORTARE')), findsOneWidget);
+      final page = find.byType(ProfiloPage);
+      expect(find.descendant(of: page, matching: find.text('USCITI DALLE SALE')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('OLD, "THE" FILM')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == 'Voglio vederlo')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.textContaining('1 film senza abbinamento TMDB non è nel file')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('Già esportati (1)')), findsOneWidget);
 
-      await tester.tap(find.text('Scarica CSV per Letterboxd'));
+      await tester.tap(find.text('File CSV'));
       await tester.pump();
       expect(shared.single.$1, 'letterboxd_watchlist_2026-11-14.csv');
       expect(shared.single.$2, contains('101,"Old, ""the"" film",2026'));
 
-      await tester.ensureVisible(find.text('Li ho importati'));
-      await tester.tap(find.text('Li ho importati'));
+      await tester.ensureVisible(find.text('Importati'));
+      await tester.tap(find.text('Importati'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sì, importati'));
       await tester.pumpAndSettle();
       expect(personal.exported[1], '2026-11-14');
       expect(find.text('Già esportati (2)'), findsOneWidget);
-      expect(find.text('Scarica CSV per Letterboxd'), findsNothing);
+      expect(find.text('File CSV'), findsNothing);
 
       await tester.tap(find.text('Già esportati (2)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Esporta di nuovo').first);
       await tester.pumpAndSettle();
       expect(personal.exported.containsKey(1), isFalse);
-      expect(find.text('DA ESPORTARE'), findsOneWidget);
+      expect(find.text('USCITI DALLE SALE'), findsOneWidget);
     });
 
     testWidgets('Visti: a day before 2000, from a restored copy, can be corrected', (tester) async {
       final personal = await open(tester, 'Visti');
       await personal.setSeen(2, date: '1999-12-31');
       await tester.pumpAndSettle();
-      final day = find.text('31 dicembre 1999');
+      final day = find.text('31 dic 1999');
       await tester.scrollUntilVisible(day, 300,
-          scrollable: find.descendant(of: find.byType(VistiPage), matching: find.byType(Scrollable)).first);
+          scrollable: find.descendant(of: find.byType(ProfiloPage), matching: find.byType(Scrollable)).first);
       await tester.ensureVisible(day);
       await tester.pumpAndSettle();
       await tester.tap(day);
@@ -183,34 +188,61 @@ void main() {
       expect(find.byType(DatePickerDialog), findsOneWidget);
     });
 
-    testWidgets('Visti on a PC: the statistics on the left, the diary and the films on the right', (tester) async {
-      tester.view.physicalSize = const Size(1400, 1000);
+    testWidgets('Visti on a PC: the ticket on the left; the numbers, the list and the export on the right', (tester) async {
+      await onPc(tester, 'Visti');
+      final ticket = tester.getRect(find.byType(AccountTicket));
+      final stats = tester.getRect(find.byType(SeenStatsView));
+      final list = tester.getRect(find.text('ELENCO'));
+      expect(ticket.right, lessThan(stats.left));
+      expect(stats.bottom, lessThan(list.top));
+      expect(list.bottom, lessThan(tester.getRect(find.byType(ExportBox)).top));
+    });
+
+    testWidgets('a long list: "da esportare" goes down to the export, under the films', (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(gone(), offline: false)), personal: votes()));
-      await tester.tap(find.text('Visti'));
+      final many = CnvData.fromJson({
+        'generated_at': '2026-11-14T03:00+01:00',
+        'cinemas': const [],
+        'films': [
+          for (var i = 1; i <= 120; i++) {'id': i, 'title': 'Film $i', 'status': 'uscito', 'tmdb': 1000 + i},
+        ],
+        'shows': const [],
+        'coming': const [],
+        'settings': const {},
+      });
+      final personal = MemoryPersonal()..votesById = {for (var i = 1; i <= 120; i++) i: 'S'};
+      await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(many, offline: false)), personal: personal));
+      await openProfileList(tester, 'Visti');
+      expect(find.byType(ExportBox), findsNothing); // so far down that it is not built
+      expect(find.byType(CardRow).evaluate().length, lessThan(20));
+      await tester.scrollUntilVisible(find.text('120 da esportare'), 200,
+          scrollable: find.descendant(of: find.byType(ProfiloPage), matching: find.byType(Scrollable)).first);
+      await tester.tap(find.text('120 da esportare'));
       await tester.pumpAndSettle();
-
-      final stats = tester.getCenter(find.text('cinema più frequentato'));
-      final steps = tester.getCenter(find.text('Scarica CSV per il diario'));
-      final list = tester.getCenter(find.text('ELENCO'));
-      expect(stats.dx, lessThan(steps.dx));
-      expect(list.dx, greaterThan(stats.dx));
-      expect(list.dy, greaterThan(steps.dy));
+      expect(find.text('120 film per il diario di Letterboxd').hitTestable(), findsOneWidget);
+      expect(find.text('File CSV').hitTestable(), findsOneWidget);
     });
 
     testWidgets('Visti: statistics, the diary file, and the cinema corrected', (tester) async {
       final personal = await open(tester, 'Visti');
-      final page = find.byType(VistiPage);
-      expect(find.descendant(of: page, matching: find.text('film per il diario')), findsOneWidget);
+      final page = find.byType(ProfiloPage);
+      expect(find.descendant(of: page, matching: find.text('1 film per il diario di Letterboxd')), findsOneWidget);
+      expect(find.text('Per mese'), findsNothing); // the bars are closed
+      await tester.tap(find.text('Statistiche per mese, cinema e genere'));
+      await tester.pumpAndSettle();
+      expect(find.text('Per mese'), findsOneWidget);
+      await tester.tap(find.text('Statistiche per mese, cinema e genere'));
+      await tester.pumpAndSettle();
       expect(find.descendant(of: page, matching: find.byType(SeenStatsView)), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('cinema più frequentato')), findsOneWidget);
 
-      await tester.tap(find.text('Scarica CSV per il diario'));
+      await tester.tap(find.text('File CSV'));
       await tester.pump();
       expect(shared.single.$2, 'tmdbID,Title,Year,WatchedDate\n102,Nebula,2025,2026-11-08\n');
 
-      await tester.scrollUntilVisible(find.text('8 novembre'), 300,
+      await tester.scrollUntilVisible(find.text('8 nov'), 300,
           scrollable: find.descendant(of: page, matching: find.byType(Scrollable)).first);
       final cinema = find.descendant(of: page, matching: find.text('Garden')).last;
       await tester.ensureVisible(cinema);
@@ -235,14 +267,14 @@ void main() {
       expect(personal.seen[2]!.cinema, isNull);
       expect(personal.seen[2]!.date, '2026-11-08');
 
-      await tester.ensureVisible(find.text('Li ho importati'));
+      await tester.ensureVisible(find.text('Importati'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Li ho importati'));
+      await tester.tap(find.text('Importati'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sì, importati'));
       await tester.pumpAndSettle();
       expect(personal.diary[2], '2026-11-14');
-      expect(find.text('Nel diario di Letterboxd'), findsOneWidget);
+      expect(find.text('Già nel diario'), findsOneWidget);
     });
 
     testWidgets('empty pages say when films will appear', (tester) async {
@@ -250,11 +282,9 @@ void main() {
       tester.view.devicePixelRatio = 2.6;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(gone(), offline: false)), personal: MemoryPersonal()));
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Watchlist')));
-      await tester.pumpAndSettle();
+      await openProfileList(tester, 'Watchlist');
       expect(find.textContaining('Nessun film da esportare per ora.'), findsOneWidget);
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Visti')));
-      await tester.pumpAndSettle();
+      await openProfileList(tester, 'Visti');
       expect(find.textContaining('Nessun film visto per ora.'), findsOneWidget);
     });
   });

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,8 +9,6 @@ import 'pages/in_sala_page.dart';
 import 'pages/in_uscita_page.dart';
 import 'pages/profilo_page.dart';
 import 'pages/update_widgets.dart';
-import 'pages/visti_page.dart';
-import 'pages/watchlist_page.dart';
 import 'theme.dart';
 import 'widgets/cinema_motion.dart';
 import 'widgets/cinema_shapes.dart';
@@ -38,16 +37,6 @@ List<CnvPage> get cnvPages => [
     Icons.event,
   ),
   CnvPage(
-    tr.tabWatchlist,
-    Icons.bookmark_outline,
-    Icons.bookmark,
-  ),
-  CnvPage(
-    tr.tabSeen,
-    Icons.visibility_outlined,
-    Icons.visibility,
-  ),
-  CnvPage(
     tr.tabProfile,
     Icons.person_outline,
     Icons.person,
@@ -68,15 +57,19 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
-  late final _pager = PageController(initialPage: _current);
+class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin {
   late final DataStore _store = widget.store;
-  int _current = HomeShell.openPage;
+  final _current = ValueNotifier(HomeShell.openPage); // only the menu follows it: the pages are not built again
+  late final _pager = PageController(initialPage: _current.value);
+  late final _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 160), value: 1);
+  late final _light = Tween(begin: 0.25, end: 1.0).chain(CurveTween(curve: Curves.easeOut)).animate(_fade);
   final _scrollers = List.generate(cnvPages.length, (_) => ScrollController()); // one per page, to go back to the top
 
   @override
   void dispose() {
     _pager.dispose();
+    _fade.dispose();
+    _current.dispose();
     for (final s in _scrollers) {
       s.dispose();
     }
@@ -85,17 +78,19 @@ class _HomeShellState extends State<HomeShell> {
 
   /// A tap on the menu: another page, or (on the one already open) back to the top of it.
   void _onTab(int index) {
-    if (index != _current) return _goTo(index);
+    if (index != _current.value) return _goTo(index);
     final scroller = _scrollers[index];
     if (scroller.hasClients && scroller.offset > 0) {
       scroller.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
     }
   }
 
+  /// Straight to the page: sliding there would go through the ones in between, building them on the
+  /// way and lighting up their icons one after the other.
   void _goTo(int index) {
     HapticFeedback.selectionClick();
-    setState(() => _current = HomeShell.openPage = index);
-    _pager.animateToPage(index, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+    _pager.jumpToPage(index);
+    if (!MediaQuery.disableAnimationsOf(context)) _fade.forward(from: 0);
   }
 
   @override
@@ -109,38 +104,80 @@ class _HomeShellState extends State<HomeShell> {
         final waiting = _store.state == LoadState.error
             ? NoDataMessage(onRetry: _store.refresh, retrying: _store.refreshing)
             : const LoadingMessage();
-        return Title(
-          title: '${cnvPages[_current].label} · CNV',
-          color: CnvColors.background,
+        final pages = [
+          if (ready) InSalaPage(store: _store, scroll: _scrollers[0], onOpenComing: () => _goTo(1)) else waiting,
+          if (ready) InUscitaPage(store: _store, scroll: _scrollers[1]) else waiting,
+          ProfiloPage(store: _store, scroll: _scrollers[2], waiting: waiting),
+        ];
+        return ValueListenableBuilder(
+          valueListenable: _current,
+          builder: (context, current, page) =>
+              Title(title: '${cnvPages[current].label} · CNV', color: CnvColors.background, child: page!),
           child: Scaffold(
             appBar: CnvHeader(
               store: _store,
               tabs: wide
-                  ? WideTabs(labels: [for (final p in cnvPages) p.label], current: _current, onTap: _onTab)
+                  ? ValueListenableBuilder(
+                      valueListenable: _current,
+                      builder: (context, current, _) =>
+                          WideTabs(labels: [for (final p in cnvPages) p.label], current: current, onTap: _onTab),
+                    )
                   : null,
             ),
             body: Column(
               children: [
                 const UpdateBanner(),
                 Expanded(
-                  child: PageView(
-                    controller: _pager,
-                    onPageChanged: (index) => setState(() => _current = HomeShell.openPage = index),
-                    children: [
-                      if (ready) InSalaPage(store: _store, scroll: _scrollers[0], onOpenComing: () => _goTo(1)) else waiting,
-                      if (ready) InUscitaPage(store: _store, scroll: _scrollers[1]) else waiting,
-                      if (ready) WatchlistPage(store: _store, scroll: _scrollers[2]) else waiting,
-                      if (ready) VistiPage(store: _store, scroll: _scrollers[3]) else waiting,
-                      ProfiloPage(store: _store, scroll: _scrollers[4]),
-                    ],
+                  child: FadeTransition(
+                    opacity: _light,
+                    child: PageView(
+                      controller: _pager,
+                      onPageChanged: (index) => _current.value = HomeShell.openPage = index,
+                      children: [
+                        for (final (i, p) in pages.indexed) _KeptPage(index: i, current: _current, child: p),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-            bottomNavigationBar: wide ? null : _BottomMenu(current: _current, onTap: _onTab),
+            bottomNavigationBar: wide
+                ? null
+                : ValueListenableBuilder(
+                    valueListenable: _current,
+                    builder: (context, current, _) => _BottomMenu(current: current, onTap: _onTab),
+                  ),
           ),
         );
       },
+    );
+  }
+}
+
+/// A page that stays ready once opened, so going back to it costs nothing. While another one is open its
+/// animations stand still.
+class _KeptPage extends StatefulWidget {
+  const _KeptPage({required this.index, required this.current, required this.child});
+
+  final int index;
+  final ValueListenable<int> current;
+  final Widget child;
+
+  @override
+  State<_KeptPage> createState() => _KeptPageState();
+}
+
+class _KeptPageState extends State<_KeptPage> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return ValueListenableBuilder(
+      valueListenable: widget.current,
+      builder: (context, current, page) => TickerMode(enabled: current == widget.index, child: page!),
+      child: widget.child,
     );
   }
 }

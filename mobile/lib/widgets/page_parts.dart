@@ -81,6 +81,97 @@ class TitleSearchBar extends StatelessWidget {
   }
 }
 
+/// Two or more views of the same page side by side, with the open one lighter ("Elenco | Calendario").
+class SegmentedChoice<T> extends StatelessWidget {
+  const SegmentedChoice({super.key, required this.options, required this.value, required this.onChanged});
+
+  final List<(T, String, int?)> options; // value, name and, when it helps, how many things it holds
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: CnvColors.surface,
+        borderRadius: BorderRadius.circular(CnvSizes.buttonRadius),
+      ),
+      child: Row(
+        children: [
+          for (final (option, label, count) in options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: option == value,
+                child: Material(
+                  color: option == value ? CnvColors.surface2 : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(9),
+                    onTap: () => onChanged(option),
+                    child: SizedBox(
+                      height: CnvSizes.touchTarget,
+                      child: Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: CnvText.body.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: option == value ? CnvColors.text : CnvColors.textMuted,
+                                ),
+                              ),
+                            ),
+                            if (count != null) ...[
+                              const SizedBox(width: 6),
+                              Text('$count', style: CnvText.body.copyWith(color: CnvColors.textMuted)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One row of a long list drawn as a single card. Each row is a widget of its own, so the page builds
+/// only the ones on the screen.
+class CardRow extends StatelessWidget {
+  const CardRow({super.key, required this.index, required this.count, required this.child});
+
+  final int index;
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const round = Radius.circular(CnvSizes.cardRadius);
+    final first = index == 0, last = index == count - 1;
+    return Material(
+      color: CnvColors.surface,
+      borderRadius: BorderRadius.vertical(top: first ? round : Radius.zero, bottom: last ? round : Radius.zero),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!first) Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: CnvColors.border),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 13, 16, 13), child: child),
+        ],
+      ),
+    );
+  }
+}
+
 /// A page without films: the film reel, a line of text and one more to explain it.
 class EmptyPage extends StatelessWidget {
   const EmptyPage({super.key, required this.text, this.detail});
@@ -376,7 +467,7 @@ class NotificationNotice extends StatelessWidget {
   }
 }
 
-/// A group of rows in Profilo, with its small name above.
+/// A group of rows in the settings, with its small name above.
 class RowGroup extends StatelessWidget {
   const RowGroup({super.key, required this.title, required this.rows});
 
@@ -413,7 +504,7 @@ class RowGroup extends StatelessWidget {
   }
 }
 
-/// What a sheet of Profilo holds: the big title and the content under it.
+/// What a sheet of the settings holds: the big title and the content under it.
 class SheetBody extends StatelessWidget {
   const SheetBody({super.key, required this.title, required this.children});
 

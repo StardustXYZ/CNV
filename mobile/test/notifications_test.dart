@@ -14,7 +14,7 @@ import 'package:cnv/widgets/page_parts.dart';
 import 'account_test.dart' show FakeBackend;
 import 'personal_test.dart' show MemoryPersonal;
 import 'programme_test.dart' show sample;
-import 'widget_test.dart' show storeWith;
+import 'widget_test.dart' show openSettings, storeWith;
 
 /// Android and FCM as the tests want them.
 class FakePush implements PushBackend {
@@ -291,6 +291,7 @@ void main() {
     ));
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
+    await openSettings(tester);
     expect(find.text('Serve l’account'), findsOneWidget); // not signed in: the row asks to
     await tester.tap(find.text('Notifiche'));
     await tester.pumpAndSettle();

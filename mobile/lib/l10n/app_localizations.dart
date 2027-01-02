@@ -806,30 +806,6 @@ abstract class AppLocalizations {
   /// **'Sì, importati'**
   String get yesImported;
 
-  /// No description provided for @stepDownload.
-  ///
-  /// In it, this message translates to:
-  /// **'Scarica il file CSV'**
-  String get stepDownload;
-
-  /// No description provided for @stepImport.
-  ///
-  /// In it, this message translates to:
-  /// **'Importalo su Letterboxd'**
-  String get stepImport;
-
-  /// No description provided for @stepDoneNote.
-  ///
-  /// In it, this message translates to:
-  /// **'Così non finiscono nel prossimo file.'**
-  String get stepDoneNote;
-
-  /// No description provided for @importedThem.
-  ///
-  /// In it, this message translates to:
-  /// **'Li ho importati'**
-  String get importedThem;
-
   /// No description provided for @noTmdbMatch.
   ///
   /// In it, this message translates to:
@@ -1211,7 +1187,7 @@ abstract class AppLocalizations {
   /// No description provided for @noShowsInYours.
   ///
   /// In it, this message translates to:
-  /// **'Nessuno spettacolo nei tuoi cinema.\nLi scegli in Profilo.'**
+  /// **'Nessuno spettacolo nei tuoi cinema.\nLi scegli in Profilo → Impostazioni.'**
   String get noShowsInYours;
 
   /// No description provided for @onCinemaSites.
@@ -1364,34 +1340,10 @@ abstract class AppLocalizations {
   /// **'Pagina di {name}'**
   String pageOf(Object name);
 
-  /// No description provided for @watchlistText.
-  ///
-  /// In it, this message translates to:
-  /// **'Film usciti dalle sale che volevi vedere, da aggiungere alla watchlist di Letterboxd.'**
-  String get watchlistText;
-
-  /// No description provided for @watchlistNote.
-  ///
-  /// In it, this message translates to:
-  /// **'usciti dalle sale, non ancora visti'**
-  String get watchlistNote;
-
-  /// No description provided for @csvForLetterboxd.
-  ///
-  /// In it, this message translates to:
-  /// **'Scarica CSV per Letterboxd'**
-  String get csvForLetterboxd;
-
-  /// No description provided for @watchlistImport.
-  ///
-  /// In it, this message translates to:
-  /// **'Nella tua watchlist, con l’importazione da CSV.'**
-  String get watchlistImport;
-
   /// No description provided for @onlyInOff.
   ///
   /// In it, this message translates to:
-  /// **'Sono solo nei cinema che hai spento in Profilo.'**
+  /// **'Sono solo nei cinema che hai spento in Profilo → Impostazioni.'**
   String get onlyInOff;
 
   /// No description provided for @alreadyExported.
@@ -1424,18 +1376,6 @@ abstract class AppLocalizations {
   /// **'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.'**
   String get nothingToExportText;
 
-  /// No description provided for @toExport.
-  ///
-  /// In it, this message translates to:
-  /// **'Da esportare'**
-  String get toExport;
-
-  /// No description provided for @seenUpper.
-  ///
-  /// In it, this message translates to:
-  /// **'VISTI'**
-  String get seenUpper;
-
   /// No description provided for @noneSeen.
   ///
   /// In it, this message translates to:
@@ -1447,48 +1387,6 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Quando vedi un film al cinema, segnalo con l’occhio.'**
   String get noneSeenText;
-
-  /// No description provided for @seenText.
-  ///
-  /// In it, this message translates to:
-  /// **'I film che hai visto, con giorno e cinema. Da qui vanno nel diario di Letterboxd.'**
-  String get seenText;
-
-  /// No description provided for @filmsForDiary.
-  ///
-  /// In it, this message translates to:
-  /// **'film per il diario'**
-  String get filmsForDiary;
-
-  /// No description provided for @diaryNote.
-  ///
-  /// In it, this message translates to:
-  /// **'con il giorno in cui li hai visti'**
-  String get diaryNote;
-
-  /// No description provided for @csvForDiary.
-  ///
-  /// In it, this message translates to:
-  /// **'Scarica CSV per il diario'**
-  String get csvForDiary;
-
-  /// No description provided for @diaryImport.
-  ///
-  /// In it, this message translates to:
-  /// **'Impostazioni → Importa ed esporta → Importa i tuoi dati.'**
-  String get diaryImport;
-
-  /// No description provided for @markImported.
-  ///
-  /// In it, this message translates to:
-  /// **'Segnali come importati'**
-  String get markImported;
-
-  /// No description provided for @editHere.
-  ///
-  /// In it, this message translates to:
-  /// **'giorno e cinema si correggono qui'**
-  String get editHere;
 
   /// No description provided for @whenSeen.
   ///
@@ -1517,14 +1415,8 @@ abstract class AppLocalizations {
   /// No description provided for @inDiary.
   ///
   /// In it, this message translates to:
-  /// **'Nel diario di Letterboxd'**
+  /// **'Già nel diario'**
   String get inDiary;
-
-  /// No description provided for @inNextFile.
-  ///
-  /// In it, this message translates to:
-  /// **'Nel prossimo file per il diario'**
-  String get inNextFile;
 
   /// No description provided for @noTmdb.
   ///
@@ -1555,12 +1447,6 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Genere più visto'**
   String get topGenre;
-
-  /// No description provided for @statistics.
-  ///
-  /// In it, this message translates to:
-  /// **'Statistiche'**
-  String get statistics;
 
   /// No description provided for @perMonth.
   ///
@@ -1631,7 +1517,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteVotesGone.
   ///
   /// In it, this message translates to:
-  /// **'I voti spariscono anche {where}: se vuoi tenerli, salva prima una copia. La ripristini da Profilo, “Copia dei voti”.'**
+  /// **'I voti spariscono anche {where}: se vuoi tenerli, salva prima una copia. La ripristini da Profilo → Impostazioni, “Copia dei voti”.'**
   String deleteVotesGone(Object where);
 
   /// No description provided for @deleteVotesStay.
@@ -2063,7 +1949,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlyTheirShows.
   ///
   /// In it, this message translates to:
-  /// **'Vedi solo i loro spettacoli. Li cambi quando vuoi in Profilo.'**
+  /// **'Vedi solo i loro spettacoli. Li cambi nelle Impostazioni.'**
   String get onlyTheirShows;
 
   /// No description provided for @offCinemas.
@@ -2231,7 +2117,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyDelete.
   ///
   /// In it, this message translates to:
-  /// **'Nella pagina Profilo, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i cinema chiesti, i telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub lo cancella, di solito entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina {delete}. Eliminando l’account da qui, i suoi voti spariscono anche {where}; su altri dispositivi restano finché non {web}. Senza account basta {how}. Questa informativa è anche sul web: {page}.'**
+  /// **'In Profilo → Impostazioni, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i cinema chiesti, i telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub lo cancella, di solito entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina {delete}. Eliminando l’account da qui, i suoi voti spariscono anche {where}; su altri dispositivi restano finché non {web}. Senza account basta {how}. Questa informativa è anche sul web: {page}.'**
   String privacyDelete(
     Object delete,
     Object where,
@@ -2540,23 +2426,71 @@ abstract class AppLocalizations {
   /// **'cancella i dati di CNV dalle impostazioni'**
   String get clearAppDo;
 
-  /// No description provided for @filmsToExport.
-  ///
-  /// In it, this message translates to:
-  /// **'film da esportare'**
-  String get filmsToExport;
-
-  /// No description provided for @markExported.
-  ///
-  /// In it, this message translates to:
-  /// **'Segnali come esportati'**
-  String get markExported;
-
   /// No description provided for @cancel.
   ///
   /// In it, this message translates to:
   /// **'Annulla'**
   String get cancel;
+
+  /// No description provided for @settings.
+  ///
+  /// In it, this message translates to:
+  /// **'Impostazioni'**
+  String get settings;
+
+  /// No description provided for @outOfTheaters.
+  ///
+  /// In it, this message translates to:
+  /// **'Usciti dalle sale'**
+  String get outOfTheaters;
+
+  /// No description provided for @nToExport.
+  ///
+  /// In it, this message translates to:
+  /// **'{n} da esportare'**
+  String nToExport(int n);
+
+  /// No description provided for @csvFile.
+  ///
+  /// In it, this message translates to:
+  /// **'File CSV'**
+  String get csvFile;
+
+  /// No description provided for @imported.
+  ///
+  /// In it, this message translates to:
+  /// **'Importati'**
+  String get imported;
+
+  /// No description provided for @forWatchlist.
+  ///
+  /// In it, this message translates to:
+  /// **'{n} film per la watchlist di Letterboxd'**
+  String forWatchlist(int n);
+
+  /// No description provided for @forDiary.
+  ///
+  /// In it, this message translates to:
+  /// **'{n} film per il diario di Letterboxd'**
+  String forDiary(int n);
+
+  /// No description provided for @watchlistHow.
+  ///
+  /// In it, this message translates to:
+  /// **'Su Letterboxd: la tua watchlist, importazione da CSV. Poi tocca Importati, così non tornano nel prossimo file.'**
+  String get watchlistHow;
+
+  /// No description provided for @diaryHow.
+  ///
+  /// In it, this message translates to:
+  /// **'Su Letterboxd: Impostazioni → Importa ed esporta → Importa i tuoi dati. Poi tocca Importati, così non tornano nel prossimo file.'**
+  String get diaryHow;
+
+  /// No description provided for @allStatistics.
+  ///
+  /// In it, this message translates to:
+  /// **'Statistiche per mese, cinema e genere'**
+  String get allStatistics;
 }
 
 class _AppLocalizationsDelegate

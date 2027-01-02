@@ -7,6 +7,10 @@ import 'package:cnv/data/models.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/home.dart';
 import 'package:cnv/main.dart';
+import 'package:cnv/pages/account_page.dart';
+import 'package:cnv/pages/in_uscita_page.dart';
+import 'package:cnv/pages/settings_page.dart';
+import 'package:cnv/widgets/page_parts.dart';
 import 'package:cnv/pages/profilo_page.dart';
 
 import 'programme_test.dart' show sample;
@@ -37,14 +41,30 @@ Future<DataStore> storeWith(LoadResult? result, {DateTime? now}) async {
   return store;
 }
 
+/// Profilo, and there its list with this name ("Watchlist" or "Visti").
+Future<void> openProfileList(WidgetTester tester, String name) async {
+  await tester.tap(find.text('Profilo').hitTestable().last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.descendant(of: find.byType(SegmentedChoice<bool>), matching: find.text(name)).hitTestable());
+  await tester.pumpAndSettle();
+}
+
+/// The gear of Profilo, if the settings are not open yet.
+Future<void> openSettings(WidgetTester tester) async {
+  if (find.byType(SettingsPage).evaluate().isNotEmpty) return;
+  await tester.tap(find.byIcon(Icons.settings_outlined));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('title, the five pages in the menu and the data status', (tester) async {
+  testWidgets('title, the three pages in the menu and the data status', (tester) async {
     phoneView(tester);
     await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false))));
 
     expect(find.text('CNV'), findsOneWidget);
     expect(find.text('Chi ni vidimu?'), findsOneWidget);
     final menu = find.byType(NavigationBar);
+    expect(cnvPages.length, 3);
     for (final page in cnvPages) {
       expect(find.descendant(of: menu, matching: find.text(page.label)), findsOneWidget);
     }
@@ -59,20 +79,54 @@ void main() {
     await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false))));
     final menu = find.byType(NavigationBar);
 
-    await tester.tap(find.descendant(of: menu, matching: find.text('Visti')));
+    await tester.tap(find.descendant(of: menu, matching: find.text('In uscita')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Nessun film visto per ora.'), findsOneWidget); // the Visti page
-    expect(tester.widget<NavigationBar>(menu).selectedIndex, 3);
+    expect(tester.widget<NavigationBar>(menu).selectedIndex, 1);
 
     // Finger to the left: the next page, and the menu follows
     await tester.fling(find.byType(PageView), const Offset(-400, 0), 1500);
     await tester.pumpAndSettle();
     expect(find.byType(ProfiloPage), findsOneWidget);
-    expect(tester.widget<NavigationBar>(menu).selectedIndex, 4);
+    expect(tester.widget<NavigationBar>(menu).selectedIndex, 2);
 
     await tester.fling(find.byType(PageView), const Offset(400, 0), 1500);
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationBar>(menu).selectedIndex, 3);
+    expect(tester.widget<NavigationBar>(menu).selectedIndex, 1);
+  });
+
+  testWidgets('a tap goes straight to a page: one change of the menu, and the page in between is not built', (tester) async {
+    phoneView(tester);
+    await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false))));
+    await tester.pumpAndSettle();
+    final menu = find.byType(NavigationBar);
+    final built = <String>[], chosen = <int>{};
+    debugOnRebuildDirtyWidget = (e, _) => built.add('${e.widget.runtimeType}');
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    await tester.tap(find.descendant(of: menu, matching: find.text('Profilo')));
+    for (var t = 0; t < 400; t += 16) {
+      await tester.pump(const Duration(milliseconds: 16));
+      chosen.add(tester.widget<NavigationBar>(menu).selectedIndex);
+      expect(find.byType(InUscitaPage, skipOffstage: false), findsNothing);
+    }
+    debugOnRebuildDirtyWidget = null;
+    expect(chosen, {2}); // it used to go 4, 1, 2, 3, 4
+    expect(built, isNot(contains('HomeShell')));
+    expect(built, isNot(contains('InSalaPage')));
+  });
+
+  testWidgets('a page left and opened again is as it was', (tester) async {
+    phoneView(tester);
+    await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false))));
+    final menu = find.byType(NavigationBar);
+    await tester.tap(find.descendant(of: menu, matching: find.text('In uscita')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calendario'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: menu, matching: find.text('In sala')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: menu, matching: find.text('In uscita')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Mese successivo'), findsOneWidget);
   });
 
   testWidgets('saved copy and old data are pointed out', (tester) async {
@@ -101,7 +155,12 @@ void main() {
     await tester.tap(find.text('Profilo'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.byType(AccountTicket), findsOneWidget);
+    await openSettings(tester);
+    expect(find.text('Privacy'), findsOneWidget);
     expect(find.textContaining('Non riesco a scaricare i dati'), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('In sala'));
     await tester.pumpAndSettle();
 

@@ -14,7 +14,7 @@ import 'package:cnv/pages/privacy_page.dart';
 
 import 'personal_test.dart' show MemoryPersonal;
 import 'programme_test.dart' show sample;
-import 'widget_test.dart' show storeWith;
+import 'widget_test.dart' show openSettings, storeWith;
 
 Map<String, dynamic> release(String tag, {bool apk = true, bool draft = false, bool pre = false}) => {
       'tag_name': tag,
@@ -137,6 +137,7 @@ void main() {
 
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
+    await openSettings(tester);
     await tester.ensureVisible(find.text('Privacy'));
     await tester.pumpAndSettle();
     expect(find.textContaining('0.11.0'), findsOneWidget); // the one installed, on the row CNV

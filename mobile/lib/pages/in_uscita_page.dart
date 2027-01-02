@@ -86,7 +86,11 @@ class _InUscitaPageState extends State<InUscitaPage> {
           else ...[
             Text(tr.announced, style: CnvText.body.copyWith(color: CnvColors.textMuted)),
             const SizedBox(height: 16),
-            _ViewChoice(calendar: _calendar, onChanged: (c) => setState(() => _calendar = c)),
+            SegmentedChoice(
+              options: [(false, tr.list, null), (true, tr.calendar, null)],
+              value: _calendar,
+              onChanged: (c) => setState(() => _calendar = c),
+            ),
             const SizedBox(height: 16),
             if (_calendar)
               _MonthCalendar(films: all, today: programme.today, store: widget.store)
@@ -120,56 +124,6 @@ class _InUscitaPageState extends State<InUscitaPage> {
         _UndatedFilms(films: undated, today: today, store: widget.store),
       ],
     ];
-  }
-}
-
-/// "Elenco" or "Calendario".
-class _ViewChoice extends StatelessWidget {
-  const _ViewChoice({required this.calendar, required this.onChanged});
-
-  final bool calendar;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: CnvColors.surface,
-        borderRadius: BorderRadius.circular(CnvSizes.buttonRadius),
-      ),
-      child: Row(
-        children: [
-          for (final (value, label) in [(false, tr.list), (true, tr.calendar)])
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: calendar == value,
-                child: Material(
-                  color: calendar == value ? CnvColors.surface2 : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(9),
-                    onTap: () => onChanged(value),
-                    child: SizedBox(
-                      height: CnvSizes.touchTarget,
-                      child: Center(
-                        child: Text(
-                          label,
-                          style: CnvText.body.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: calendar == value ? CnvColors.text : CnvColors.textMuted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }
 

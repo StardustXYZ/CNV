@@ -8,6 +8,7 @@ import 'package:cnv/data/repository.dart';
 import 'package:cnv/home.dart';
 import 'package:cnv/main.dart';
 import 'package:cnv/pages/in_sala_page.dart';
+import 'package:cnv/pages/profilo_page.dart';
 import 'package:cnv/pages/visti_page.dart';
 import 'package:cnv/theme.dart';
 import 'package:cnv/widgets/cinema_motion.dart';
@@ -33,7 +34,7 @@ void main() {
     phoneView(tester);
     await tester.pumpWidget(CnvApp(store: await storeWith(LoadResult(sample(), offline: false))));
     expect(find.byType(OpeningCurtain), findsOneWidget);
-    await tester.tap(find.text('Visti'));
+    await tester.tap(find.text('Profilo'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.byType(OpeningCurtain), findsOneWidget);
@@ -41,7 +42,7 @@ void main() {
     await tester.pump();
     expect(find.byType(OpeningCurtain), findsNothing);
     await tester.pumpAndSettle();
-    expect(find.byType(VistiPage), findsOneWidget);
+    expect(find.byType(ProfiloPage), findsOneWidget);
   });
 
   testWidgets('no curtain when the phone asks for less motion', (tester) async {

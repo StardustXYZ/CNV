@@ -444,18 +444,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get yesImported => 'Sì, importati';
 
   @override
-  String get stepDownload => 'Scarica il file CSV';
-
-  @override
-  String get stepImport => 'Importalo su Letterboxd';
-
-  @override
-  String get stepDoneNote => 'Così non finiscono nel prossimo file.';
-
-  @override
-  String get importedThem => 'Li ho importati';
-
-  @override
   String noTmdbMatch(int n, Object titles) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -694,7 +682,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get noShowsInYours =>
-      'Nessuno spettacolo nei tuoi cinema.\nLi scegli in Profilo.';
+      'Nessuno spettacolo nei tuoi cinema.\nLi scegli in Profilo → Impostazioni.';
 
   @override
   String get onCinemaSites => 'Sui siti dei cinema';
@@ -788,21 +776,8 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get watchlistText =>
-      'Film usciti dalle sale che volevi vedere, da aggiungere alla watchlist di Letterboxd.';
-
-  @override
-  String get watchlistNote => 'usciti dalle sale, non ancora visti';
-
-  @override
-  String get csvForLetterboxd => 'Scarica CSV per Letterboxd';
-
-  @override
-  String get watchlistImport =>
-      'Nella tua watchlist, con l’importazione da CSV.';
-
-  @override
-  String get onlyInOff => 'Sono solo nei cinema che hai spento in Profilo.';
+  String get onlyInOff =>
+      'Sono solo nei cinema che hai spento in Profilo → Impostazioni.';
 
   @override
   String alreadyExported(Object n) {
@@ -825,40 +800,11 @@ class AppLocalizationsIt extends AppLocalizations {
       'Quando un film che vuoi vedere, o su cui sei indeciso, esce da tutte le sale, apparirà qui.';
 
   @override
-  String get toExport => 'Da esportare';
-
-  @override
-  String get seenUpper => 'VISTI';
-
-  @override
   String get noneSeen => 'Nessun film visto per ora.';
 
   @override
   String get noneSeenText =>
       'Quando vedi un film al cinema, segnalo con l’occhio.';
-
-  @override
-  String get seenText =>
-      'I film che hai visto, con giorno e cinema. Da qui vanno nel diario di Letterboxd.';
-
-  @override
-  String get filmsForDiary => 'film per il diario';
-
-  @override
-  String get diaryNote => 'con il giorno in cui li hai visti';
-
-  @override
-  String get csvForDiary => 'Scarica CSV per il diario';
-
-  @override
-  String get diaryImport =>
-      'Impostazioni → Importa ed esporta → Importa i tuoi dati.';
-
-  @override
-  String get markImported => 'Segnali come importati';
-
-  @override
-  String get editHere => 'giorno e cinema si correggono qui';
 
   @override
   String get whenSeen => 'Quando l\'hai visto?';
@@ -873,10 +819,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get cinemaAsk => 'Cinema?';
 
   @override
-  String get inDiary => 'Nel diario di Letterboxd';
-
-  @override
-  String get inNextFile => 'Nel prossimo file per il diario';
+  String get inDiary => 'Già nel diario';
 
   @override
   String get noTmdb => 'Senza abbinamento TMDB';
@@ -892,9 +835,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get topGenre => 'Genere più visto';
-
-  @override
-  String get statistics => 'Statistiche';
 
   @override
   String get perMonth => 'Per mese';
@@ -939,7 +879,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String deleteVotesGone(Object where) {
-    return 'I voti spariscono anche $where: se vuoi tenerli, salva prima una copia. La ripristini da Profilo, “Copia dei voti”.';
+    return 'I voti spariscono anche $where: se vuoi tenerli, salva prima una copia. La ripristini da Profilo → Impostazioni, “Copia dei voti”.';
   }
 
   @override
@@ -1191,7 +1131,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get onlyTheirShows =>
-      'Vedi solo i loro spettacoli. Li cambi quando vuoi in Profilo.';
+      'Vedi solo i loro spettacoli. Li cambi nelle Impostazioni.';
 
   @override
   String get offCinemas =>
@@ -1302,7 +1242,7 @@ class AppLocalizationsIt extends AppLocalizations {
     Object how,
     Object page,
   ) {
-    return 'Nella pagina Profilo, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i cinema chiesti, i telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub lo cancella, di solito entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina $delete. Eliminando l’account da qui, i suoi voti spariscono anche $where; su altri dispositivi restano finché non $web. Senza account basta $how. Questa informativa è anche sul web: $page.';
+    return 'In Profilo → Impostazioni, con l’account aperto, “Elimina l’account” cancella da Firebase i tuoi voti, i cinema chiesti, i telefoni registrati e l’account stesso; se qualcosa resta indietro, la pulizia notturna su GitHub lo cancella, di solito entro un giorno. Puoi chiedere la cancellazione anche senza l’app, dalla pagina $delete. Eliminando l’account da qui, i suoi voti spariscono anche $where; su altri dispositivi restano finché non $web. Senza account basta $how. Questa informativa è anche sul web: $page.';
   }
 
   @override
@@ -1521,11 +1461,43 @@ class AppLocalizationsIt extends AppLocalizations {
   String get clearAppDo => 'cancella i dati di CNV dalle impostazioni';
 
   @override
-  String get filmsToExport => 'film da esportare';
-
-  @override
-  String get markExported => 'Segnali come esportati';
-
-  @override
   String get cancel => 'Annulla';
+
+  @override
+  String get settings => 'Impostazioni';
+
+  @override
+  String get outOfTheaters => 'Usciti dalle sale';
+
+  @override
+  String nToExport(int n) {
+    return '$n da esportare';
+  }
+
+  @override
+  String get csvFile => 'File CSV';
+
+  @override
+  String get imported => 'Importati';
+
+  @override
+  String forWatchlist(int n) {
+    return '$n film per la watchlist di Letterboxd';
+  }
+
+  @override
+  String forDiary(int n) {
+    return '$n film per il diario di Letterboxd';
+  }
+
+  @override
+  String get watchlistHow =>
+      'Su Letterboxd: la tua watchlist, importazione da CSV. Poi tocca Importati, così non tornano nel prossimo file.';
+
+  @override
+  String get diaryHow =>
+      'Su Letterboxd: Impostazioni → Importa ed esporta → Importa i tuoi dati. Poi tocca Importati, così non tornano nel prossimo file.';
+
+  @override
+  String get allStatistics => 'Statistiche per mese, cinema e genere';
 }

@@ -21,7 +21,7 @@ Sul telefono CNV è un'app Android (cartella `mobile/`, in Flutter) che legge i 
 
 Con l'**account** (Google, oppure email e password) i voti si salvano anche online e si ritrovano su un altro telefono, e arrivano le **notifiche** dei film nuovi in sala (tutti, solo i propri V, o nessuna; "Esce oggi" se il primo spettacolo è quel giorno) e, a scelta, gli **ultimi giorni** dei film segnati V. Gli avvisi contano solo i cinema scelti in Profilo, «I miei cinema»: un film che arriva prima in un cinema che non segui ti viene annunciato quando arriva in uno dei tuoi. L'account è su invito: chi gestisce CNV aggiunge le email ammesse dall'app. Ognuno vede solo i suoi voti. Senza account l'app funziona lo stesso, con i voti solo sul telefono.
 
-In **I miei cinema**, dal Profilo, si scelgono i cinema da seguire: li mostra anche una mappa di OpenStreetMap. Con «Usa la mia posizione» si ordinano per distanza in linea d'aria. La posizione è approssimativa, si legge solo dopo il tocco e non viene salvata né mandata a CNV. Alla prima installazione la stessa scelta è la prima schermata.
+In **I miei cinema**, da Profilo → Impostazioni, si scelgono i cinema da seguire: li mostra anche una mappa di OpenStreetMap. Con «Usa la mia posizione» si ordinano per distanza in linea d'aria. La posizione è approssimativa, si legge solo dopo il tocco e non viene salvata né mandata a CNV. Alla prima installazione la stessa scelta è la prima schermata.
 
 ### Installarla
 
@@ -31,7 +31,7 @@ In **I miei cinema**, dal Profilo, si scelgono i cinema da seguire: li mostra an
 
 Quando esce una versione nuova, l'app lo dice in alto: **Scarica**, poi apri il file e tocca **Aggiorna**. I voti restano.
 
-Cosa salva CNV e dove è spiegato nell'app: pagina **Profilo** → **Privacy**. Da lì si può anche eliminare l'account.
+Cosa salva CNV e dove è spiegato nell'app: pagina **Profilo** → **Impostazioni** → **Privacy**. Da lì si può anche eliminare l'account.
 
 ### Nel browser
 

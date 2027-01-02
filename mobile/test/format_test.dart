@@ -15,6 +15,11 @@ void main() {
     expect(longDate('2027-01-08', '2026-11-14'), '8 gennaio 2027');
   });
 
+  test('short dates, with the year only when they are old', () {
+    expect(shortDate('2026-12-28', '2027-01-02'), '28 dic');
+    expect(shortDate('2026-01-03', '2027-01-02'), '3 gen 2026');
+  });
+
   test('runtime', () {
     expect([for (final m in [115, 120, 45, 61]) formatRuntime(m)], ['1h 55m', '2h', '45m', '1h 01m']);
   });

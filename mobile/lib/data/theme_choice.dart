@@ -4,7 +4,7 @@ import '../theme.dart';
 import 'app_icon.dart';
 import 'storage.dart';
 
-/// The theme the user picked in Profilo, kept on the device (one per phone or browser).
+/// The theme the user picked in the settings, kept on the device (one per phone or browser).
 class ThemeChoice extends ChangeNotifier {
   ThemeChoice({TextStorage? storage}) : _storage = storage ?? deviceStorage();
 
@@ -40,7 +40,7 @@ class ThemeChoice extends ChangeNotifier {
       CnvColors.palette = cnvPalettes.firstWhere((p) => p.id == id, orElse: () => cnvPalettes.first);
 }
 
-/// Gives the pages the theme choice (Profilo changes it).
+/// Gives the pages the theme choice (the settings change it).
 class ThemeScope extends InheritedNotifier<ThemeChoice> {
   const ThemeScope({super.key, required ThemeChoice store, required super.child}) : super(notifier: store);
 

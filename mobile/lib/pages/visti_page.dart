@@ -7,133 +7,58 @@ import '../data/personal.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
-import '../widgets/cinema_motion.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/spring_sheet.dart';
-import '../widgets/wide.dart';
 import 'film_page.dart';
 import '../l10n/tr.dart';
 
-/// "Visti": films marked ✓, with day and cinema to correct, the statistics, and the file
-/// for the Letterboxd diary.
-class VistiPage extends StatelessWidget {
-  const VistiPage({super.key, required this.store, this.scroll});
-
-  final DataStore store;
-  final ScrollController? scroll; // to go back to the top (tap on the open tab)
-
-  @override
-  Widget build(BuildContext context) {
-    final data = store.data!;
-    final personal = PersonalScope.of(context);
-    final today = programmeDay(store.now);
-    final films = seenFilms(data, personal);
-    final ready = toDiary(data, personal);
-    final missing = [for (final f in films) if (!personal.diary.containsKey(f.id) && f.tmdbId == null) f];
-
-    final title = Semantics(
-      header: true,
-      child: Text(tr.seenUpper, semanticsLabel: tr.tabSeen, style: CnvText.pageTitle),
-    );
-    final nothing = EmptyPage(
-      text: tr.noneSeen,
-      detail: tr.noneSeenText,
-    );
-    final intro = Text(
-      tr.seenText,
-      style: CnvText.body.copyWith(color: CnvColors.textMuted),
-    );
-    final steps = ExportSteps(
-      count: ready.length,
-      label: tr.filmsForDiary,
-      note: tr.diaryNote,
-      downloadLabel: tr.csvForDiary,
-      importNote: tr.diaryImport,
-      doneTitle: tr.markImported,
-      onDownload: () => shareTextFile(context, 'letterboxd_diario_$today.csv', diaryCsv(ready, personal.seen), 'text/csv'),
-      onImported: () async {
-        if (await confirmImported(context)) await personal.markDiary([for (final f in ready) f.id], today);
-      },
-    );
-    final listHeader = Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        SectionTitle(tr.list, margin: EdgeInsets.zero),
-        SizedBox(width: 8),
-        Expanded(
-          child: Text(tr.editHere, textAlign: TextAlign.right, style: CnvText.secondary),
-        ),
-      ],
-    );
-
-    if (isWide(context) && films.isEmpty) {
-      return ClapRefresh(
-        onRefresh: store.refresh,
-        child: WidePage(controller: scroll, children: [title, const SizedBox(height: 6), nothing]),
-      );
-    }
-    // On a PC: title and statistics on the left, the diary and the films on the right
-    if (isWide(context)) {
-      return ClapRefresh(
-        onRefresh: store.refresh,
-        child: WideColumns(
-          controller: scroll,
-          sideWidth: null,
-          side: [
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 6), intro]),
-            SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today), films: films),
-          ],
-          main: [
-            if (ready.isNotEmpty) steps,
-            if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
-            listHeader,
-            for (final f in films) _SeenCard(film: f, store: store, today: today),
-          ],
-        ),
-      );
-    }
-
-    return ClapRefresh(
-      onRefresh: store.refresh,
-      child: ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 24),
-        children: [
-          title,
-          const SizedBox(height: 6),
-          if (films.isEmpty)
-            nothing
-          else ...[
-            intro,
-            const SizedBox(height: 16),
-            SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today), films: films),
-            const SizedBox(height: 16),
-            if (ready.isNotEmpty) ...[steps, const SizedBox(height: 16)],
-            if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
-            const SizedBox(height: 6),
-            listHeader,
-            const SizedBox(height: 16),
-            for (final f in films)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _SeenCard(film: f, store: store, today: today),
-              ),
-          ],
-        ],
+/// The films seen (marked ✓), for Profilo: the hall with the statistics, the list with day and cinema to
+/// correct and, at the end, the file for the Letterboxd diary.
+List<Widget> seenParts(
+  BuildContext context,
+  DataStore store, {
+  required Key exportKey,
+  required VoidCallback onExport,
+}) {
+  final data = store.data!;
+  final personal = PersonalScope.of(context);
+  final today = programmeDay(store.now);
+  final films = seenFilms(data, personal);
+  if (films.isEmpty) return [EmptyPage(text: tr.noneSeen, detail: tr.noneSeenText)];
+  final ready = toDiary(data, personal);
+  final missing = [for (final f in films) if (!personal.diary.containsKey(f.id) && f.tmdbId == null) f];
+  return [
+    SeenStatsView(stats: SeenStats.of(films, personal.seen, data, today), films: films),
+    const SizedBox(height: 16),
+    ListHeader(title: tr.list, toExport: ready.length, onExport: onExport),
+    const SizedBox(height: 10),
+    for (final (i, f) in films.indexed)
+      CardRow(key: ValueKey(f.id), index: i, count: films.length, child: _SeenRow(film: f, store: store, today: today)),
+    const SizedBox(height: 16),
+    if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
+    if (ready.isNotEmpty)
+      ExportBox(
+        key: exportKey,
+        title: tr.forDiary(ready.length),
+        how: tr.diaryHow,
+        site: 'https://letterboxd.com/import/',
+        onDownload: () => shareTextFile(context, 'letterboxd_diario_$today.csv', diaryCsv(ready, personal.seen), 'text/csv'),
+        onImported: () async {
+          if (await confirmImported(context)) await personal.markDiary([for (final f in ready) f.id], today);
+        },
       ),
-    );
-  }
+  ];
 }
 
 /// The cinema as it is called in short, e.g. "Garden" for "Cinema Garden (Rende)".
 String _shortCinema(String name) =>
     name.replaceFirst(RegExp(r'^Cinema '), '').replaceFirst(RegExp(r'\s*\([^()]+\)$'), '');
 
-/// A seen film: poster, title, day and cinema to correct, and where it stands with Letterboxd.
-class _SeenCard extends StatelessWidget {
-  const _SeenCard({required this.film, required this.store, required this.today});
+/// A seen film: poster, title, day and cinema to correct, and whether Letterboxd has it already.
+class _SeenRow extends StatelessWidget {
+  const _SeenRow({required this.film, required this.store, required this.today});
 
   final Film film;
   final DataStore store;
@@ -203,84 +128,57 @@ class _SeenCard extends StatelessWidget {
     final info = personal.seen[film.id];
     final inDiary = personal.diary.containsKey(film.id);
     final cinema = info?.cinema;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: CnvColors.surface,
-        borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Row(
+      children: [
+        GestureDetector(onTap: () => _open(context), child: Poster(url: film.poster, width: 55)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(onTap: () => _open(context), child: Poster(url: film.poster, width: 64)),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InkWell(
-                      onTap: () => _open(context),
-                      child: Text(film.title.toUpperCase(), semanticsLabel: film.title, style: CnvText.section),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _PillButton(
-                          icon: Icons.calendar_today_outlined,
-                          label: info?.date != null ? longDate(info!.date!, today) : tr.dayAsk,
-                          onTap: () => _pickDate(context, personal, info?.date),
-                        ),
-                        _PillButton(
-                          icon: Icons.place_outlined,
-                          label: cinema != null
-                              ? _shortCinema(store.data!.cinemasBySlug[cinema]?.name ?? cinema)
-                              : tr.cinemaAsk,
-                          onTap: () => _pickCinema(context, personal, cinema),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              InkWell(
+                onTap: () => _open(context),
+                child: Text(film.title.toUpperCase(), semanticsLabel: film.title, style: CnvText.section),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: inDiary
-                      ? CnvColors.textMuted
-                      : film.tmdbId != null
-                          ? CnvColors.accent
-                          : CnvColors.yellow,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  inDiary
-                      ? tr.inDiary
-                      : film.tmdbId != null
-                          ? tr.inNextFile
-                          : tr.noTmdb,
-                  style: CnvText.secondary,
-                ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                children: [
+                  _PillButton(
+                    icon: Icons.calendar_today_outlined,
+                    label: info?.date != null ? shortDate(info!.date!, today) : tr.dayAsk,
+                    onTap: () => _pickDate(context, personal, info?.date),
+                  ),
+                  _PillButton(
+                    icon: Icons.place_outlined,
+                    label: cinema != null ? _shortCinema(store.data!.cinemasBySlug[cinema]?.name ?? cinema) : tr.cinemaAsk,
+                    onTap: () => _pickCinema(context, personal, cinema),
+                  ),
+                ],
               ),
               if (inDiary)
-                TextButton(onPressed: () => personal.diaryAgain(film.id), child: Text(tr.exportAgain)),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(tr.inDiary, style: CnvText.small),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, CnvSizes.touchTarget),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      onPressed: () => personal.diaryAgain(film.id),
+                      child: Text(tr.exportAgain),
+                    ),
+                  ],
+                )
+              else if (film.tmdbId == null)
+                Text(tr.noTmdb, style: CnvText.small.copyWith(color: CnvColors.yellow)),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -297,74 +195,98 @@ class _PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, CnvSizes.touchTarget),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 36), // the touch area around it stays 48
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: const EdgeInsets.symmetric(horizontal: 9),
         foregroundColor: CnvColors.text,
         side: BorderSide(color: CnvColors.border),
         shape: const StadiumBorder(),
       ),
       onPressed: onTap,
-      icon: Icon(icon, size: 16),
-      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
+      icon: Icon(icon, size: 14),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
     );
   }
 }
 
-/// The numbers of the films seen, and bars by month, cinema and genre.
-class SeenStatsView extends StatelessWidget {
+/// The numbers of the films seen and, when opened, the bars by month, cinema and genre.
+class SeenStatsView extends StatefulWidget {
   const SeenStatsView({super.key, required this.stats, required this.films});
 
   final SeenStats stats;
   final List<Film> films; // the latest first
 
   @override
+  State<SeenStatsView> createState() => _SeenStatsViewState();
+}
+
+class _SeenStatsViewState extends State<SeenStatsView> with AutomaticKeepAliveClientMixin {
+  bool _open = false;
+
+  @override
+  bool get wantKeepAlive => true; // scrolled away and back: still open, and the seat does not light up again
+
+  @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    super.build(context);
+    final stats = widget.stats, films = widget.films;
+    return _Panel(
       children: [
-        _Panel(
-          children: [
-            CinemaSeats(films: [for (final f in films.reversed) f.title]),
-            const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _Number('${stats.total}', tr.filmsSeen)),
+          CinemaSeats(films: [for (final f in films.reversed) f.title]),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _Number('${stats.total}', tr.filmsSeen)),
+              const SizedBox(width: 12),
+              Expanded(child: _Number('${stats.thisMonth}', tr.thisMonth)),
+              if (stats.topCinema case final c?) ...[
                 const SizedBox(width: 12),
-                Expanded(child: _Number('${stats.thisMonth}', tr.thisMonth)),
-                if (stats.topCinema case final c?) ...[
-                  const SizedBox(width: 12),
-                  Expanded(flex: 2, child: _Number(_shortCinema(c), tr.topCinema)),
-                ],
+                Expanded(flex: 2, child: _Number(_shortCinema(c), tr.topCinema)),
+              ],
+            ],
+          ),
+          if (stats.topGenre case final g?) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Text(tr.topGenre, style: CnvText.secondary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    g,
+                    textAlign: TextAlign.right,
+                    style: CnvText.body.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
               ],
             ),
-            if (stats.topGenre case final g?) ...[
-              const SizedBox(height: 16),
-              Row(
+          ],
+        const SizedBox(height: 10),
+        Divider(height: 1, color: CnvColors.border),
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
                 children: [
-                  Text(tr.topGenre, style: CnvText.secondary),
-                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      g,
-                      textAlign: TextAlign.right,
-                      style: CnvText.body.copyWith(fontWeight: FontWeight.w600),
-                    ),
+                    child: Text(tr.allStatistics, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   ),
+                  Icon(_open ? Icons.expand_less : Icons.expand_more, size: 20),
                 ],
               ),
-            ],
-          ],
+            ),
+          ),
         ),
-        const SizedBox(height: 16),
-        _Panel(
-          children: [
-            Text(tr.statistics, style: CnvText.body.copyWith(fontWeight: FontWeight.w600)),
-            _Bars(title: tr.perMonth, rows: stats.byMonth),
-            _Bars(title: tr.perCinema, rows: [for (final (name, n) in stats.byCinema) (_shortCinema(name), n)]),
-            _Bars(title: tr.perGenre, rows: stats.byGenre),
-          ],
-        ),
+        if (_open) ...[
+          _Bars(title: tr.perMonth, rows: stats.byMonth),
+          _Bars(title: tr.perCinema, rows: [for (final (name, n) in stats.byCinema) (_shortCinema(name), n)]),
+          _Bars(title: tr.perGenre, rows: stats.byGenre),
+        ],
       ],
     );
   }

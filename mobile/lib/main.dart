@@ -21,6 +21,7 @@ import 'data/sync.dart';
 import 'data/theme_choice.dart';
 import 'data/updates.dart';
 import 'home.dart';
+import 'pages/profilo_page.dart';
 import 'l10n/app_localizations.dart';
 import 'pages/account_page.dart';
 import 'pages/my_cinemas_page.dart';
@@ -136,6 +137,7 @@ class _CnvAppState extends State<CnvApp> {
     _personal.addListener(_checkSaved);
     _theme.addListener(_themeChanged);
     HomeShell.openPage = 0; // a new start opens In sala
+    ProfiloPage.seenOpen = true;
     if (widget.personal == null) {
       // The votes saved on the phone first, then the account: they are merged, not replaced
       _personal.load().then((_) async {

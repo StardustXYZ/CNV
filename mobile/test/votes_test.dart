@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cnv/pages/film_page.dart';
 import 'package:cnv/data/repository.dart';
 import 'package:cnv/main.dart';
+import 'package:cnv/pages/account_page.dart';
+import 'package:cnv/widgets/page_parts.dart';
 import 'package:cnv/theme.dart';
 import 'package:cnv/pages/in_sala_page.dart';
 import 'package:cnv/data/theme_choice.dart';
@@ -18,7 +20,7 @@ import 'package:cnv/widgets/vote_buttons.dart';
 
 import 'personal_test.dart' show MemoryPersonal;
 import 'programme_test.dart' show sample;
-import 'widget_test.dart' show storeWith;
+import 'widget_test.dart' show openSettings, storeWith;
 
 /// Saturday 14/11/2026 at 20:00, with votes kept in memory.
 Future<MemoryPersonal> openApp(WidgetTester tester, {Map<int, String> votes = const {}}) async {
@@ -145,7 +147,7 @@ void main() {
     await openApp(tester, votes: {1: 'V', 2: 'V', 5: 'S'});
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
-    final page = find.byType(ProfiloPage);
+    final page = find.byType(AccountTicket);
     expect(find.descendant(of: page, matching: find.text('2')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('0')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('1')), findsOneWidget);
@@ -153,6 +155,7 @@ void main() {
     expect(tester.widget<Text>(find.descendant(of: page, matching: find.text('2'))).style!.color, voteColors['V']);
     expect(tester.widget<Text>(find.descendant(of: page, matching: find.text('1'))).style!.color, voteColors['S']);
 
+    await openSettings(tester);
     await tester.ensureVisible(find.text('Copia dei voti'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copia dei voti'));
@@ -161,17 +164,21 @@ void main() {
     expect(find.text('Ripristina'), findsOneWidget);
   });
 
-  testWidgets('Profilo on a PC: the ticket on the left, the settings on the right', (tester) async {
+  testWidgets('Profilo on a PC: the ticket on the left, the films on the right, the settings in a column', (tester) async {
     await openApp(tester, votes: {1: 'V'});
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     await tester.pumpAndSettle();
     await tester.tap(find.text('Profilo'));
     await tester.pumpAndSettle();
-    final ticket = tester.getCenter(find.text('SENZA ACCOUNT'));
-    final app = tester.getCenter(find.text('App'));
-    expect(ticket.dx, lessThan(app.dx));
+    final ticket = tester.getRect(find.byType(AccountTicket));
+    final lists = tester.getRect(find.byType(SegmentedChoice<bool>));
+    expect(ticket.right, lessThan(lists.left));
+    await openSettings(tester);
     expect(find.text('Privacy'), findsOneWidget);
+    final row = tester.getRect(find.ancestor(of: find.text('Privacy'), matching: find.byType(RowGroup)));
+    expect(row.width, lessThanOrEqualTo(720));
+    expect(row.center.dx, 700);
   });
 
   testWidgets('the film page on a PC: the film on the left, the shows on the right', (tester) async {
@@ -194,6 +201,7 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profilo')));
     await tester.pumpAndSettle();
     expect(CnvColors.palette.id, 'sipario');
+    await openSettings(tester);
     await tester.ensureVisible(find.text('Colori'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Colori'));
@@ -204,6 +212,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(CnvColors.accent, cnvPalettes.firstWhere((p) => p.id == 'notte').accent);
     expect(find.text('COLORI'), findsNothing); // the sheet is closed
+    expect(find.byType(ProfiloPage), findsOneWidget);
+    await openSettings(tester);
     expect(find.text('Notte'), findsOneWidget);
 
     // The longest names fit whole on a narrow phone (in the real font: the one of the tests is twice as wide)
@@ -213,13 +223,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     await tester.pumpAndSettle();
     for (final p in cnvPalettes) {
-      unawaited(ThemeScope.of(tester.element(find.byType(ProfiloPage))).choose(p.id)); // no Android here to answer
+      unawaited(ThemeScope.of(tester.element(find.byType(ProfiloPage, skipOffstage: false))).choose(p.id)); // no Android here to answer
       await tester.pumpAndSettle();
+      await openSettings(tester);
       final name = tester.renderObject<RenderParagraph>(find.descendant(of: find.text(p.name), matching: find.byType(RichText)));
       expect(name.didExceedMaxLines, isFalse, reason: p.name);
       expect(name.size.width, greaterThanOrEqualTo(name.getMaxIntrinsicWidth(double.infinity)), reason: p.name);
     }
-    expect(find.byType(ProfiloPage), findsOneWidget);
+    expect(find.byType(ProfiloPage, skipOffstage: false), findsOneWidget);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.theme!.scaffoldBackgroundColor, CnvColors.background);
   });

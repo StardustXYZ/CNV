@@ -19,6 +19,13 @@ String longDate(String iso, String today) {
   return d.year == parseDay(today).year ? text : '$text ${d.year}';
 }
 
+/// e.g. "16 nov", for a day gone by: the year only when the same day could be of two years.
+String shortDate(String iso, String today) {
+  final d = parseDay(iso);
+  final text = '${d.day} ${shortMonth(d.month).toLowerCase()}';
+  return iso.compareTo(addDays(today, -300)) > 0 ? text : '$text ${d.year}';
+}
+
 /// e.g. "lun" and "lunedì".
 String shortWeekday(String iso) => longWeekday(iso).substring(0, 3);
 String longWeekday(String iso) => dateWords.weekdays[parseDay(iso).weekday - 1];

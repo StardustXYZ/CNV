@@ -56,7 +56,7 @@ Future<void> _signOut(BuildContext context, AccountStore account) async {
         : tr.signOutNotLinked(onThisDevice),
     confirm: tr.signOut,
   );
-  if (ok && context.mounted) await _attempt(context, account.signOut);
+  if (ok && context.mounted && await _attempt(context, account.signOut) && context.mounted) _backToProfilo(context);
 }
 
 Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
@@ -99,8 +99,14 @@ Future<void> _deleteAccount(BuildContext context, AccountStore account) async {
     deleted = true;
   }
 
-  if (await _attempt(context, delete) && deleted && context.mounted) say(context, tr.accountDeleted);
+  if (await _attempt(context, delete) && deleted && context.mounted) {
+    say(context, tr.accountDeleted);
+    _backToProfilo(context);
+  }
 }
+
+/// Out of the settings, where the ticket says there is no account now.
+void _backToProfilo(BuildContext context) => Navigator.of(context).popUntil((route) => route.isFirst);
 
 /// The password again, before deleting an e-mail account (null if the window is closed).
 Future<String?> _askPassword(BuildContext context, String email) =>
@@ -418,7 +424,7 @@ class AccountStatus extends StatelessWidget {
   }
 }
 
-/// The bottom of the Profilo page: sign out and delete the account.
+/// The bottom of the settings: sign out and delete the account.
 class AccountActions extends StatelessWidget {
   const AccountActions({super.key});
 
@@ -426,30 +432,20 @@ class AccountActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = AccountScope.of(context);
     if (!account.available || account.user == null) return const SizedBox();
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        children: [
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: CnvColors.text,
-              minimumSize: const Size(0, CnvSizes.touchTarget),
-            ),
-            onPressed: account.busy ? null : () => _signOut(context, account),
-            icon: const Icon(Icons.logout, size: 18),
-            label: Text(tr.signOut),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: CnvColors.red,
-              minimumSize: const Size(0, CnvSizes.touchTarget),
-            ),
-            onPressed: account.busy ? null : () => _deleteAccount(context, account),
-            child: Text(tr.deleteAccount),
-          ),
-        ],
-      ),
+    return RowGroup(
+      title: 'Account',
+      rows: [
+        ProfileRow(
+          icon: Icons.logout,
+          title: tr.signOut,
+          onTap: account.busy ? null : () => _signOut(context, account),
+        ),
+        ProfileRow(
+          icon: Icons.delete_outline,
+          title: tr.deleteAccount,
+          onTap: account.busy ? null : () => _deleteAccount(context, account),
+        ),
+      ],
     );
   }
 }
@@ -682,7 +678,7 @@ class SyncStatus extends StatelessWidget {
   }
 }
 
-/// The row "Notifiche" of Profilo: the choice made, and the sheet to change it.
+/// The row "Notifiche" of the settings: the choice made, and the sheet to change it.
 class NotificationsRow extends StatelessWidget {
   const NotificationsRow({super.key});
 
@@ -707,7 +703,7 @@ class NotificationsRow extends StatelessWidget {
           ? () => showSpringBottomSheet<void>(context: context, builder: (_) => const _NotificationsSheet())
           : account.user == null
           ? () => openSignIn(context)
-          : null, // signed in but not confirmed yet: the note under the ticket says what to do
+          : null, // signed in but not confirmed yet: the note under the ticket, in Profilo, says what to do
     );
   }
 }

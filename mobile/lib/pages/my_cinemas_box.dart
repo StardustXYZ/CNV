@@ -6,7 +6,7 @@ import '../widgets/page_parts.dart';
 import 'my_cinemas_page.dart';
 import '../l10n/tr.dart';
 
-/// The row "I miei cinema" in Profilo: how many are followed, and the page to choose them.
+/// The row "I miei cinema" in the settings: how many are followed, and the page to choose them.
 class MyCinemasRow extends StatelessWidget {
   const MyCinemasRow({super.key, required this.store});
 

@@ -190,15 +190,17 @@ void main() {
       await tap(find.byTooltip(tr.nextMonth));
       await tap(find.byTooltip(tr.nextMonth));
       await look('calendario di gennaio');
-      await tap(tab(tr.tabWatchlist));
-      await look('Watchlist');
-      await tap(tab(tr.tabSeen));
-      await look('Visti');
       await tap(tab(tr.tabProfile));
-      await look('Profilo');
+      await look('Profilo, visti');
+      await tap(find.text(tr.allStatistics));
+      await look('Profilo, statistiche');
+      await tap(find.text(tr.tabWatchlist));
+      await look('Profilo, watchlist');
+      await tap(find.byTooltip(tr.settings));
+      await look('Impostazioni');
       for (final row in [tr.myCinemas, tr.colours, tr.votesCopy, tr.privacy, tr.infoSubtitle]) {
         await tap(find.text(row).last);
-        await look('Profilo, $row');
+        await look('Impostazioni, $row');
         await back();
       }
       expect(problems, isEmpty);
@@ -258,6 +260,7 @@ void main() {
 
       backend.verifiedEmails.add(_email);
       await tap(find.text(tr.iConfirmed), 'Profilo con l’account');
+      await tap(find.byTooltip(tr.settings), 'Impostazioni');
       await tap(find.text(tr.notifications), 'Notifiche');
       expect(find.text(tr.notifications.toUpperCase()), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -273,7 +276,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       await tap(find.text(tr.signOut), 'conferma di uscita');
-      await tap(find.text(tr.cancel), 'Profilo con l’account');
+      await tap(find.text(tr.cancel), 'Impostazioni');
       await tap(find.text(tr.deleteAccount), 'conferma di eliminazione');
       expect(problems, isEmpty);
     });

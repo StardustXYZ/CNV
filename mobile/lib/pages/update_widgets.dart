@@ -70,7 +70,7 @@ class UpdateBanner extends StatelessWidget {
   }
 }
 
-/// "Informazioni" in Profilo: the new version if there is one, the privacy note, and CNV itself.
+/// "Informazioni" in the settings: the new version if there is one, the privacy note, and CNV itself.
 class AppInfoRows extends StatelessWidget {
   const AppInfoRows({super.key});
 

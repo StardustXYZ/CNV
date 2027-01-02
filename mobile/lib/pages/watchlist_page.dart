@@ -7,174 +7,107 @@ import '../data/personal.dart';
 import '../data/repository.dart';
 import '../data/schedule.dart';
 import '../theme.dart';
-import '../widgets/cinema_motion.dart';
 import '../widgets/film_widgets.dart';
 import '../widgets/letterboxd_widgets.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/vote_buttons.dart';
-import '../widgets/wide.dart';
 import 'film_page.dart';
 import '../l10n/tr.dart';
 
-/// "Watchlist": films marked V or ? that left the cinemas, to add to the watchlist on Letterboxd.
-class WatchlistPage extends StatelessWidget {
-  const WatchlistPage({super.key, required this.store, this.scroll});
+/// The Watchlist, for Profilo: the films marked V or ? that left the cinemas and, under them, the file to
+/// add them to the watchlist on Letterboxd.
+List<Widget> watchlistParts(
+  BuildContext context,
+  DataStore store, {
+  required Key exportKey,
+  required VoidCallback onExport,
+}) {
+  final data = store.data!;
+  final personal = PersonalScope.of(context);
+  final today = programmeDay(store.now);
+  final watch = watchlistFilms(data, personal);
+  final ready = toExport(data, personal);
+  final elsewhere = elsewhereFilms(data, store.mine!, personal);
+  final missing = [for (final f in watch) if (!personal.exported.containsKey(f.id) && f.tmdbId == null) f];
+  final done = [for (final f in watch) if (personal.exported.containsKey(f.id)) f]
+    ..sort((a, b) => personal.exported[b.id]!.compareTo(personal.exported[a.id]!));
 
-  final DataStore store;
-  final ScrollController? scroll; // to go back to the top (tap on the open tab)
-
-  @override
-  Widget build(BuildContext context) {
-    final data = store.data!;
-    final personal = PersonalScope.of(context);
-    final today = programmeDay(store.now);
-    final watch = watchlistFilms(data, personal);
-    final ready = toExport(data, personal);
-    final elsewhere = elsewhereFilms(data, store.mine!, personal);
-    final missing = [for (final f in watch) if (!personal.exported.containsKey(f.id) && f.tmdbId == null) f];
-    final done = [for (final f in watch) if (personal.exported.containsKey(f.id)) f]
-      ..sort((a, b) => personal.exported[b.id]!.compareTo(personal.exported[a.id]!));
-
-    final title = Semantics(
-      header: true,
-      child: Text('WATCHLIST', semanticsLabel: 'Watchlist', style: CnvText.pageTitle),
-    );
-    final empty = ready.isEmpty && missing.isEmpty;
-    final intro = Text(
-      tr.watchlistText,
-      style: CnvText.body.copyWith(color: CnvColors.textMuted),
-    );
-    final steps = ExportSteps(
-      count: ready.length,
-      note: tr.watchlistNote,
-      downloadLabel: tr.csvForLetterboxd,
-      importNote: tr.watchlistImport,
-      onDownload: () => shareTextFile(context, 'letterboxd_watchlist_$today.csv', watchlistCsv(ready), 'text/csv'),
-      onImported: () async {
-        if (await confirmImported(context)) await personal.markExported([for (final f in ready) f.id], today);
-      },
-    );
-    Widget rows(List<Film> films) => Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: CnvColors.surface,
-        borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-      ),
-      child: Column(
-        children: [
-          for (final (i, f) in films.indexed) ...[
-            if (i > 0) Divider(height: 29, thickness: 1, color: CnvColors.border),
-            _WatchRow(film: f, vote: personal.vote(f.id)!, today: today, onTap: () => _open(context, f.id)),
-          ],
-        ],
-      ),
-    );
-    final list = rows(ready);
-    // Still in theaters, so not to export: but no other page lists them
-    final elsewherePart = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionTitle(tr.notInYours, margin: EdgeInsets.zero),
-        const SizedBox(height: 10),
-        Text(tr.onlyInOff, style: CnvText.secondary),
-        const SizedBox(height: 12),
-        rows(elsewhere),
-      ],
-    );
-    final exported = Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: Material(
-        color: Colors.transparent,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
-          side: BorderSide(color: CnvColors.border),
-        ),
-        child: ExpansionTile(
-          leading: Icon(Icons.folder_outlined, size: 20, color: CnvColors.textMuted),
-          title: Text(tr.alreadyExported(done.length), style: CnvText.body),
-          children: [
-            for (final f in done)
-              ListTile(
-                title: Text(f.year != null ? '${f.title} (${f.year})' : f.title, style: CnvText.body),
-                subtitle: Text(tr.exportedOn(formatDay(personal.exported[f.id]!, today)), style: CnvText.secondary),
-                trailing: TextButton(
-                  onPressed: () => personal.exportAgain(f.id),
-                  child: Text(tr.exportAgain),
-                ),
-                onTap: () => _open(context, f.id),
-              ),
-          ],
-        ),
-      ),
-    );
-
-    final nothing = EmptyPage(
-      text: tr.nothingToExport,
-      detail: tr.nothingToExportText,
-    );
-    if (isWide(context) && empty && elsewhere.isEmpty) {
-      return ClapRefresh(
-        onRefresh: store.refresh,
-        child: WidePage(controller: scroll, children: [title, const SizedBox(height: 6), nothing]),
-      );
-    }
-    // On a PC: what to do on the left, the films on the right
-    if (isWide(context)) {
-      return ClapRefresh(
-        onRefresh: store.refresh,
-        child: WideColumns(
-          controller: scroll,
-          sideWidth: null,
-          side: [
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 6), intro]),
-            if (ready.isNotEmpty) steps,
-          ],
-          main: [
-            if (ready.isNotEmpty) ...[SectionTitle(tr.toExport, margin: EdgeInsets.zero), list],
-            if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
-            if (elsewhere.isNotEmpty) elsewherePart,
-            if (done.isNotEmpty) exported,
-          ],
-        ),
-      );
-    }
-
-    return ClapRefresh(
-      onRefresh: store.refresh,
-      child: ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(CnvSizes.pageMargin, 8, CnvSizes.pageMargin, 24),
-        children: [
-          title,
-          const SizedBox(height: 6),
-          if (empty)
-            nothing
-          else ...[
-            intro,
-            const SizedBox(height: 16),
-          ],
-          if (ready.isNotEmpty) ...[
-            steps,
-            const SizedBox(height: 22),
-            SectionTitle(tr.toExport, margin: EdgeInsets.zero),
-            const SizedBox(height: 16),
-            list,
-            const SizedBox(height: 16),
-          ],
-          if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
-          if (elsewhere.isNotEmpty) ...[elsewherePart, const SizedBox(height: 16)],
-          if (done.isNotEmpty) exported,
-        ],
-      ),
-    );
-  }
-
-  void _open(BuildContext context, int id) {
+  void open(int id) {
     final film = store.data?.filmsById[id];
     if (film == null) return; // gone with a refresh that came in meanwhile
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilmPage(film: film, store: store)));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FilmPage(film: film, store: store)));
   }
+
+  List<Widget> rows(List<Film> films) => [
+    for (final (i, f) in films.indexed)
+      CardRow(
+        key: ValueKey(f.id),
+        index: i,
+        count: films.length,
+        child: _WatchRow(film: f, vote: personal.vote(f.id)!, today: today, onTap: () => open(f.id)),
+      ),
+  ];
+  final exported = Theme(
+    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+    child: Material(
+      color: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CnvSizes.cardRadius),
+        side: BorderSide(color: CnvColors.border),
+      ),
+      child: ExpansionTile(
+        leading: Icon(Icons.folder_outlined, size: 20, color: CnvColors.textMuted),
+        title: Text(tr.alreadyExported(done.length), style: CnvText.body),
+        children: [
+          for (final f in done)
+            ListTile(
+              title: Text(f.year != null ? '${f.title} (${f.year})' : f.title, style: CnvText.body),
+              subtitle: Text(tr.exportedOn(formatDay(personal.exported[f.id]!, today)), style: CnvText.secondary),
+              trailing: TextButton(
+                onPressed: () => personal.exportAgain(f.id),
+                child: Text(tr.exportAgain),
+              ),
+              onTap: () => open(f.id),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  return [
+    if (ready.isEmpty && missing.isEmpty) EmptyPage(text: tr.nothingToExport, detail: tr.nothingToExportText),
+    if (ready.isNotEmpty) ...[
+      ListHeader(title: tr.outOfTheaters, toExport: ready.length, onExport: onExport),
+      const SizedBox(height: 10),
+      ...rows(ready),
+      const SizedBox(height: 16),
+    ],
+    if (missing.isNotEmpty) MissingTmdbNotice(films: missing),
+    if (ready.isNotEmpty) ...[
+      ExportBox(
+        key: exportKey,
+        title: tr.forWatchlist(ready.length),
+        how: tr.watchlistHow,
+        site: 'https://letterboxd.com/',
+        onDownload: () => shareTextFile(context, 'letterboxd_watchlist_$today.csv', watchlistCsv(ready), 'text/csv'),
+        onImported: () async {
+          if (await confirmImported(context)) await personal.markExported([for (final f in ready) f.id], today);
+        },
+      ),
+      const SizedBox(height: 16),
+    ],
+    // Still in theaters, so not to export: but no other page lists them
+    if (elsewhere.isNotEmpty) ...[
+      SectionTitle(tr.notInYours, margin: EdgeInsets.zero),
+      const SizedBox(height: 10),
+      Text(tr.onlyInOff, style: CnvText.secondary),
+      const SizedBox(height: 12),
+      ...rows(elsewhere),
+      const SizedBox(height: 16),
+    ],
+    if (done.isNotEmpty) exported,
+  ];
 }
 
 /// A film to export: poster, title, its vote and since when it left the cinemas.
